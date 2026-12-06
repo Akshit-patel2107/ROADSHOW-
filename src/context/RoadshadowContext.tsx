@@ -752,9 +752,14 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
       unsub = onAuthStateChanged(auth, async (fbUser) => {
         setFirebaseUser(fbUser);
-        if (fbUser && !isDemoMode && !getLocalAuthToken()) {
+        if (fbUser && !isDemoMode) {
+          setLocalAuthToken(null);
           try {
-            const sessResp = await roadshadowFetch('/api/auth/session', { isDemoMode: false });
+            let sessResp = await roadshadowFetch('/api/auth/session', { isDemoMode: false });
+            if (!sessResp.ok) {
+              await fbUser.getIdToken(true).catch(() => null);
+              sessResp = await roadshadowFetch('/api/auth/session', { isDemoMode: false });
+            }
             if (sessResp.ok) {
               const sessJson = await sessResp.json();
               if (sessJson.mediaToken) setMediaToken(sessJson.mediaToken);
@@ -763,19 +768,15 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
               }
               await hydrateWorkspaceFromServer();
             } else {
-              const nowIso = new Date().toISOString();
-              setCurrentUser({
-                uid: fbUser.uid,
-                displayName:
-                  fbUser.displayName || fbUser.email?.split('@')[0] || 'Road Safety Analyst',
-                email: fbUser.email || '',
-                photoURL: fbUser.photoURL || undefined,
-                role: 'ANALYST',
-                notifyCriticalEvents: true,
-                notifyJobCompletion: true,
-                notifyWeeklySummary: false,
-                createdAt: nowIso,
-                updatedAt: nowIso,
+              const errJson = await sessResp.json().catch(() => ({}));
+              console.error('Backend rejected Firebase session:', sessResp.status, errJson);
+              setCurrentUser(null);
+              pushToast({
+                type: 'error',
+                title: 'Session Verification Required',
+                description:
+                  (typeof errJson.error === 'string' && errJson.error) ||
+                  'Could not verify session with the ROADSHADOW backend. Please sign in again.',
               });
             }
           } catch (err) {
@@ -890,6 +891,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   // --- Auth Workflows ---
   const loginWithGoogle = useCallback(async () => {
+    setLocalAuthToken(null);
     clearDemoCollections();
     await setPersistence(auth, browserLocalPersistence);
     try {
@@ -908,6 +910,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
   const loginWithEmail = useCallback(
     async (email: string, password: string) => {
       const normalizedEmail = email.trim().toLowerCase();
+      setLocalAuthToken(null);
       clearDemoCollections();
       await setPersistence(auth, browserLocalPersistence);
       const cred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
@@ -928,6 +931,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     async (displayName: string, email: string, password: string) => {
       const trimmedName = displayName.trim();
       const normalizedEmail = email.trim().toLowerCase();
+      setLocalAuthToken(null);
       clearDemoCollections();
       await setPersistence(auth, browserLocalPersistence);
       const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);

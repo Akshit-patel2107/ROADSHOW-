@@ -61,10 +61,15 @@ Detailed per-video telemetry: [VIDEO_TEST_REGISTER.csv](./VIDEO_TEST_REGISTER.cs
 | --- | --- |
 | `eslint firestore.rules` | **PASS** (0 errors) |
 | `npm run lint` (`tsc --noEmit`) | **PASS** (0 errors) |
-| `npm test` (`tsx --test`, 7 files) | **48 / 48 PASS** (0 fail, 0 skipped) |
-| `npm run build` (`vite build`) | **PASS** (built in 3.01s) |
+| `npm test` (`tsx --test`, 8 files incl. `cloudHybrid.test.ts`) | **52 / 52 PASS** (0 fail, 0 skipped) |
+| `npm run build` (`vite build`) | **PASS** (built in 1.67s) |
 | `cv_worker python -m unittest test_cv_worker.py -v` | **6 / 6 PASS** |
-| `verify_final_audit_checks.ts` | **PASS** (all security, persistence, backup, reconcile, & calibration checks) |
+| Isolated `live_e2e_verify.mjs` | **PASS** (`MP4`, `WebM`, `AVI`, `0-byte`/`corrupt` 400, `cross-user` 403, `Demo Mode`, `logout` 401) |
+| Live Browser QA (`127.0.0.1:3000`, 4 viewports) | **PASS** (Upload -> Completed `19.36s`, 0 horizontal overflow, 0 HTTP 4xx/5xx) |
+
+Additional Phase 13 deliverables:
+- [FINAL_CLOUD_HYBRID_AUDIT_REPORT.md](./FINAL_CLOUD_HYBRID_AUDIT_REPORT.md)
+- [DEMONSTRATION_READINESS_REPORT.md](./DEMONSTRATION_READINESS_REPORT.md)
 
 ---
 

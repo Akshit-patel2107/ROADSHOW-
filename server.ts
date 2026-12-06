@@ -187,19 +187,29 @@ async function getFirebasePublicCerts(): Promise<Record<string, string>> {
   if (cachedCerts && now < certCacheExpiresAt) {
     return cachedCerts;
   }
-  const resp = await fetch(
-    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
-    { signal: AbortSignal.timeout(5000) }
-  );
-  if (!resp.ok) {
-    throw new Error(`Unable to fetch Google Auth public keys (HTTP ${resp.status}).`);
+  try {
+    const resp = await fetch(
+      'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!resp.ok) {
+      throw new Error(`Unable to fetch Google Auth public keys (HTTP ${resp.status}).`);
+    }
+    const cacheControl = resp.headers.get('cache-control') || '';
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+    const ttlMs = maxAgeMatch ? Math.min(3600000, Number(maxAgeMatch[1]) * 1000) : 300000;
+    cachedCerts = (await resp.json()) as Record<string, string>;
+    certCacheExpiresAt = now + ttlMs;
+    return cachedCerts;
+  } catch (err) {
+    if (cachedCerts) {
+      structuredLog('WARN', 'firebase_cert_refresh_failed_using_stale_cache', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return cachedCerts;
+    }
+    throw err;
   }
-  const cacheControl = resp.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-  const ttlMs = maxAgeMatch ? Math.min(3600000, Number(maxAgeMatch[1]) * 1000) : 300000;
-  cachedCerts = (await resp.json()) as Record<string, string>;
-  certCacheExpiresAt = now + ttlMs;
-  return cachedCerts;
 }
 
 function decodeBase64UrlJson<T>(segment: string): T {
@@ -2083,7 +2093,10 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       persistJobsSnapshot(jobId);
 
       // Persist directly to SQLite when video row exists (supports offline/headless queue completion & crash recovery)
-      if (sqliteDb.getVideoById(afterPoll.videoId)) {
+      if (
+        sqliteDb.getVideoById(afterPoll.videoId) &&
+        !hasNewerActiveOrCompletedJobForVideo(afterPoll.videoId, jobId, afterPoll.createdAt)
+      ) {
         sqliteDb.updateVideoStatusAndMedia(afterPoll.videoId, {
           status: 'Completed',
           annotatedVideoPath,
@@ -2197,6 +2210,18 @@ async function drainProcessingQueue(): Promise<void> {
       setTimeout(() => void drainProcessingQueue(), 50);
     }
   }
+}
+
+function hasNewerActiveOrCompletedJobForVideo(videoId: string, jobId: string, createdAt: string): boolean {
+  const curTs = Date.parse(createdAt);
+  for (const other of jobStore.values()) {
+    if (other.videoId !== videoId || other.id === jobId) continue;
+    if (other.status === 'Cancelled' || other.status === 'Failed') continue;
+    if (Date.parse(other.createdAt) > curTs) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function dispatchJobAsync(jobId: string) {
@@ -2879,7 +2904,10 @@ async function executeJobAsync(jobId: string): Promise<void> {
       finalCheck.updatedAt = new Date().toISOString();
       persistJobsSnapshot(jobId);
 
-      if (sqliteDb.getVideoById(finalCheck.videoId)) {
+      if (
+        sqliteDb.getVideoById(finalCheck.videoId) &&
+        !hasNewerActiveOrCompletedJobForVideo(finalCheck.videoId, jobId, finalCheck.createdAt)
+      ) {
         sqliteDb.updateVideoStatusAndMedia(finalCheck.videoId, {
           status: 'Completed',
           durationSec: effectiveDuration,

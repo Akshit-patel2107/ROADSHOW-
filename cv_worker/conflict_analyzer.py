@@ -351,6 +351,24 @@ def analyze_conflicts(
                 if spd_a_px < jitter_floor and spd_b_px < jitter_floor:
                     continue
 
+                # Also reject pairs where BOTH tracks remain parked overall despite transient night bbox jitter
+                disp_a_net = math.hypot(
+                    tr_a.points[-1].smooth_gx_px - tr_a.points[0].smooth_gx_px,
+                    tr_a.points[-1].smooth_gy_px - tr_a.points[0].smooth_gy_px,
+                )
+                disp_b_net = math.hypot(
+                    tr_b.points[-1].smooth_gx_px - tr_b.points[0].smooth_gx_px,
+                    tr_b.points[-1].smooth_gy_px - tr_b.points[0].smooth_gy_px,
+                )
+                net_jitter_floor = 18.0 * max(0.65, frame_scale)
+                if (
+                    tr_a.direction_label == "Stationary"
+                    and tr_b.direction_label == "Stationary"
+                    and disp_a_net < net_jitter_floor
+                    and disp_b_net < net_jitter_floor
+                ):
+                    continue
+
                 box_a = max(pa.w_norm * frame_width, pa.h_norm * frame_height)
                 box_b = max(pb.w_norm * frame_width, pb.h_norm * frame_height)
                 min_horizon_px = max(24.0, 0.022 * float(max(frame_width, frame_height)))

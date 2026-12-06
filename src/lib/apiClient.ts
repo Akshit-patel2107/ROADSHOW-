@@ -75,7 +75,11 @@ export interface UploadedVideoResponse {
   probedByFfprobe?: boolean;
 }
 
-async function resolveAuthHeaders(isDemoMode: boolean, demoRole?: UserRole): Promise<Record<string, string>> {
+async function resolveAuthHeaders(
+  isDemoMode: boolean,
+  demoRole?: UserRole,
+  forceFirebaseRefresh = false
+): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
   if (isDemoMode) {
     result['X-Roadshadow-Demo-Mode'] = 'true';
@@ -85,29 +89,34 @@ async function resolveAuthHeaders(isDemoMode: boolean, demoRole?: UserRole): Pro
     return result;
   }
 
+  // Prefer active Firebase ID token whenever a Firebase user is signed in so stale local tokens never shadow Google/Firebase auth.
+  const firebaseUser = auth.currentUser;
+  if (firebaseUser) {
+    try {
+      const idToken = await firebaseUser.getIdToken(forceFirebaseRefresh);
+      if (idToken) {
+        result.Authorization = `Bearer ${idToken}`;
+        return result;
+      }
+    } catch {
+      // Fall through to local token or server rejection if Firebase token retrieval fails
+    }
+  }
+
   const localToken = getLocalAuthToken();
   if (localToken) {
     result.Authorization = `Bearer ${localToken}`;
     return result;
   }
 
-  const firebaseUser = auth.currentUser;
-  if (firebaseUser) {
-    try {
-      const idToken = await firebaseUser.getIdToken();
-      result.Authorization = `Bearer ${idToken}`;
-    } catch {
-      // Offline or unauthenticated fallback handled by server
-    }
-  }
   return result;
 }
 
 /**
  * Centralized API helper for ROADSHADOW backend requests.
  * Supports:
+ * - Online Firebase ID token (`Bearer <idToken>`) with 401 forced refresh retry
  * - Local SQLite authenticated bearer session (`rs_loc_...`)
- * - Online Firebase ID token (`Bearer <idToken>`)
  * - Sandboxed Demo Mode (`X-Roadshadow-Demo-Mode: true`)
  */
 export async function roadshadowFetch(
@@ -116,15 +125,37 @@ export async function roadshadowFetch(
 ): Promise<Response> {
   const { isDemoMode = false, demoRole, headers: rawHeaders, ...rest } = options;
   const headers = new Headers(rawHeaders || {});
-  const authHeaders = await resolveAuthHeaders(isDemoMode, demoRole);
+  const authHeaders = await resolveAuthHeaders(isDemoMode, demoRole, false);
   for (const [k, v] of Object.entries(authHeaders)) {
     headers.set(k, v);
   }
 
-  return fetch(url, {
+  let response = await fetch(url, {
     ...rest,
     headers,
   });
+
+  // Auto-recover once from a transient/expired auth token when an active Firebase session exists.
+  if (response.status === 401 && !isDemoMode) {
+    if (auth.currentUser) {
+      setLocalAuthToken(null);
+      const refreshedHeaders = new Headers(rawHeaders || {});
+      const retryAuth = await resolveAuthHeaders(false, undefined, true);
+      for (const [k, v] of Object.entries(retryAuth)) {
+        refreshedHeaders.set(k, v);
+      }
+      if (retryAuth.Authorization) {
+        response = await fetch(url, {
+          ...rest,
+          headers: refreshedHeaders,
+        });
+      }
+    } else if (getLocalAuthToken() && !url.includes('/api/auth/local/')) {
+      setLocalAuthToken(null);
+    }
+  }
+
+  return response;
 }
 
 /**
@@ -139,54 +170,68 @@ export async function uploadVideoWithProgress(
     onXhr?: (xhr: XMLHttpRequest | null) => void;
   } = {}
 ): Promise<UploadedVideoResponse> {
-  const authHeaders = await resolveAuthHeaders(Boolean(opts.isDemoMode), opts.demoRole);
+  const sendAttempt = (authHeaders: Record<string, string>) =>
+    new Promise<{ status: number; responseText: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      opts.onXhr?.(xhr);
+      const formData = new FormData();
+      formData.append('video', file);
 
-  return new Promise<UploadedVideoResponse>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    opts.onXhr?.(xhr);
-    const formData = new FormData();
-    formData.append('video', file);
-
-    xhr.upload.onprogress = (evt) => {
-      if (evt.lengthComputable) {
-        opts.onProgress?.(Math.round((evt.loaded / evt.total) * 100));
-      }
-    };
-
-    xhr.onload = () => {
-      opts.onXhr?.(null);
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          resolve(JSON.parse(xhr.responseText) as UploadedVideoResponse);
-        } catch {
-          reject(new Error('Server returned an unreadable upload response.'));
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          opts.onProgress?.(Math.round((evt.loaded / evt.total) * 100));
         }
-      } else {
-        try {
-          const parsed = JSON.parse(xhr.responseText);
-          reject(new Error(parsed.error || `Upload failed (HTTP ${xhr.status}).`));
-        } catch {
-          reject(new Error(`Upload failed (HTTP ${xhr.status}).`));
-        }
+      };
+
+      xhr.onload = () => {
+        opts.onXhr?.(null);
+        resolve({ status: xhr.status, responseText: xhr.responseText || '' });
+      };
+
+      xhr.onerror = () => {
+        opts.onXhr?.(null);
+        reject(new Error('Network failure during video upload.'));
+      };
+
+      xhr.onabort = () => {
+        opts.onXhr?.(null);
+        reject(new Error('Upload cancelled by user.'));
+      };
+
+      xhr.open('POST', '/api/uploads/video');
+      for (const [k, v] of Object.entries(authHeaders)) {
+        xhr.setRequestHeader(k, v);
       }
-    };
+      xhr.send(formData);
+    });
 
-    xhr.onerror = () => {
-      opts.onXhr?.(null);
-      reject(new Error('Network failure during video upload.'));
-    };
+  const authHeaders = await resolveAuthHeaders(Boolean(opts.isDemoMode), opts.demoRole, false);
+  let result = await sendAttempt(authHeaders);
 
-    xhr.onabort = () => {
-      opts.onXhr?.(null);
-      reject(new Error('Upload cancelled by user.'));
-    };
-
-    xhr.open('POST', '/api/uploads/video');
-    for (const [k, v] of Object.entries(authHeaders)) {
-      xhr.setRequestHeader(k, v);
+  if (result.status === 401 && !opts.isDemoMode && auth.currentUser) {
+    setLocalAuthToken(null);
+    const refreshedHeaders = await resolveAuthHeaders(false, undefined, true);
+    if (refreshedHeaders.Authorization) {
+      result = await sendAttempt(refreshedHeaders);
     }
-    xhr.send(formData);
-  });
+  }
+
+  if (result.status >= 200 && result.status < 300) {
+    try {
+      return JSON.parse(result.responseText) as UploadedVideoResponse;
+    } catch {
+      throw new Error('Server returned an unreadable upload response.');
+    }
+  }
+  try {
+    const parsed = JSON.parse(result.responseText);
+    throw new Error(parsed.error || `Upload failed (HTTP ${result.status}).`);
+  } catch (err) {
+    if (err instanceof Error && err.message && !err.message.includes('JSON')) {
+      throw err;
+    }
+    throw new Error(`Upload failed (HTTP ${result.status}).`);
+  }
 }
 
 /**

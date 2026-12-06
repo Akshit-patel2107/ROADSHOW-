@@ -148,5 +148,18 @@ class CvWorkerTests(unittest.TestCase):
         c_tiny, _ = analyze_conflicts(enr_tiny, 1280, 720, cal)
         self.assertEqual(len(c_tiny), 0)
 
+        # 3. Stationary parked cars with small night-time bbox jitter must NOT pair as a conflict
+        parked_a = [
+            _make_obs(i, i * 0.1, "TRK-S1", "car", 420 + (2 if i % 2 == 0 else -2), 450, 100, 60)
+            for i in range(12)
+        ]
+        parked_b = [
+            _make_obs(i, i * 0.1, "TRK-S2", "car", 495 + (-2 if i % 2 == 0 else 2), 452, 100, 60)
+            for i in range(12)
+        ]
+        enr_parked = build_enriched_trajectories({"TRK-S1": parked_a, "TRK-S2": parked_b}, 1280, 720, cal)
+        c_parked, _ = analyze_conflicts(enr_parked, 1280, 720, cal)
+        self.assertEqual(len(c_parked), 0)
+
 if __name__ == "__main__":
     unittest.main()

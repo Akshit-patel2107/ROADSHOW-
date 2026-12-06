@@ -741,7 +741,7 @@ export function UploadVideoPage() {
         <button
           type="button"
           onClick={() => navigate('/projects')}
-          className="px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#1B3A5E] border border-[#DCE5D9] rounded-md text-xs font-medium text-[#202822] whitespace-nowrap shrink-0 transition-colors"
+          className="px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#E4ECE0] border border-[#DCE5D9] rounded-md text-xs font-medium text-[#202822] whitespace-nowrap shrink-0 transition-colors"
         >
           Manage Projects
         </button>
