@@ -1,0 +1,42 @@
+[
+  {
+    "file": "src\\assets\\images\\india_two_wheelers.jpg",
+    "title": "File:Mix of traffic on Pune roads.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Mix_of_traffic_on_Pune_roads.jpg",
+    "license": "CC BY 4.0",
+    "artist": "Ganesh Dhamodkar",
+    "bytes": 295254
+  },
+  {
+    "file": "src\\assets\\images\\india_pedestrian_crossing.jpg",
+    "title": "File:Odd crosswalk in Mount Vernon.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Odd_crosswalk_in_Mount_Vernon.jpg",
+    "license": "Public domain",
+    "artist": "Nyttend",
+    "bytes": 376869
+  },
+  {
+    "file": "src\\assets\\images\\india_highway_road.jpg",
+    "title": "File:Western Express Highway 1.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Western_Express_Highway_1.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Nicholas (Nichalp)",
+    "bytes": 268832
+  },
+  {
+    "file": "src\\assets\\images\\india_traffic_intersection.jpg",
+    "title": "File:MG Road, Bangalore with public utility building (perspective corrected).JPG",
+    "url": "https://commons.wikimedia.org/wiki/File:MG_Road,_Bangalore_with_public_utility_building_(perspective_corrected).JPG",
+    "license": "CC BY-SA 3.0",
+    "artist": "Kprateek88",
+    "bytes": 346749
+  },
+  {
+    "file": "src/assets/images/traffic_cctv_monitoring.jpg",
+    "title": "File:Security Cameras and Roundabout Road Sign on Traffic Signs Pole at Minsheng Rotary 20120922.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Security_Cameras_and_Roundabout_Road_Sign_on_Traffic_Signs_Pole_at_Minsheng_Rotary_20120922.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "玄史生",
+    "bytes": 462317
+  }
+]

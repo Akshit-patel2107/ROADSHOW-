@@ -4,9 +4,12 @@ export const ALLOWED_VIDEO_MIME_TYPES = [
   'video/mp4',
   'video/quicktime',
   'video/webm',
+  'video/x-msvideo',
+  'video/avi',
+  'video/msvideo',
 ] as const;
 
-export const ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm'] as const;
+export const ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.avi'] as const;
 
 export function validateCoordinates(
   lat: number,
@@ -44,11 +47,12 @@ export function validateVideoFileMeta(
       error: `Unsupported file extension. Permitted formats: ${ALLOWED_VIDEO_EXTENSIONS.join(', ')}.`,
     };
   }
-  const hasValidMime = (ALLOWED_VIDEO_MIME_TYPES as readonly string[]).includes(mimeType);
+  const hasValidMime =
+    !mimeType || (ALLOWED_VIDEO_MIME_TYPES as readonly string[]).includes(mimeType);
   if (!hasValidMime) {
     return {
       valid: false,
-      error: `Unsupported MIME type (${mimeType || 'unknown'}). Upload MP4, MOV, or WebM footage.`,
+      error: `Unsupported MIME type (${mimeType || 'unknown'}). Upload MP4, MOV, WebM, or AVI footage.`,
     };
   }
   if (sizeBytes <= 0) {

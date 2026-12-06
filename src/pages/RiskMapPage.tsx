@@ -108,7 +108,7 @@ export function RiskMapPage() {
       for (const ev of locEvents) {
         if (riskRank[ev.riskCategory] > riskRank[topRisk]) topRisk = ev.riskCategory;
       }
-      const hex = locEvents.length > 0 ? getRiskColorHex(topRisk) : '#45B5FF';
+      const hex = locEvents.length > 0 ? getRiskColorHex(topRisk) : '#16A6B6';
       bounds.push([loc.latitude, loc.longitude]);
 
       // Heat density circle overlay
@@ -126,7 +126,7 @@ export function RiskMapPage() {
       if (showClusters) {
         const icon = L.divIcon({
           className: 'roadshadow-cluster-icon',
-          html: `<div style="background:${hex};color:#071426;font-family:JetBrains Mono,monospace;font-weight:700;font-size:12px;width:32px;height:32px;border-radius:6px;border:2px solid #F5F8FC;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.45);">${locEvents.length}</div>`,
+          html: `<div style="background:${hex};color:#F4F7FA;font-family:JetBrains Mono,monospace;font-weight:700;font-size:12px;width:32px;height:32px;border-radius:6px;border:2px solid #25364A;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.45);">${locEvents.length}</div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 16],
         });
@@ -136,7 +136,7 @@ export function RiskMapPage() {
       } else {
         const marker = L.circleMarker([loc.latitude, loc.longitude], {
           radius: 8,
-          color: '#F5F8FC',
+          color: '#25364A',
           weight: 2,
           fillColor: hex,
           fillOpacity: 0.9,
@@ -151,7 +151,7 @@ export function RiskMapPage() {
           const offsetLng = loc.longitude + Math.cos(angle) * 0.0012;
           const evMarker = L.circleMarker([offsetLat, offsetLng], {
             radius: 5,
-            color: '#071426',
+            color: '#F4F7FA',
             weight: 1,
             fillColor: getRiskColorHex(ev.riskCategory),
             fillOpacity: 0.95,
@@ -179,23 +179,23 @@ export function RiskMapPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F8FC]">Interactive Risk Map</h1>
-        <p className="text-sm text-[#A9B8CA] mt-1">
+        <h1 className="text-2xl font-bold text-[#25364A]">Interactive Risk Map</h1>
+        <p className="text-sm text-[#5E7185] mt-1">
           OpenStreetMap corridor visualization displaying monitored road locations, clustered conflict counts, and provisional risk density overlays.
         </p>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="w-4 h-4 text-[#A9B8CA] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#5E7185] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search locations or cities..."
             aria-label="Search map locations"
-            className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md pl-9 pr-3 py-1.5 text-sm text-[#F5F8FC]"
+            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md pl-9 pr-3 py-1.5 text-sm text-[#25364A]"
           />
         </div>
 
@@ -211,8 +211,8 @@ export function RiskMapPage() {
                 aria-pressed={active}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                   active
-                    ? 'bg-[#0D1F35] border-[#2585FF] text-[#F5F8FC]'
-                    : 'bg-[#071426] border-[#233B56] text-[#A9B8CA] opacity-60'
+                    ? 'bg-[#E9EEF3] border-[#F28C38] text-[#25364A]'
+                    : 'bg-[#F4F7FA] border-[#D5DEE7] text-[#5E7185] opacity-60'
                 }`}
               >
                 {cat}
@@ -226,7 +226,7 @@ export function RiskMapPage() {
             aria-label="Map date filter"
             value={dateDays}
             onChange={(e) => setDateDays(e.target.value as 'all' | '7' | '14' | '30')}
-            className="bg-[#0D1F35] border border-[#233B56] rounded-md px-2.5 py-1.5 text-xs text-[#F5F8FC]"
+            className="bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-2.5 py-1.5 text-xs text-[#25364A]"
           >
             <option value="all">All Dates</option>
             <option value="30">Last 30 Days</option>
@@ -239,8 +239,8 @@ export function RiskMapPage() {
             onClick={() => setShowHeatmap((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border ${
               showHeatmap
-                ? 'bg-[#2585FF]/20 border-[#2585FF] text-[#F5F8FC]'
-                : 'bg-[#0D1F35] border-[#233B56] text-[#A9B8CA]'
+                ? 'bg-[#F28C38]/20 border-[#F28C38] text-[#25364A]'
+                : 'bg-[#E9EEF3] border-[#D5DEE7] text-[#5E7185]'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -252,8 +252,8 @@ export function RiskMapPage() {
             onClick={() => setShowClusters((v) => !v)}
             className={`px-2.5 py-1.5 text-xs font-medium rounded-md border ${
               showClusters
-                ? 'bg-[#2585FF]/20 border-[#2585FF] text-[#F5F8FC]'
-                : 'bg-[#0D1F35] border-[#233B56] text-[#A9B8CA]'
+                ? 'bg-[#F28C38]/20 border-[#F28C38] text-[#25364A]'
+                : 'bg-[#E9EEF3] border-[#D5DEE7] text-[#5E7185]'
             }`}
           >
             {showClusters ? 'Clustered' : 'Individual Pins'}
@@ -263,16 +263,16 @@ export function RiskMapPage() {
 
       {/* Map + Selected Location Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 bg-[#122943] border border-[#233B56] rounded-lg overflow-hidden">
+        <div className="xl:col-span-8 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
           <div
             ref={mapContainerRef}
             data-testid="risk-map-canvas"
             className="h-[460px] w-full z-10 relative"
           />
-          <div className="px-4 py-2.5 bg-[#0D1F35] border-t border-[#233B56] flex flex-wrap items-center justify-between gap-2 text-xs text-[#A9B8CA]">
+          <div className="px-4 py-2.5 bg-[#E9EEF3] border-t border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7185]">
             <span>
-              Showing <strong className="font-mono text-[#F5F8FC]">{scopedLocations.length}</strong>{' '}
-              locations and <strong className="font-mono text-[#F5F8FC]">{filteredEvents.length}</strong>{' '}
+              Showing <strong className="font-mono text-[#25364A]">{scopedLocations.length}</strong>{' '}
+              locations and <strong className="font-mono text-[#25364A]">{filteredEvents.length}</strong>{' '}
               matching conflict events
             </span>
             <div className="flex items-center gap-3">
@@ -283,45 +283,45 @@ export function RiskMapPage() {
           </div>
         </div>
 
-        <div className="xl:col-span-4 bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
+        <div className="xl:col-span-4 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
           {activeLocation ? (
             <>
               <div>
-                <div className="flex items-center gap-1.5 text-xs text-[#45B5FF]">
+                <div className="flex items-center gap-1.5 text-xs text-[#16A6B6]">
                   <MapPin className="w-3.5 h-3.5" />
                   <span>{activeLocation.locationType}</span>
                 </div>
-                <h2 className="text-lg font-semibold text-[#F5F8FC] mt-1">
+                <h2 className="text-lg font-semibold text-[#25364A] mt-1">
                   {activeLocation.name}
                 </h2>
-                <p className="text-xs text-[#A9B8CA] mt-0.5">
+                <p className="text-xs text-[#5E7185] mt-0.5">
                   {activeLocation.address}, {activeLocation.city}, {activeLocation.state}
                 </p>
-                <p className="text-xs font-mono tabular-nums text-[#A9B8CA] mt-1">
+                <p className="text-xs font-mono tabular-nums text-[#5E7185] mt-1">
                   GPS: {activeLocation.latitude.toFixed(4)}, {activeLocation.longitude.toFixed(4)}
                 </p>
               </div>
 
-              <p className="text-xs text-[#A9B8CA] leading-relaxed">
+              <p className="text-xs text-[#5E7185] leading-relaxed">
                 {activeLocation.description || 'No field notes documented.'}
               </p>
 
-              <div className="pt-3 border-t border-[#233B56] space-y-2">
+              <div className="pt-3 border-t border-[#D5DEE7] space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold text-[#F5F8FC]">
+                  <h3 className="text-xs font-semibold text-[#25364A]">
                     Matching Conflict Events ({activeLocationEvents.length})
                   </h3>
                   <button
                     type="button"
                     onClick={() => navigate(`/locations?selected=${activeLocation.id}`)}
-                    className="text-xs text-[#45B5FF] hover:underline"
+                    className="text-xs text-[#16A6B6] hover:underline"
                   >
                     Location Details
                   </button>
                 </div>
 
                 {activeLocationEvents.length === 0 ? (
-                  <p className="text-xs text-[#A9B8CA]">
+                  <p className="text-xs text-[#5E7185]">
                     No events match the active risk/date filters for this location.
                   </p>
                 ) : (
@@ -331,13 +331,13 @@ export function RiskMapPage() {
                         key={ev.id}
                         type="button"
                         onClick={() => navigate(`/events?eventId=${ev.id}`)}
-                        className="w-full text-left p-2.5 rounded-md bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF]/60"
+                        className="w-full text-left p-2.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/60"
                       >
                         <RiskIndicator category={ev.riskCategory} score={ev.riskScore} compact />
-                        <p className="text-xs font-medium text-[#F5F8FC] mt-1">
+                        <p className="text-xs font-medium text-[#25364A] mt-1">
                           {ev.conflictType}
                         </p>
-                        <p className="text-[11px] font-mono text-[#A9B8CA]">
+                        <p className="text-[11px] font-mono text-[#5E7185]">
                           {ev.occurredAt.slice(0, 10)} · {ev.validationStatus}
                         </p>
                       </button>
@@ -347,7 +347,7 @@ export function RiskMapPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-[#A9B8CA]">No monitored locations found.</p>
+            <p className="text-sm text-[#5E7185]">No monitored locations found.</p>
           )}
         </div>
       </div>

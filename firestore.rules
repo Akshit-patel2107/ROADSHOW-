@@ -192,16 +192,19 @@ service cloud.firestore {
 
     function isValidVideo(data) {
       return data.keys().hasAll(['projectId', 'locationId', 'cameraId', 'ownerId', 'title', 'fileName', 'mimeType', 'fileSizeBytes', 'fileUrl', 'recordingDate', 'recordingTime', 'roadType', 'durationSec', 'status', 'isDemonstration', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['projectId', 'locationId', 'cameraId', 'ownerId', 'title', 'fileName', 'mimeType', 'fileSizeBytes', 'fileUrl', 'posterUrl', 'width', 'height', 'fps', 'errorMessage', 'recordingDate', 'recordingTime', 'latitude', 'longitude', 'roadType', 'description', 'durationSec', 'status', 'isDemonstration', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['projectId', 'locationId', 'cameraId', 'ownerId', 'title', 'fileName', 'mimeType', 'fileSizeBytes', 'fileUrl', 'storagePath', 'storageUrl', 'annotatedVideoUrl', 'posterUrl', 'width', 'height', 'fps', 'errorMessage', 'recordingDate', 'recordingTime', 'latitude', 'longitude', 'roadType', 'description', 'durationSec', 'status', 'isDemonstration', 'createdAt', 'updatedAt']) &&
         isValidId(data.projectId) &&
         isValidId(data.locationId) &&
         isValidId(data.cameraId) &&
         isValidId(data.ownerId) &&
         isValidString(data.title, 1, 160) &&
         isValidString(data.fileName, 1, 200) &&
-        data.mimeType in ['video/mp4', 'video/quicktime', 'video/webm'] &&
+        data.mimeType in ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo'] &&
         data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 1073741824 &&
         isValidString(data.fileUrl, 1, 512) &&
+        isOptionalString(data, 'storagePath', 512) &&
+        isOptionalString(data, 'storageUrl', 1024) &&
+        isOptionalString(data, 'annotatedVideoUrl', 512) &&
         isOptionalString(data, 'posterUrl', 512) &&
         (!('width' in data) || (data.width is number && data.width >= 0 && data.width <= 16384)) &&
         (!('height' in data) || (data.height is number && data.height >= 0 && data.height <= 16384)) &&
@@ -222,13 +225,16 @@ service cloud.firestore {
 
     function isValidVideoAnalysis(data) {
       return data.keys().hasAll(['videoId', 'projectId', 'ownerId', 'jobId', 'modelVersion', 'engineMode', 'detectionsSummary', 'tracks', 'detections', 'trajectories', 'conflicts', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['videoId', 'projectId', 'ownerId', 'jobId', 'modelVersion', 'engineMode', 'videoMetadata', 'detectionsSummary', 'geminiAnalysis', 'tracks', 'detections', 'trajectories', 'conflicts', 'thresholds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['videoId', 'projectId', 'ownerId', 'jobId', 'modelVersion', 'engineMode', 'annotatedVideoUrl', 'calibration', 'cvConfig', 'videoMetadata', 'detectionsSummary', 'geminiAnalysis', 'tracks', 'detections', 'trajectories', 'conflicts', 'thresholds', 'createdAt', 'updatedAt']) &&
         isValidId(data.videoId) &&
         isValidId(data.projectId) &&
         isValidId(data.ownerId) &&
         isValidId(data.jobId) &&
         isValidString(data.modelVersion, 2, 120) &&
         data.engineMode in ['GEMINI_AI', 'CV_SERVICE', 'DEVELOPMENT_FALLBACK', 'DEMONSTRATION'] &&
+        isOptionalString(data, 'annotatedVideoUrl', 512) &&
+        (!('calibration' in data) || data.calibration is map) &&
+        (!('cvConfig' in data) || data.cvConfig is map) &&
         (!('videoMetadata' in data) || data.videoMetadata is map) &&
         data.detectionsSummary is map &&
         (!('geminiAnalysis' in data) || isValidGeminiAnalysis(data.geminiAnalysis)) &&
@@ -279,7 +285,7 @@ service cloud.firestore {
 
     function isValidConflictEvent(data) {
       return data.keys().hasAll(['videoId', 'projectId', 'locationId', 'ownerId', 'timestampSec', 'frameNumber', 'conflictType', 'originalConflictType', 'riskScore', 'riskCategory', 'detectionConfidence', 'measurementQuality', 'roadUsers', 'contributingFactors', 'measurementLimitations', 'evidenceSummary', 'validationStatus', 'isDemonstration', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['videoId', 'projectId', 'locationId', 'ownerId', 'timestampSec', 'frameNumber', 'occurredAt', 'conflictType', 'originalConflictType', 'severity', 'locationXy', 'detectionMethod', 'riskScore', 'riskCategory', 'interactionTier', 'detectionConfidence', 'measurementQuality', 'estimatedTtcSec', 'estimatedPetSec', 'evasiveManeuverDetected', 'estimatedMinSeparationPx', 'relativeSpeedPxPerSec', 'trajectoryConvergenceDeg', 'movementDirection', 'roadUsers', 'involvedTrackIds', 'contributingFactors', 'measurementLimitations', 'evidenceSummary', 'validationStatus', 'analystNotes', 'reviewedBy', 'aiExplanation', 'isDemonstration', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['videoId', 'projectId', 'locationId', 'ownerId', 'timestampSec', 'frameNumber', 'occurredAt', 'conflictType', 'originalConflictType', 'severity', 'locationXy', 'locationWorldM', 'detectionMethod', 'riskScore', 'riskCategory', 'interactionTier', 'detectionConfidence', 'measurementQuality', 'estimatedTtcSec', 'estimatedPetSec', 'evasiveManeuverDetected', 'estimatedMinSeparationPx', 'estimatedMinSeparationMeters', 'relativeSpeedPxPerSec', 'relativeSpeedMps', 'trajectoryConvergenceDeg', 'movementDirection', 'roadUsers', 'involvedTrackIds', 'contributingFactors', 'measurementLimitations', 'evidenceSummary', 'validationStatus', 'analystNotes', 'reviewedBy', 'aiExplanation', 'isDemonstration', 'createdAt', 'updatedAt']) &&
         isValidId(data.videoId) &&
         isValidId(data.projectId) &&
         isValidId(data.locationId) &&
@@ -289,19 +295,22 @@ service cloud.firestore {
         isOptionalString(data, 'occurredAt', 64) &&
         isValidConflictType(data.conflictType) &&
         isValidConflictType(data.originalConflictType) &&
-        (!('severity' in data) || data.severity in ['low', 'medium', 'high']) &&
+        (!('severity' in data) || data.severity in ['low', 'moderate', 'medium', 'high', 'critical']) &&
         (!('locationXy' in data) || data.locationXy == null || (data.locationXy is list && data.locationXy.size() == 2)) &&
+        (!('locationWorldM' in data) || data.locationWorldM == null || (data.locationWorldM is list && data.locationWorldM.size() == 2)) &&
         isOptionalString(data, 'detectionMethod', 80) &&
         data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
         data.riskCategory in ['Low', 'Medium', 'High', 'Critical'] &&
-        (!('interactionTier' in data) || data.interactionTier in ['Potential conflict', 'Near miss']) &&
+        (!('interactionTier' in data) || data.interactionTier in ['Observed collision candidate', 'Near miss', 'Elevated trajectory conflict', 'Potential conflict']) &&
         data.detectionConfidence is number && data.detectionConfidence >= 0 && data.detectionConfidence <= 1 &&
         data.measurementQuality in ['calibrated', 'uncalibrated_pixel', 'partial_occlusion'] &&
         (!('estimatedTtcSec' in data) || data.estimatedTtcSec == null || data.estimatedTtcSec is number) &&
         (!('estimatedPetSec' in data) || data.estimatedPetSec == null || data.estimatedPetSec is number) &&
         (!('evasiveManeuverDetected' in data) || data.evasiveManeuverDetected is bool) &&
         (!('estimatedMinSeparationPx' in data) || data.estimatedMinSeparationPx == null || data.estimatedMinSeparationPx is number) &&
+        (!('estimatedMinSeparationMeters' in data) || data.estimatedMinSeparationMeters == null || data.estimatedMinSeparationMeters is number) &&
         (!('relativeSpeedPxPerSec' in data) || data.relativeSpeedPxPerSec == null || data.relativeSpeedPxPerSec is number) &&
+        (!('relativeSpeedMps' in data) || data.relativeSpeedMps == null || data.relativeSpeedMps is number) &&
         (!('trajectoryConvergenceDeg' in data) || data.trajectoryConvergenceDeg == null || data.trajectoryConvergenceDeg is number) &&
         isOptionalString(data, 'movementDirection', 120) &&
         isValidStringList(data.roadUsers, 10) &&
@@ -551,7 +560,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().ownerId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'status', 'durationSec', 'posterUrl', 'width', 'height', 'fps', 'errorMessage', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'status', 'durationSec', 'storagePath', 'storageUrl', 'annotatedVideoUrl', 'posterUrl', 'width', 'height', 'fps', 'errorMessage', 'updatedAt'])
           )
         );
       allow delete: if isValidId(videoId) && (isOwnerUid(existing().ownerId) || isAdmin());
@@ -575,7 +584,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().ownerId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['jobId', 'modelVersion', 'engineMode', 'videoMetadata', 'detectionsSummary', 'geminiAnalysis', 'tracks', 'detections', 'trajectories', 'conflicts', 'thresholds', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['jobId', 'modelVersion', 'engineMode', 'annotatedVideoUrl', 'calibration', 'cvConfig', 'videoMetadata', 'detectionsSummary', 'geminiAnalysis', 'tracks', 'detections', 'trajectories', 'conflicts', 'thresholds', 'updatedAt'])
           )
         );
       allow delete: if isValidId(videoId) && (isOwnerUid(existing().ownerId) || isAdmin());

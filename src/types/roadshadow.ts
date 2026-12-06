@@ -195,6 +195,13 @@ export interface CvTrackPoint {
   y: number;
   w: number;
   h: number;
+  ground_x_px?: number | null;
+  ground_y_px?: number | null;
+  world_x_m?: number | null;
+  world_y_m?: number | null;
+  speed_px_per_s?: number | null;
+  speed_m_per_s?: number | null;
+  accel_px_per_s2?: number | null;
 }
 
 export interface CvTrackRecord {
@@ -203,24 +210,93 @@ export interface CvTrackRecord {
   avg_confidence: number;
   trajectory: CvTrackPoint[];
   speed_px_per_s: number | null;
+  max_speed_px_per_s?: number | null;
+  speed_m_per_s?: number | null;
+  speed_kmh?: number | null;
   direction_label?: string;
+  frame_count?: number;
+  evasive_maneuver_detected?: boolean;
+}
+
+export interface CvConflictEvidence {
+  ttc_s?: number | null;
+  pet_s?: number | null;
+  min_separation_px?: number | null;
+  min_separation_m?: number | null;
+  relative_speed_px_per_s?: number | null;
+  relative_speed_m_per_s?: number | null;
+  closing_rate_px_per_s?: number | null;
+  closing_rate_m_per_s?: number | null;
+  convergence_deg?: number | null;
+  evasive_maneuver_detected?: boolean;
+  abrupt_deceleration_detected?: boolean;
+  wrong_direction_detected?: boolean;
+  measurement_mode?: 'calibrated' | 'uncalibrated_pixel';
+  evidence_quality?: 'high' | 'moderate' | 'low';
+  explanation?: string;
+  assumptions?: string[];
 }
 
 export interface CvConflictRecord {
+  id?: string;
   track_a: string;
   track_b: string;
   types: [string, string] | string[];
+  conflict_type?: string;
   timestamp: number;
+  frame_number?: number;
   ttc: number | null;
   pet: number | null;
-  severity: 'low' | 'medium' | 'high';
+  severity: 'low' | 'moderate' | 'medium' | 'high' | 'critical';
+  risk_score?: number;
+  confidence?: number;
   location_xy: [number, number] | null;
+  location_xy_norm?: [number, number] | null;
+  location_world_m?: [number, number] | null;
   method: string;
+  measurement_mode?: 'calibrated' | 'uncalibrated_pixel';
+  movement_direction?: string;
+  evidence?: CvConflictEvidence;
+}
+
+export interface CalibrationPointPair {
+  image_xy: [number, number];
+  world_xy_m: [number, number];
+}
+
+export interface CameraCalibrationConfig {
+  mode: 'uncalibrated' | 'calibrated';
+  normalized_image_coords?: boolean;
+  point_pairs: CalibrationPointPair[];
+  notes?: string;
+}
+
+export interface CalibrationValidationResult {
+  valid: boolean;
+  mode: 'calibrated' | 'uncalibrated_pixel';
+  quality_label: 'high' | 'moderate' | 'poor' | 'uncalibrated';
+  reprojection_error_m: number | null;
+  point_count: number;
+  homography_matrix?: number[][] | null;
+  warnings: string[];
+  message: string;
+}
+
+export interface CvAnalysisOptions {
+  confThreshold: number;
+  iouThreshold: number;
+  minTrackLength: number;
+  sampleStride: number;
+  targetWidth: number;
+  drawTrajectories?: boolean;
+  calibration?: CameraCalibrationConfig;
 }
 
 export interface CvDetectionsSummary {
   total_detections: number;
+  unique_tracks?: number;
   by_class: Record<string, number>;
+  unique_by_class?: Record<string, number>;
 }
 
 export interface CvVideoMetadata {
@@ -229,6 +305,9 @@ export interface CvVideoMetadata {
   height: number;
   resolution: string;
   duration: number;
+  total_frames?: number;
+  processed_frames?: number;
+  sample_stride?: number;
 }
 
 export interface CvThresholds {
@@ -296,6 +375,9 @@ export interface VideoAnalysisRecord {
   jobId: string;
   modelVersion: string;
   engineMode: EngineMode;
+  annotatedVideoUrl?: string;
+  calibration?: CalibrationValidationResult;
+  cvConfig?: CvAnalysisOptions;
   videoMetadata?: CvVideoMetadata;
   detectionsSummary: CvDetectionsSummary;
   geminiAnalysis?: GeminiVideoAnalysis;
@@ -316,9 +398,14 @@ export interface VideoRecord {
   ownerId: string;
   title: string;
   fileName: string;
-  mimeType: 'video/mp4' | 'video/quicktime' | 'video/webm';
+  mimeType: 'video/mp4' | 'video/quicktime' | 'video/webm' | 'video/x-msvideo';
   fileSizeBytes: number;
   fileUrl: string;
+  storedFileName?: string;
+  sha256?: string;
+  storagePath?: string;
+  storageUrl?: string;
+  annotatedVideoUrl?: string;
   posterUrl?: string;
   width?: number;
   height?: number;
@@ -333,6 +420,8 @@ export interface VideoRecord {
   durationSec: number;
   status: ProcessingStatus;
   isDemonstration: boolean;
+  calibration?: CalibrationValidationResult;
+  cvConfig?: CvAnalysisOptions;
   geminiAnalysis?: GeminiVideoAnalysis;
   detections?: FrameDetection[];
   trajectories?: TrackedTrajectory[];
@@ -390,8 +479,10 @@ export interface ConflictEvent {
   occurredAt: string;
   conflictType: ConflictType;
   originalConflictType: ConflictType;
-  severity?: 'low' | 'medium' | 'high';
+  severity?: 'low' | 'moderate' | 'medium' | 'high' | 'critical';
   locationXy?: [number, number] | null;
+  locationWorldM?: [number, number] | null;
+  evidenceScreenshotUrl?: string;
   detectionMethod?: string;
   riskScore: number;
   riskCategory: RiskCategory;
@@ -400,9 +491,15 @@ export interface ConflictEvent {
   estimatedTtcSec: number | null;
   estimatedPetSec?: number | null;
   evasiveManeuverDetected?: boolean;
-  interactionTier?: 'Potential conflict' | 'Near miss';
+  interactionTier?:
+    | 'Observed collision candidate'
+    | 'Near miss'
+    | 'Elevated trajectory conflict'
+    | 'Potential conflict';
   estimatedMinSeparationPx: number | null;
+  estimatedMinSeparationMeters?: number | null;
   relativeSpeedPxPerSec: number | null;
+  relativeSpeedMps?: number | null;
   trajectoryConvergenceDeg: number | null;
   movementDirection: string;
   roadUsers: DetectedObjectClass[];
@@ -441,6 +538,11 @@ export interface ConflictFingerprint {
   suggestedInvestigation: string;
   investigationStatus: 'Monitoring' | 'Marked for investigation' | 'Mitigation planned' | 'Resolved';
   periodTrend: Array<{ period: string; count: number; avgRiskScore: number }>;
+  avgTtcSec?: number | null;
+  avgPetSec?: number | null;
+  firstObservedAt?: string;
+  lastObservedAt?: string;
+  spatialClusterMode?: 'calibrated_meters' | 'image_space_zone';
   createdAt: string;
   updatedAt: string;
 }
@@ -597,4 +699,172 @@ export interface JunctionSimulationResult {
   };
   engineeringNotes: string[];
   simulationCaveats: string[];
+}
+
+export interface SpatialHotspotCluster {
+  id: string;
+  zoneLabel: string;
+  centerNorm: [number, number];
+  centerWorldM?: [number, number] | null;
+  radiusNorm: number;
+  eventCount: number;
+  maxRiskScore: number;
+  avgRiskScore: number;
+  dominantType: ConflictType;
+  roadUserCombos: string[];
+  dominantDirection: string;
+  eventIds: string[];
+  videoIds: string[];
+  isPedestrianHotspot: boolean;
+  classificationLabel: 'Observed conflict hotspot';
+}
+
+export interface DigitalTwinInterventionSpec {
+  id:
+    | 'pedestrian_crossing_relocation'
+    | 'dedicated_pedestrian_crossing'
+    | 'lane_separation'
+    | 'speed_calming'
+    | 'modified_signal_timing'
+    | 'dedicated_two_wheeler_zone'
+    | 'improved_merging_geometry'
+    | 'restricted_vehicle_movement';
+  label: string;
+  category:
+    | 'Pedestrian Infrastructure'
+    | 'Lane & Geometry'
+    | 'Speed & Enforcement'
+    | 'Signal Control';
+  summary: string;
+  targetConflictTypes: string[];
+  complexity: 'Low' | 'Medium' | 'High';
+  defaultPriority: 'High' | 'Medium' | 'Low';
+  separationBoostFactor: number;
+  ttcImprovementFactor: number;
+  petImprovementFactor: number;
+  exposureReductionFactor: number;
+  affectedUsers: string[];
+  engineeringCaveat: string;
+}
+
+export type DigitalTwinInterventionId = DigitalTwinInterventionSpec['id'];
+
+export interface DigitalTwinScenarioAssumptions {
+  speedCalmingReductionPct: number;
+  crossingSetbackMeters: number;
+  signalProtectionSplitSec: number;
+  restrictHeavyTurnZones: boolean;
+}
+
+export interface DigitalTwinTrajectoryPath {
+  trackId: string;
+  objectClass: DetectedObjectClass | string;
+  pointsNorm: Array<{ x: number; y: number; t: number }>;
+  isInvolvedInConflict: boolean;
+}
+
+export interface DigitalTwinScenarioSnapshot {
+  observedConflictCount: number;
+  modelledConflictExposureScore: number;
+  avgMinSeparationMeters: number | null;
+  avgMinSeparationPx: number | null;
+  avgTtcSec: number | null;
+  avgPetSec: number | null;
+  hotspotCount: number;
+  pedestrianConflictCount: number;
+}
+
+export interface DigitalTwinComparisonResult {
+  locationId: string;
+  locationName: string;
+  geometryMode: 'calibrated_ground_plane' | 'simplified_schematic';
+  simulationTypeLabel: 'Geometric & Scenario-Based Simulation';
+  selectedInterventions: DigitalTwinInterventionId[];
+  assumptions: DigitalTwinScenarioAssumptions;
+  baseline: DigitalTwinScenarioSnapshot;
+  proposed: DigitalTwinScenarioSnapshot;
+  deltas: {
+    conflictExposureDeltaPct: number;
+    estimatedSeparationGainPct: number;
+    modelledTtcDeltaSec: number | null;
+    modelledPetDeltaSec: number | null;
+    pedestrianExposureDeltaPct: number;
+  };
+  overallComplexity: 'Low' | 'Medium' | 'High';
+  interventionPriority: 'Critical' | 'High' | 'Medium' | 'Low';
+  modifiedHotspots: Array<
+    SpatialHotspotCluster & {
+      residualRiskScore: number;
+      mitigatedBy: string[];
+    }
+  >;
+  assumptionsList: string[];
+  limitationsList: string[];
+}
+
+export interface ActionEngineRecommendation {
+  id: string;
+  locationId: string;
+  locationName: string;
+  fingerprintId?: string;
+  identifiedIssue: string;
+  supportingEvidence: string;
+  relevantTimestampsSec: number[];
+  linkedIncidentIds: string[];
+  involvedRoadUsers: string[];
+  riskIndicators: {
+    observedCount: number;
+    maxRiskScore: number;
+    avgTtcSec: number | null;
+    avgPetSec: number | null;
+    measurementConfidence: number;
+  };
+  suggestedIntervention: string;
+  interventionId: DigitalTwinInterventionId;
+  expectedMechanism: string;
+  implementationComplexity: 'Low' | 'Medium' | 'High';
+  priorityLevel: RiskCategory;
+  priorityScore: number;
+  evidenceSufficiency: 'Strong' | 'Moderate' | 'Preliminary';
+  limitations: string[];
+}
+
+export interface RoadSafetyPriorityIndex {
+  locationId: string | null;
+  locationName: string;
+  score: number;
+  band: RiskCategory;
+  label: 'Observed-Footage Priority Index';
+  calibrationStatus: 'calibrated' | 'uncalibrated_pixel' | 'mixed' | 'unknown';
+  analyzedFrames: number;
+  analyzedDurationSec: number;
+  analyzedVideoCount: number;
+  comparabilityStatus: 'Comparable' | 'Limited comparability' | 'Single-site only';
+  comparabilityNote: string;
+  factors: Array<{
+    key: string;
+    label: string;
+    weightPct: number;
+    normalizedScore: number;
+    detail: string;
+  }>;
+  methodologySummary: string;
+  limitationDisclosure: string;
+}
+
+export interface SafetyConsultantCitation {
+  incidentId: string;
+  timestampSec: number;
+  conflictType: string;
+  riskScore: number;
+  videoId?: string;
+}
+
+export interface SafetyConsultantAnswer {
+  question: string;
+  answer: string;
+  groundedFacts: string[];
+  citations: SafetyConsultantCitation[];
+  unsupportedNotice?: string;
+  generatedBy: 'deterministic_retrieval' | 'gemini_grounded_retrieval';
 }

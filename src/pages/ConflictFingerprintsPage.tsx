@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { RiskIndicator } from '../components/RiskBadge';
+import { SpatialConflictHeatmap } from '../components/SpatialConflictHeatmap';
 import { buildConflictFingerprints } from '../engine/conflictFingerprint';
 import { canPerformAction } from '../engine/validation';
 import { roadshadowFetch } from '../lib/apiClient';
@@ -172,30 +173,44 @@ export function ConflictFingerprintsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F8FC]">ROADSHADOW Conflict Fingerprint</h1>
-          <p className="text-sm text-[#A9B8CA] mt-1">
+          <h1 className="text-2xl font-bold text-[#25364A]">ROADSHADOW Conflict Fingerprint</h1>
+          <p className="text-sm text-[#5E7185] mt-1">
             Recurring patterns of potentially dangerous road-user interactions aggregated across location, time window, conflict zone, and road-user pairing. Low-sample patterns (&lt;4 observations) are explicitly marked Preliminary.
           </p>
         </div>
-        <label className="inline-flex items-center gap-2 px-3 py-2 bg-[#122943] border border-[#233B56] rounded-md text-xs text-[#F5F8FC] cursor-pointer whitespace-nowrap shrink-0">
+        <label className="inline-flex items-center gap-2 px-3 py-2 bg-[#FFFFFF] border border-[#D5DEE7] rounded-md text-xs text-[#25364A] cursor-pointer whitespace-nowrap shrink-0">
           <input
             type="checkbox"
             checked={verifiedOnly}
             onChange={(e) => setVerifiedOnly(e.target.checked)}
-            className="accent-[#2585FF]"
+            className="accent-[#F28C38]"
           />
           Verified Events Only
         </label>
       </div>
 
+      {/* Feature 2: Predictive Spatial Conflict Heatmap & Observed Hotspots */}
+      <SpatialConflictHeatmap
+        events={conflictEvents.filter((e) =>
+          (selectedProjectId === 'ALL' || e.projectId === selectedProjectId) &&
+          (!verifiedOnly || e.validationStatus === 'Verified')
+        )}
+        videos={videos.filter((v) =>
+          selectedProjectId === 'ALL' ? true : v.projectId === selectedProjectId
+        )}
+        locations={locations.filter((l) =>
+          selectedProjectId === 'ALL' ? true : l.projectId === selectedProjectId
+        )}
+      />
+
       {scopedFingerprints.length === 0 ? (
         <div className="space-y-4">
-          <div className="bg-[#122943] border border-[#233B56] rounded-lg p-10 text-center max-w-2xl mx-auto">
-            <Fingerprint className="w-8 h-8 text-[#45B5FF] mx-auto" />
-            <h2 className="text-base font-semibold text-[#F5F8FC] mt-3">
+          <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-10 text-center max-w-2xl mx-auto">
+            <Fingerprint className="w-8 h-8 text-[#16A6B6] mx-auto" />
+            <h2 className="text-base font-semibold text-[#25364A] mt-3">
               Insufficient Recurring Observations Yet
             </h2>
-            <p className="text-sm text-[#A9B8CA] mt-2 leading-relaxed">
+            <p className="text-sm text-[#5E7185] mt-2 leading-relaxed">
               ROADSHADOW only creates a Conflict Fingerprint when at least two non-false-positive conflict events share the same location, time window, road-user pairing, and conflict type.
             </p>
           </div>
@@ -208,23 +223,23 @@ export function ConflictFingerprintsPage() {
             );
             if (singles.length === 0) return null;
             return (
-              <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 max-w-4xl mx-auto space-y-3">
-                <h3 className="text-sm font-semibold text-[#F5F8FC]">
+              <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 max-w-4xl mx-auto space-y-3">
+                <h3 className="text-sm font-semibold text-[#25364A]">
                   Single-Observation Events ({singles.length} — Not Yet Recurring Fingerprints)
                 </h3>
-                <div className="divide-y divide-[#233B56]">
+                <div className="divide-y divide-[#D5DEE7]">
                   {singles.slice(0, 8).map((ev) => (
                     <button
                       key={ev.id}
                       type="button"
                       onClick={() => navigate(`/events?eventId=${ev.id}`)}
-                      className="w-full text-left py-2.5 flex items-center justify-between gap-3 hover:text-[#45B5FF]"
+                      className="w-full text-left py-2.5 flex items-center justify-between gap-3 hover:text-[#16A6B6]"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#F5F8FC] truncate">
+                        <p className="text-xs font-medium text-[#25364A] truncate">
                           {ev.conflictType} · {locations.find((l) => l.id === ev.locationId)?.name || ev.locationId}
                         </p>
-                        <p className="text-[11px] font-mono text-[#A9B8CA]">
+                        <p className="text-[11px] font-mono text-[#5E7185]">
                           {ev.occurredAt.slice(0, 16).replace('T', ' ')} · {ev.roadUsers.join(' + ')}
                         </p>
                       </div>
@@ -249,31 +264,31 @@ export function ConflictFingerprintsPage() {
                   onClick={() => setSelectedId(fp.id)}
                   className={`w-full text-left p-4 rounded-lg border transition-colors ${
                     active
-                      ? 'bg-[#122943] border-[#2585FF]'
-                      : 'bg-[#122943]/70 border-[#233B56] hover:border-[#2585FF]/50'
+                      ? 'bg-[#FFFFFF] border-[#F28C38]'
+                      : 'bg-[#FFFFFF]/70 border-[#D5DEE7] hover:border-[#F28C38]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-[#45B5FF]">{fp.timeWindow}</span>
-                    <span className="text-[#A9B8CA]">
+                    <span className="font-mono text-[#16A6B6]">{fp.timeWindow}</span>
+                    <span className="text-[#5E7185]">
                       {fp.isPreliminary ? 'Preliminary Pattern' : 'Established Pattern'} ·{' '}
-                      <strong className="font-mono tabular-nums text-[#F5F8FC]">
+                      <strong className="font-mono tabular-nums text-[#25364A]">
                         {fp.observedCount} events
                       </strong>
                     </span>
                   </div>
-                  <h2 className="text-base font-semibold text-[#F5F8FC] mt-1.5">
+                  <h2 className="text-base font-semibold text-[#25364A] mt-1.5">
                     {fp.conflictType}
                   </h2>
-                  <p className="text-xs text-[#A9B8CA] mt-0.5">
+                  <p className="text-xs text-[#5E7185] mt-0.5">
                     {fp.locationName} · {fp.roadUserCombo}
                   </p>
-                  <div className="mt-3 pt-2.5 border-t border-[#233B56] flex items-center justify-between text-xs">
-                    <span className="text-[#A9B8CA]">
-                      Critical: <span className="font-mono text-[#E5484D]">{fp.riskDistribution.Critical}</span> · High:{' '}
-                      <span className="font-mono text-[#F97316]">{fp.riskDistribution.High}</span>
+                  <div className="mt-3 pt-2.5 border-t border-[#D5DEE7] flex items-center justify-between text-xs">
+                    <span className="text-[#5E7185]">
+                      Critical: <span className="font-mono text-[#DC5555]">{fp.riskDistribution.Critical}</span> · High:{' '}
+                      <span className="font-mono text-[#F28C38]">{fp.riskDistribution.High}</span>
                     </span>
-                    <span className="text-[#F5F8FC] font-medium">{fp.investigationStatus}</span>
+                    <span className="text-[#25364A] font-medium">{fp.investigationStatus}</span>
                   </div>
                 </button>
               );
@@ -282,24 +297,35 @@ export function ConflictFingerprintsPage() {
 
           {/* Selected Fingerprint Deep Analysis */}
           {selectedFp && (
-            <div className="xl:col-span-7 bg-[#122943] border border-[#233B56] rounded-lg p-6 space-y-5">
+            <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-[#45B5FF] font-medium">
+                  <p className="text-xs text-[#16A6B6] font-medium">
                     {selectedFp.isPreliminary
                       ? 'Preliminary Pattern (Low Sample Size — Collect More Footage)'
                       : 'Established Conflict Fingerprint'}
                   </p>
-                  <h2 className="text-xl font-bold text-[#F5F8FC] mt-1">
+                  <h2 className="text-xl font-bold text-[#25364A] mt-1">
                     {selectedFp.locationName}
                   </h2>
-                  <p className="text-sm text-[#A9B8CA] mt-0.5">
+                  <p className="text-sm text-[#5E7185] mt-0.5">
                     {selectedFp.conflictType} · {selectedFp.roadUserCombo} · {selectedFp.timeWindow} ·{' '}
                     {selectedFp.dayOfWeekPattern}
                   </p>
                   {selectedFp.conflictZone && (
-                    <p className="text-xs font-mono text-[#45B5FF] mt-1">
-                      Conflict Zone: {selectedFp.conflictZone}
+                    <p className="text-xs font-mono text-[#16A6B6] mt-1">
+                      Fingerprint ID: {selectedFp.id} · Zone: {selectedFp.conflictZone}
+                    </p>
+                  )}
+                  <p className="text-[11px] font-mono text-[#5E7185] mt-1">
+                    Avg TTC: {selectedFp.avgTtcSec !== undefined && selectedFp.avgTtcSec !== null ? `${selectedFp.avgTtcSec}s` : 'N/A'} ·{' '}
+                    Avg PET: {selectedFp.avgPetSec !== undefined && selectedFp.avgPetSec !== null ? `${selectedFp.avgPetSec}s` : 'N/A'} ·{' '}
+                    First: {(selectedFp.firstObservedAt || selectedFp.createdAt).slice(0, 16).replace('T', ' ')} ·{' '}
+                    Latest: {(selectedFp.lastObservedAt || selectedFp.updatedAt).slice(0, 16).replace('T', ' ')}
+                  </p>
+                  {selectedFp.spatialClusterMode === 'image_space_zone' && (
+                    <p className="text-[11px] text-[#E8A23B] mt-1">
+                      Spatial clustering uses uncalibrated image-space zones (configure 4-point camera homography for metric ground-plane clustering).
                     </p>
                   )}
                 </div>
@@ -308,7 +334,7 @@ export function ConflictFingerprintsPage() {
                   <button
                     type="button"
                     onClick={() => handleExportFingerprint(selectedFp)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF] text-xs font-medium text-[#F5F8FC] rounded-md"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-xs font-medium text-[#25364A] rounded-md"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Export Report
@@ -324,7 +350,7 @@ export function ConflictFingerprintsPage() {
                             : 'Marked for investigation'
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2585FF] hover:bg-[#1C74E8] text-xs font-medium text-white rounded-md"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F28C38] hover:bg-[#D97322] text-xs font-medium text-white rounded-md"
                     >
                       <Flag className="w-3.5 h-3.5" />
                       {selectedFp.investigationStatus === 'Marked for investigation'
@@ -340,10 +366,10 @@ export function ConflictFingerprintsPage() {
                 {(['Critical', 'High', 'Medium', 'Low'] as const).map((cat) => (
                   <div
                     key={cat}
-                    className="p-3 rounded-md bg-[#0D1F35] border border-[#233B56]"
+                    className="p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]"
                   >
                     <RiskIndicator category={cat} compact />
-                    <p className="text-xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-1">
+                    <p className="text-xl font-bold font-mono tabular-nums text-[#25364A] mt-1">
                       {selectedFp.riskDistribution[cat]}
                     </p>
                   </div>
@@ -352,24 +378,24 @@ export function ConflictFingerprintsPage() {
 
               {/* Period Comparison Chart */}
               <div>
-                <h3 className="text-sm font-semibold text-[#F5F8FC] mb-2">
+                <h3 className="text-sm font-semibold text-[#25364A] mb-2">
                   Period Comparison Trend
                 </h3>
-                <div className="h-44 w-full bg-[#0D1F35] border border-[#233B56] rounded-md p-3">
+                <div className="h-44 w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md p-3">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={selectedFp.periodTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                      <XAxis dataKey="period" stroke="#A9B8CA" fontSize={11} />
-                      <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={11} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                      <XAxis dataKey="period" stroke="#5E7185" fontSize={11} />
+                      <YAxis allowDecimals={false} stroke="#5E7185" fontSize={11} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#071426',
-                          borderColor: '#233B56',
-                          color: '#F5F8FC',
+                          backgroundColor: '#F4F7FA',
+                          borderColor: '#D5DEE7',
+                          color: '#25364A',
                           fontSize: '12px',
                         }}
                       />
-                      <Bar dataKey="count" name="Observed Conflicts" fill="#2585FF" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="count" name="Observed Conflicts" fill="#F28C38" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -377,17 +403,17 @@ export function ConflictFingerprintsPage() {
 
               {/* Contributing Factors & Suggested Investigation */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56]">
-                  <p className="font-semibold text-[#F5F8FC] mb-2">Potential Contributing Factors</p>
-                  <ul className="space-y-1 text-[#A9B8CA]">
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
+                  <p className="font-semibold text-[#25364A] mb-2">Potential Contributing Factors</p>
+                  <ul className="space-y-1 text-[#5E7185]">
                     {selectedFp.contributingFactors.map((f, i) => (
                       <li key={i}>• {f}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56]">
-                  <p className="font-semibold text-[#F5F8FC] mb-2">Suggested Field Investigation</p>
-                  <p className="text-[#A9B8CA] leading-relaxed">
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
+                  <p className="font-semibold text-[#25364A] mb-2">Suggested Field Investigation</p>
+                  <p className="text-[#5E7185] leading-relaxed">
                     {selectedFp.suggestedInvestigation}
                   </p>
                 </div>
@@ -400,7 +426,7 @@ export function ConflictFingerprintsPage() {
                     type="button"
                     disabled={aiBusy}
                     onClick={() => handleGenerateAiRecommendation(selectedFp)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0D1F35] hover:bg-[#173252] border border-[#2585FF]/50 text-[#45B5FF] text-xs font-medium rounded-md"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#F28C38]/50 text-[#16A6B6] text-xs font-medium rounded-md"
                   >
                     {aiBusy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -412,8 +438,8 @@ export function ConflictFingerprintsPage() {
                       : 'Generate Gemini Engineering Recommendations'}
                   </button>
                   {aiError && (
-                    <div role="alert" className="p-3 rounded-md bg-[#E5484D]/10 border border-[#E5484D]/40 text-xs text-[#F5F8FC] flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-[#E5484D] shrink-0 mt-0.5" />
+                    <div role="alert" className="p-3 rounded-md bg-[#DC5555]/10 border border-[#DC5555]/40 text-xs text-[#25364A] flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-[#DC5555] shrink-0 mt-0.5" />
                       <span>{aiError}</span>
                     </div>
                   )}
@@ -421,10 +447,10 @@ export function ConflictFingerprintsPage() {
               )}
 
               {/* Supporting Video Clips & Event Records */}
-              <div className="pt-4 border-t border-[#233B56] space-y-3">
+              <div className="pt-4 border-t border-[#D5DEE7] space-y-3">
                 {selectedFp.supportingVideoIds && selectedFp.supportingVideoIds.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-[#A9B8CA]">Supporting Videos:</span>
+                    <span className="text-xs text-[#5E7185]">Supporting Videos:</span>
                     {selectedFp.supportingVideoIds.map((vidId) => {
                       const vid = videos.find((v) => v.id === vidId);
                       return (
@@ -432,7 +458,7 @@ export function ConflictFingerprintsPage() {
                           key={vidId}
                           type="button"
                           onClick={() => navigate(`/video-analysis/${vidId}`)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0D1F35] hover:bg-[#173252] border border-[#233B56] hover:border-[#2585FF] rounded text-xs text-[#45B5FF] whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#D5DEE7] hover:border-[#F28C38] rounded text-xs text-[#16A6B6] whitespace-nowrap"
                         >
                           <Video className="w-3.5 h-3.5" />
                           {vid?.title || vidId}
@@ -442,24 +468,24 @@ export function ConflictFingerprintsPage() {
                   </div>
                 )}
 
-                <h3 className="text-sm font-semibold text-[#F5F8FC]">
+                <h3 className="text-sm font-semibold text-[#25364A]">
                   Linked Supporting Evidence ({linkedEvents.length})
                 </h3>
-                <div className="divide-y divide-[#233B56] bg-[#0D1F35] border border-[#233B56] rounded-md">
+                <div className="divide-y divide-[#D5DEE7] bg-[#E9EEF3] border border-[#D5DEE7] rounded-md">
                   {linkedEvents.map((ev) => (
                     <div
                       key={ev.id}
-                      className="p-3 hover:bg-[#122943] transition-colors flex items-center justify-between gap-3"
+                      className="p-3 hover:bg-[#FFFFFF] transition-colors flex items-center justify-between gap-3"
                     >
                       <button
                         type="button"
                         onClick={() => navigate(`/events?eventId=${ev.id}`)}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <p className="text-xs font-medium text-[#F5F8FC] truncate">
+                        <p className="text-xs font-medium text-[#25364A] truncate">
                           {ev.evidenceSummary}
                         </p>
-                        <p className="text-[11px] font-mono text-[#A9B8CA] mt-0.5">
+                        <p className="text-[11px] font-mono text-[#5E7185] mt-0.5">
                           {ev.occurredAt.slice(0, 16).replace('T', ' ')} · T={ev.timestampSec.toFixed(1)}s · {ev.validationStatus}
                         </p>
                       </button>
@@ -473,7 +499,7 @@ export function ConflictFingerprintsPage() {
                               )}&t=${ev.timestampSec}&replay=1`
                             )
                           }
-                          className="text-[11px] font-medium text-[#45B5FF] hover:underline whitespace-nowrap"
+                          className="text-[11px] font-medium text-[#16A6B6] hover:underline whitespace-nowrap"
                         >
                           Replay
                         </button>

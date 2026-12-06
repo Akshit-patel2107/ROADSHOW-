@@ -58,12 +58,12 @@ export function DemoModePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#233B56] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#D5DEE7] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F5F8FC]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#25364A]">
             Demonstration Mode
           </h1>
-          <p className="text-sm text-[#A9B8CA] mt-1 max-w-3xl">
+          <p className="text-sm text-[#5E7185] mt-1 max-w-3xl">
             Explore ROADSHADOW with the Anand Road Safety Pilot sample dataset, or switch back to your authenticated Cloud Firestore workspace. Sample data is always explicitly labelled and never presented as live camera tracking.
           </p>
         </div>
@@ -74,9 +74,9 @@ export function DemoModePage() {
               <button
                 type="button"
                 onClick={resetDemoDataset}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium bg-[#122943] hover:bg-[#193656] text-[#F5F8FC] border border-[#233B56] rounded-md transition-colors"
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium bg-[#FFFFFF] hover:bg-[#193656] text-[#25364A] border border-[#D5DEE7] rounded-md transition-colors"
               >
-                <RotateCcw className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+                <RotateCcw className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
                 Reset Sample Data
               </button>
               <button
@@ -87,7 +87,7 @@ export function DemoModePage() {
                     navigate('/');
                   }
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#2585FF] hover:bg-[#1C74E8] text-white rounded-md transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#F28C38] hover:bg-[#D97322] text-white rounded-md transition-colors"
               >
                 <Database className="w-4 h-4" aria-hidden="true" />
                 {firebaseUser ? 'Return to Live Firestore Workspace' : 'Exit Demo & Sign In'}
@@ -97,7 +97,7 @@ export function DemoModePage() {
             <button
               type="button"
               onClick={() => enterDemoMode('ADMINISTRATOR')}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#2585FF] hover:bg-[#1C74E8] text-white rounded-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#F28C38] hover:bg-[#D97322] text-white rounded-md transition-colors"
             >
               <PlaySquare className="w-4 h-4" aria-hidden="true" />
               Activate Demonstration Mode
@@ -109,32 +109,32 @@ export function DemoModePage() {
       {/* Active Workspace Status Banner */}
       <section
         aria-label="Workspace mode status"
-        className="bg-[#122943] border border-[#233B56] rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div className="flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-md bg-[#0D1F35] border border-[#233B56] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] flex items-center justify-center shrink-0">
             {isDemoMode ? (
-              <Activity className="w-5 h-5 text-[#45B5FF]" aria-hidden="true" />
+              <Activity className="w-5 h-5 text-[#16A6B6]" aria-hidden="true" />
             ) : (
-              <Database className="w-5 h-5 text-[#22C55E]" aria-hidden="true" />
+              <Database className="w-5 h-5 text-[#279B69]" aria-hidden="true" />
             )}
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-base font-semibold text-[#F5F8FC]">
+              <h2 className="text-base font-semibold text-[#25364A]">
                 {isDemoMode ? 'Demonstration Workspace Active' : 'Live Cloud Firestore Workspace Active'}
               </h2>
               <span
                 className={`text-xs font-mono px-2 py-0.5 rounded border ${
                   isDemoMode
-                    ? 'border-[#2585FF]/40 bg-[#2585FF]/15 text-[#45B5FF]'
-                    : 'border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]'
+                    ? 'border-[#F28C38]/40 bg-[#F28C38]/15 text-[#16A6B6]'
+                    : 'border-[#279B69]/40 bg-[#279B69]/15 text-[#279B69]'
                 }`}
               >
                 {isDemoMode ? 'DEMONSTRATION' : 'LIVE FIRESTORE'}
               </span>
             </div>
-            <p className="text-sm text-[#A9B8CA] mt-1">
+            <p className="text-sm text-[#5E7185] mt-1">
               {isDemoMode
                 ? 'Changes made in Demonstration Mode are held in browser memory for evaluation and do not modify production Firestore collections.'
                 : 'All projects, locations, uploaded videos, analyst validations, and audit records are persisted in your Cloud Firestore database.'}
@@ -144,14 +144,14 @@ export function DemoModePage() {
       </section>
 
       {/* Role Switcher in Demo Mode */}
-      <section className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
+      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-[#F5F8FC] flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
               Role-Based Access Testing
             </h2>
-            <p className="text-xs text-[#A9B8CA] mt-0.5">
+            <p className="text-xs text-[#5E7185] mt-0.5">
               {isDemoMode
                 ? 'Switch between Administrator, Safety Analyst, and Department Viewer roles to inspect RBAC controls across the platform.'
                 : 'Activate Demonstration Mode to preview different permission tiers without changing your live account role.'}
@@ -167,21 +167,21 @@ export function DemoModePage() {
                 key={opt.role}
                 className={`p-4 rounded-md border flex flex-col justify-between gap-3 ${
                   isActive
-                    ? 'bg-[#0D1F35] border-[#2585FF]'
-                    : 'bg-[#071426] border-[#233B56]'
+                    ? 'bg-[#E9EEF3] border-[#F28C38]'
+                    : 'bg-[#F4F7FA] border-[#D5DEE7]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#F5F8FC]">{opt.title}</h3>
+                    <h3 className="text-sm font-semibold text-[#25364A]">{opt.title}</h3>
                     {isActive && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#45B5FF]">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#16A6B6]">
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Active
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#A9B8CA] mt-1.5 leading-relaxed">{opt.summary}</p>
+                  <p className="text-xs text-[#5E7185] mt-1.5 leading-relaxed">{opt.summary}</p>
                 </div>
 
                 <button
@@ -190,10 +190,10 @@ export function DemoModePage() {
                   onClick={() => switchDemoRole(opt.role)}
                   className={`w-full px-3 py-2 text-xs font-medium rounded-md border transition-colors ${
                     isActive
-                      ? 'bg-[#2585FF]/15 border-[#2585FF]/40 text-[#45B5FF] cursor-default'
+                      ? 'bg-[#F28C38]/15 border-[#F28C38]/40 text-[#16A6B6] cursor-default'
                       : isDemoMode
-                        ? 'bg-[#122943] hover:bg-[#193656] border-[#233B56] text-[#F5F8FC]'
-                        : 'bg-[#0D1F35] border-[#233B56] text-[#A9B8CA]/60 cursor-not-allowed'
+                        ? 'bg-[#FFFFFF] hover:bg-[#193656] border-[#D5DEE7] text-[#25364A]'
+                        : 'bg-[#E9EEF3] border-[#D5DEE7] text-[#5E7185]/60 cursor-not-allowed'
                   }`}
                 >
                   {isActive ? 'Current Role' : `Preview as ${opt.title}`}
@@ -206,38 +206,38 @@ export function DemoModePage() {
 
       {/* Dataset Provenance & Included Pilot Studies */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
-          <h2 className="text-base font-semibold text-[#F5F8FC] flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
+          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
             Pilot Dataset Provenance
           </h2>
-          <p className="text-sm text-[#A9B8CA] leading-relaxed">
+          <p className="text-sm text-[#5E7185] leading-relaxed">
             The bundled demonstration workspace models three Indian urban and semi-urban corridor studies in Anand, Gujarat so municipal officers and traffic researchers can immediately evaluate near-miss review, conflict fingerprinting, geospatial risk mapping, and Gemini safety recommendations:
           </p>
-          <ul className="space-y-2.5 text-sm text-[#F5F8FC]">
-            <li className="p-3 rounded-md bg-[#0D1F35] border border-[#233B56]">
+          <ul className="space-y-2.5 text-sm text-[#25364A]">
+            <li className="p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
               <p className="font-medium">Anand Road Safety Pilot</p>
-              <p className="text-xs text-[#A9B8CA] mt-0.5">
+              <p className="text-xs text-[#5E7185] mt-0.5">
                 Ganesh Chokdi Intersection, Vallabh Vidyanagar Bus Stand Road, and NH-48 Highway Merge Corridor.
               </p>
             </li>
-            <li className="p-3 rounded-md bg-[#0D1F35] border border-[#233B56]">
+            <li className="p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
               <p className="font-medium">School Zone Safety Study</p>
-              <p className="text-xs text-[#A9B8CA] mt-0.5">
+              <p className="text-xs text-[#5E7185] mt-0.5">
                 Vidya Vihar School Crossing pedestrian versus two-wheeler &amp; car peak dismissal conflicts.
               </p>
             </li>
-            <li className="p-3 rounded-md bg-[#0D1F35] border border-[#233B56]">
+            <li className="p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
               <p className="font-medium">Hospital Entrance Traffic Study</p>
-              <p className="text-xs text-[#A9B8CA] mt-0.5">
+              <p className="text-xs text-[#5E7185] mt-0.5">
                 Shree Krishna Hospital Main Gate sudden braking and auto-rickshaw curb-merge interactions.
               </p>
             </li>
           </ul>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
+          <h2 className="text-base font-semibold text-[#25364A]">
             Loaded Workspace Inventory
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -253,22 +253,22 @@ export function DemoModePage() {
               return (
                 <div
                   key={item.label}
-                  className="p-3.5 rounded-md bg-[#0D1F35] border border-[#233B56]"
+                  className="p-3.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]"
                 >
-                  <div className="flex items-center justify-between text-[#A9B8CA]">
-                    <Icon className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+                  <div className="flex items-center justify-between text-[#5E7185]">
+                    <Icon className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
                   </div>
-                  <p className="text-xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+                  <p className="text-xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
                     {item.count}
                   </p>
-                  <p className="text-xs text-[#A9B8CA] mt-0.5">{item.label}</p>
+                  <p className="text-xs text-[#5E7185] mt-0.5">{item.label}</p>
                 </div>
               );
             })}
           </div>
 
-          <div className="p-3.5 rounded-md bg-[#071426] border border-[#233B56] text-xs text-[#A9B8CA] leading-relaxed">
-            <strong className="text-[#F5F8FC]">Transparency Notice:</strong> Precomputed Anand pilot records are strictly isolated inside Demonstration Mode. Uploading a new video invokes the real backend validation (ffprobe), thumbnail extraction, storage, and server-side Gemini AI multimodal video analysis pipeline — never fabricating synthetic events if analysis fails.
+          <div className="p-3.5 rounded-md bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#5E7185] leading-relaxed">
+            <strong className="text-[#25364A]">Transparency Notice:</strong> Precomputed Anand pilot records are strictly isolated inside Demonstration Mode. Uploading a new video invokes the real backend validation (ffprobe), thumbnail extraction, storage, and server-side Gemini AI multimodal video analysis pipeline — never fabricating synthetic events if analysis fails.
           </div>
         </div>
       </section>

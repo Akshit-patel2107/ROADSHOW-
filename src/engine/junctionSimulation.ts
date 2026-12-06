@@ -304,11 +304,14 @@ export function runJunctionImprovementSimulation(params: {
   };
 
   const simulationCaveats = [
-    'Simulation Estimate Only: Projected figures are derived from ROADSHADOW analytical modification factors and observed conflict baselines, not measured post-construction traffic outcomes.',
-    locationFingerprints.length === 0
-      ? 'No established Conflict Fingerprints recorded at this junction yet; gather additional multi-day footage before committing capital civil works.'
-      : `Baseline calibrated against ${nonFalse.length} stored interaction event(s) and ${locationFingerprints.length} conflict fingerprint(s) at ${location.name}.`,
-    'For full lane-by-lane vehicle micro-simulation, connect an external SUMO (Simulation of Urban MObility) worker via SUMO_SERVICE_URL.',
+    'Simulation Estimate Only (SIMULATION ESTIMATE): Projected figures use ROADSHADOW analytical modification factors and observed conflict baselines, not measured post-construction outcomes.',
+    nonFalse.length === 0
+      ? `No observed CV/AI conflict events are recorded at ${location.name} yet. Site-calibrated projections cannot be calculated reliably until traffic footage is analyzed for this location (generic ${location.locationType.toLowerCase()} baseline shown for exploratory sensitivity only).`
+      : locationFingerprints.length === 0
+        ? `Baseline anchored to ${nonFalse.length} stored conflict event(s) at ${location.name}; no recurring Conflict Fingerprints clustered yet.`
+        : `Baseline calibrated against ${nonFalse.length} stored interaction event(s) and ${locationFingerprints.length} conflict fingerprint(s) at ${location.name}.`,
+    'Compounded reductions follow diminishing-return Crash Modification Factor (CMF) limits (floor 0.28x conflict rate, 0.32x risk index).',
+    'For lane-by-lane vehicle micro-simulation, connect an external SUMO (Simulation of Urban MObility) worker via SUMO_SERVICE_URL.',
   ];
 
   return {

@@ -3,25 +3,29 @@ import type { RiskCategory } from '../types/roadshadow';
 
 const RISK_META: Record<
   RiskCategory,
-  { colorClass: string; Icon: typeof AlertOctagon; label: string }
+  { colorClass: string; pillClass: string; Icon: typeof AlertOctagon; label: string }
 > = {
   Critical: {
-    colorClass: 'text-[#E5484D]',
+    colorClass: 'text-[#DC5555]',
+    pillClass: 'bg-[#DC5555]/10 text-[#DC5555] border-[#DC5555]/25',
     Icon: AlertOctagon,
     label: 'Critical risk',
   },
   High: {
-    colorClass: 'text-[#F97316]',
+    colorClass: 'text-[#F28C38]',
+    pillClass: 'bg-[#F28C38]/12 text-[#C86512] border-[#F28C38]/30',
     Icon: AlertTriangle,
     label: 'High risk',
   },
   Medium: {
-    colorClass: 'text-[#EAB308]',
+    colorClass: 'text-[#C67F14]',
+    pillClass: 'bg-[#E8A23B]/15 text-[#9B630C] border-[#E8A23B]/35',
     Icon: Info,
     label: 'Medium risk',
   },
   Low: {
-    colorClass: 'text-[#22C55E]',
+    colorClass: 'text-[#279B69]',
+    pillClass: 'bg-[#279B69]/10 text-[#1E7C53] border-[#279B69]/30',
     Icon: ShieldCheck,
     label: 'Low risk',
   },
@@ -36,16 +40,16 @@ export function RiskIndicator({
   score?: number;
   compact?: boolean;
 }) {
-  const { colorClass, Icon, label } = RISK_META[category];
+  const { pillClass, Icon, label } = RISK_META[category];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${colorClass}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap ${pillClass}`}
       aria-label={score !== undefined ? `${label}, provisional score ${score} of 100` : label}
     >
       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>{compact ? category : label}</span>
       {score !== undefined && (
-        <span className="font-mono tabular-nums text-[#A9B8CA]">· {score}/100</span>
+        <span className="font-mono tabular-nums opacity-85">· {score}/100</span>
       )}
     </span>
   );
@@ -54,12 +58,12 @@ export function RiskIndicator({
 export function getRiskColorHex(category: RiskCategory): string {
   switch (category) {
     case 'Critical':
-      return '#E5484D';
+      return '#DC5555';
     case 'High':
-      return '#F97316';
+      return '#F28C38';
     case 'Medium':
-      return '#EAB308';
+      return '#E8A23B';
     case 'Low':
-      return '#22C55E';
+      return '#279B69';
   }
 }

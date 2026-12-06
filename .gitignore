@@ -6,3 +6,18 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local-first ROADSHADOW data, private videos, SQLite databases, and backups (NEVER commit)
+ROADSHADOW_DATA/
+uploads/
+test_assets/*.mp4
+cv_worker/jobs_data/
+cv_worker/.venv/
+cv_worker/__pycache__/
+cv_worker/.ultralytics/
+cv_worker/*.pt
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+roadshadow-storage.config.json

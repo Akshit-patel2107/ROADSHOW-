@@ -1,0 +1,864 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Database,
+  FolderCog,
+  Globe,
+  HardDrive,
+  History,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import { useRoadshadow } from '../context/RoadshadowContext';
+import { roadshadowFetch } from '../lib/apiClient';
+import { ConfirmDialog } from '../components/ToastContainer';
+
+interface StorageTelemetry {
+  rootDir: string;
+  driveRoot: string;
+  totalDiskBytes: number;
+  freeDiskBytes: number;
+  availableDiskBytes: number;
+  usedDiskBytes: number;
+  diskUsagePercent: number;
+  roadshadowTotalBytes: number;
+  originalsBytes: number;
+  processedBytes: number;
+  temporaryBytes: number;
+  archivedBytes: number;
+  reportsBytes: number;
+  evidenceBytes: number;
+  databaseBytes: number;
+  backupsBytes: number;
+  logsBytes: number;
+  exportsBytes: number;
+  warningLevel: 'ok' | 'warning' | 'critical';
+  warningMessage: string | null;
+}
+
+interface BackupRecord {
+  id: string;
+  backup_dir: string;
+  db_sha256: string;
+  total_bytes: number;
+  includes_reports: number;
+  includes_evidence: number;
+  verified: number;
+  status: string;
+  notes: string | null;
+  created_at: string;
+}
+
+interface SystemHealthResponse {
+  modes: {
+    storageMode: string;
+    databaseMode: string;
+    processingMode: string;
+    authMode: string;
+    remoteAccessEnabled: boolean;
+  };
+  storage: StorageTelemetry;
+  database: {
+    mode: string;
+    status: 'ok' | 'error';
+    path: string;
+    sizeBytes: number;
+    walMode: boolean;
+    foreignKeysEnabled: boolean;
+    integrityOk: boolean;
+    tables: Record<string, number>;
+  };
+  queue: {
+    mode: string;
+    maxConcurrent: number;
+    activeJobId: string | null;
+    queuedJobIds: string[];
+  };
+  cvWorker: {
+    status: string;
+    workerReachable: boolean;
+    modelVersion: string | null;
+    device?: string | null;
+    message: string;
+  };
+  hardware: {
+    platform: string;
+    arch: string;
+    cpuCount: number;
+    totalMemoryMb: number;
+    freeMemoryMb: number;
+    processingDevicePreference: 'auto' | 'cpu' | 'cuda';
+  };
+  tunnel: {
+    enabledByEnv: boolean;
+    binaryAvailable: boolean;
+    binaryPath: string | null;
+    status: 'disabled' | 'starting' | 'connected' | 'unavailable' | 'error';
+    publicUrl: string | null;
+    lastError: string | null;
+    startedAt: string | null;
+    limitations: string[];
+  };
+  backups: {
+    history: BackupRecord[];
+    lastBackup: BackupRecord | null;
+    autoBackupEnabled: boolean;
+  };
+  artifacts: {
+    processedFiles: string[];
+    tempFilesCount: number;
+    screenshotFilesCount: number;
+  };
+  recentErrors: Array<{ timestamp: string; message: string }>;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let val = bytes;
+  let i = 0;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i += 1;
+  }
+  return `${val.toFixed(i >= 2 ? 2 : 0)} ${units[i]}`;
+}
+
+export function SystemHealthPage() {
+  const {
+    currentUser,
+    isDemoMode,
+    videos,
+    processingJobs,
+    settings,
+    refreshWorkspaceFromServer,
+    pushToast,
+  } = useRoadshadow();
+
+  const [health, setHealth] = useState<SystemHealthResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [customRoot, setCustomRoot] = useState('');
+  const [savingRoot, setSavingRoot] = useState(false);
+  const [cleaningTemp, setCleaningTemp] = useState(false);
+  const [selectedProcessed, setSelectedProcessed] = useState<string[]>([]);
+  const [devicePref, setDevicePref] = useState<'auto' | 'cpu' | 'cuda'>('auto');
+  const [savingDevice, setSavingDevice] = useState(false);
+  const [backupEvidence, setBackupEvidence] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [tunnelBusy, setTunnelBusy] = useState(false);
+  const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
+
+  const loadHealth = useCallback(
+    async (force = false) => {
+      setLoading(true);
+      try {
+        const resp = await roadshadowFetch(`/api/system/health${force ? '?refresh=1' : ''}`, {
+          isDemoMode,
+          demoRole: currentUser?.role,
+        });
+        if (!resp.ok) {
+          throw new Error('Unable to load system health telemetry.');
+        }
+        const data = (await resp.json()) as SystemHealthResponse;
+        setHealth(data);
+        setCustomRoot(data.storage.rootDir);
+        setDevicePref(data.hardware.processingDevicePreference || 'auto');
+      } catch (err) {
+        pushToast({
+          type: 'error',
+          title: 'Telemetry Load Error',
+          description: err instanceof Error ? err.message : 'Server unreachable.',
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isDemoMode, currentUser?.role, pushToast]
+  );
+
+  useEffect(() => {
+    void loadHealth(false);
+  }, [loadHealth]);
+
+  const handleSaveRootDir = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customRoot.trim()) return;
+    setSavingRoot(true);
+    try {
+      const resp = await roadshadowFetch('/api/system/storage-root', {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rootDir: customRoot.trim() }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Could not switch storage directory.');
+      pushToast({
+        type: 'success',
+        title: 'Storage Directory Updated',
+        description: body.storage?.rootDir || customRoot,
+      });
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Storage Path Rejected',
+        description: err instanceof Error ? err.message : 'Check folder permissions.',
+      });
+    } finally {
+      setSavingRoot(false);
+    }
+  };
+
+  const handleCleanTemp = async () => {
+    setCleaningTemp(true);
+    try {
+      const resp = await roadshadowFetch('/api/system/cleanup', {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ temporary: true }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Cleanup failed.');
+      pushToast({
+        type: 'success',
+        title: 'Temporary Storage Cleaned',
+        description: `Removed ${body.removedFiles || 0} temp file(s), freed ${formatBytes(body.freedBytes || 0)}. Original videos untouched.`,
+      });
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Cleanup Error', description: err instanceof Error ? err.message : 'Failed' });
+    } finally {
+      setCleaningTemp(false);
+    }
+  };
+
+  const handleCleanSelectedProcessed = async () => {
+    if (selectedProcessed.length === 0) return;
+    setCleaningTemp(true);
+    try {
+      const resp = await roadshadowFetch('/api/system/cleanup', {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processedFilenames: selectedProcessed }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Selective cleanup failed.');
+      setSelectedProcessed([]);
+      pushToast({
+        type: 'info',
+        title: 'Selected Processed Outputs Removed',
+        description: `Freed ${formatBytes(body.freedBytes || 0)}. Original source videos preserved.`,
+      });
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Cleanup Error', description: err instanceof Error ? err.message : 'Failed' });
+    } finally {
+      setCleaningTemp(false);
+    }
+  };
+
+  const handleSaveDevicePref = async (nextDevice: 'auto' | 'cpu' | 'cuda') => {
+    setDevicePref(nextDevice);
+    setSavingDevice(true);
+    try {
+      await roadshadowFetch('/api/workspace/settings', {
+        method: 'PUT',
+        isDemoMode,
+        demoRole: currentUser?.role,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          riskBands: settings.riskBands,
+          maxUploadMb: settings.maxUploadMb,
+          processingDevice: nextDevice,
+        }),
+      });
+      pushToast({ type: 'success', title: `Processing Device Preference: ${nextDevice.toUpperCase()}` });
+      await loadHealth(false);
+    } catch {
+      pushToast({ type: 'error', title: 'Could not update processing device preference.' });
+    } finally {
+      setSavingDevice(false);
+    }
+  };
+
+  const handleCreateBackup = async () => {
+    setBackupBusy(true);
+    try {
+      const resp = await roadshadowFetch('/api/system/backups', {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          includeReports: true,
+          includeEvidence: backupEvidence,
+        }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Backup creation failed.');
+      pushToast({
+        type: 'success',
+        title: 'Verified SQLite & Config Backup Created',
+        description: `Saved to ${body.backup?.backup_dir || 'backups/'}`,
+      });
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Backup Failed', description: err instanceof Error ? err.message : 'Error' });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleVerifyBackup = async (backupId: string) => {
+    try {
+      const resp = await roadshadowFetch(`/api/system/backups/${encodeURIComponent(backupId)}/verify`, {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+      });
+      const res = await resp.json();
+      if (res.valid) {
+        pushToast({
+          type: 'success',
+          title: 'Backup Integrity Verified',
+          description: 'SHA-256 checksum and SQLite PRAGMA integrity_check both passed.',
+        });
+      } else {
+        pushToast({
+          type: 'error',
+          title: 'Backup Verification Failed',
+          description: res.error || 'Checksum or SQLite integrity failed.',
+        });
+      }
+    } catch {
+      pushToast({ type: 'error', title: 'Verification request failed.' });
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!restoreConfirmId) return;
+    const id = restoreConfirmId;
+    setRestoreConfirmId(null);
+    try {
+      const resp = await roadshadowFetch(`/api/system/backups/${encodeURIComponent(id)}/restore`, {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Restore failed.');
+      pushToast({
+        type: 'success',
+        title: 'Database & Reports Restored',
+        description: `Safety snapshot ${body.preRestoreBackupId} saved prior to restore.`,
+      });
+      await refreshWorkspaceFromServer();
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Restore Error', description: err instanceof Error ? err.message : 'Failed' });
+    }
+  };
+
+  const handleTunnelToggle = async (action: 'start' | 'stop') => {
+    setTunnelBusy(true);
+    try {
+      const resp = await roadshadowFetch(`/api/system/tunnel/${action}`, {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Tunnel command failed.');
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Remote Access Notice', description: err instanceof Error ? err.message : 'Error' });
+    } finally {
+      setTunnelBusy(false);
+    }
+  };
+
+  const isAdmin = currentUser?.role === 'ADMINISTRATOR';
+  const savedVideoCount = Math.max(videos.length, health?.database.tables.videos || 0);
+  const processedVideoCount = Math.max(
+    videos.filter((v) => v.status === 'Completed').length,
+    health?.artifacts.processedFiles.length || 0
+  );
+  const jobsCount = Math.max(processingJobs.length, health?.database.tables.processing_jobs || 0);
+
+  return (
+    <div className="space-y-6 max-w-6xl">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#25364A]">Storage &amp; System Health</h1>
+          <p className="text-sm text-[#5E7185] mt-1">
+            Local-first disk telemetry (<span className="font-mono text-[#25364A]">ROADSHADOW_DATA</span>), SQLite WAL database health, sequential CV queue, verified backups, and optional Quick Tunnel.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadHealth(true)}
+          disabled={loading}
+          data-testid="refresh-system-health-btn"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#DCE4EC] border border-[#D5DEE7] rounded-md text-xs font-medium text-[#25364A] shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-[#16A6B6] ${loading ? 'animate-spin' : ''}`} />
+          Refresh Storage &amp; Health
+        </button>
+      </div>
+
+      {/* Warning Banners (80% Warning / 90% Critical) */}
+      {health?.storage.warningLevel === 'critical' && (
+        <div role="alert" className="p-4 rounded-xl bg-[#DC5555]/10 border border-[#DC5555]/50 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-[#DC5555] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#25364A]">
+            <p className="font-semibold text-[#DC5555]">Critical Storage Warning (&ge; 90% Full)</p>
+            <p className="mt-0.5">{health.storage.warningMessage}</p>
+          </div>
+        </div>
+      )}
+      {health?.storage.warningLevel === 'warning' && (
+        <div role="alert" className="p-4 rounded-xl bg-[#E8A23B]/15 border border-[#E8A23B]/50 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#25364A]">
+            <p className="font-semibold text-[#25364A]">High Storage Usage (&ge; 80% Full)</p>
+            <p className="mt-0.5">{health.storage.warningMessage}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Top Real Filesystem KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
+            <span>Drive Capacity ({health?.storage.driveRoot || 'Local'})</span>
+            <HardDrive className="w-4 h-4 text-[#16A6B6]" />
+          </div>
+          <p className="text-xl font-bold font-mono text-[#25364A] mt-2">
+            {health ? formatBytes(health.storage.totalDiskBytes) : '—'}
+          </p>
+          <p className="text-xs text-[#5E7185] mt-1">
+            Available: <strong className="text-[#279B69] font-mono">{health ? formatBytes(health.storage.availableDiskBytes) : '—'}</strong> ({health?.storage.diskUsagePercent ?? 0}% used)
+          </p>
+          <div className="w-full h-2 rounded-full bg-[#E9EEF3] overflow-hidden mt-2.5">
+            <div
+              className={`h-full ${
+                (health?.storage.diskUsagePercent ?? 0) >= 90
+                  ? 'bg-[#DC5555]'
+                  : (health?.storage.diskUsagePercent ?? 0) >= 80
+                    ? 'bg-[#E8A23B]'
+                    : 'bg-[#16A6B6]'
+              }`}
+              style={{ width: `${Math.min(100, health?.storage.diskUsagePercent ?? 0)}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
+            <span>ROADSHADOW Consumption</span>
+            <FolderCog className="w-4 h-4 text-[#F28C38]" />
+          </div>
+          <p className="text-xl font-bold font-mono text-[#25364A] mt-2">
+            {health ? formatBytes(health.storage.roadshadowTotalBytes) : '—'}
+          </p>
+          <p className="text-xs text-[#5E7185] mt-1">
+            Originals: <strong className="text-[#25364A] font-mono">{health ? formatBytes(health.storage.originalsBytes) : '—'}</strong> · Processed: <strong className="text-[#25364A] font-mono">{health ? formatBytes(health.storage.processedBytes) : '—'}</strong>
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-1">
+            Reports &amp; Evidence: {health ? formatBytes(health.storage.reportsBytes + health.storage.evidenceBytes) : '—'} · Temp: {health ? formatBytes(health.storage.temporaryBytes) : '—'}
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
+            <span>Library &amp; Jobs</span>
+            <Activity className="w-4 h-4 text-[#279B69]" />
+          </div>
+          <p className="text-xl font-bold font-mono text-[#25364A] mt-2">
+            {savedVideoCount} Video(s)
+          </p>
+          <p className="text-xs text-[#5E7185] mt-1">
+            Processed Annotated: <strong className="font-mono text-[#25364A]">{processedVideoCount}</strong>
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-1">
+            Analysis Jobs: <strong className="font-mono text-[#25364A]">{jobsCount}</strong> · Queue Active: <strong className="font-mono text-[#16A6B6]">{health?.queue.activeJobId ? '1' : '0'}</strong>
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
+            <span>SQLite Database</span>
+            <Database className="w-4 h-4 text-[#16A6B6]" />
+          </div>
+          <p className="text-xl font-bold text-[#25364A] mt-2 flex items-center gap-1.5">
+            {health?.database.integrityOk ? (
+              <CheckCircle2 className="w-5 h-5 text-[#279B69]" />
+            ) : (
+              <XCircle className="w-5 h-5 text-[#DC5555]" />
+            )}
+            <span>{health?.database.integrityOk ? 'Healthy (WAL)' : 'Check Failed'}</span>
+          </p>
+          <p className="text-xs text-[#5E7185] mt-1 font-mono">
+            Size: {health ? formatBytes(health.database.sizeBytes) : '—'} · FK: {health?.database.foreignKeysEnabled ? 'ON' : 'OFF'}
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-1 truncate" title={health?.database.path}>
+            {health?.database.path || '—'}
+          </p>
+        </div>
+      </div>
+
+      {/* Storage Location + Manual Cleanup + Processing Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-6 bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+          <h2 className="text-base font-semibold text-[#25364A]">Storage Directory &amp; Safe Cleanup</h2>
+          <form onSubmit={handleSaveRootDir} className="space-y-2.5">
+            <label htmlFor="storage-root-input" className="block text-xs text-[#5E7185]">
+              Active <span className="font-mono text-[#25364A]">ROADSHADOW_DATA</span> Folder (supports secondary drives e.g. <span className="font-mono">D:\ROADSHADOW_DATA</span>)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="storage-root-input"
+                type="text"
+                value={customRoot}
+                onChange={(e) => setCustomRoot(e.target.value)}
+                className="flex-1 bg-[#F4F7FA] border border-[#D5DEE7] rounded-md px-3 py-2 text-xs font-mono text-[#25364A]"
+              />
+              <button
+                type="submit"
+                disabled={savingRoot}
+                className="px-3.5 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-xs font-medium rounded-md shrink-0"
+              >
+                {savingRoot ? 'Applying...' : 'Apply Path'}
+              </button>
+            </div>
+          </form>
+
+          <div className="pt-3 border-t border-[#D5DEE7] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-[#25364A]">Temporary Upload Staging</p>
+                <p className="text-[11px] text-[#5E7185]">
+                  {health?.artifacts.tempFilesCount ?? 0} temp file(s) ({health ? formatBytes(health.storage.temporaryBytes) : '0 B'}). Original videos are never auto-deleted.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCleanTemp}
+                disabled={cleaningTemp}
+                className="px-3 py-1.5 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md shrink-0"
+              >
+                Clean Temp Files
+              </button>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-semibold text-[#25364A]">
+                  Processed Annotated Outputs ({health?.artifacts.processedFiles.length ?? 0})
+                </p>
+                {selectedProcessed.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleCleanSelectedProcessed}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#DC5555] hover:underline"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Selected ({selectedProcessed.length})
+                  </button>
+                )}
+              </div>
+              <div className="max-h-36 overflow-y-auto rounded-md border border-[#D5DEE7] bg-[#F4F7FA] p-2 space-y-1 text-xs">
+                {!health || health.artifacts.processedFiles.length === 0 ? (
+                  <p className="text-[#5E7185] text-[11px]">No processed annotated videos currently stored.</p>
+                ) : (
+                  health.artifacts.processedFiles.map((f) => (
+                    <label key={f} className="flex items-center gap-2 text-[#25364A] font-mono text-[11px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedProcessed.includes(f)}
+                        onChange={(e) =>
+                          setSelectedProcessed((prev) =>
+                            e.target.checked ? [...prev, f] : prev.filter((x) => x !== f)
+                          )
+                        }
+                      />
+                      <span className="truncate">{f}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* CV Worker, Hardware & Sequential Queue */}
+        <div className="lg:col-span-6 bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+          <h2 className="text-base font-semibold text-[#25364A]">Processing Queue &amp; Hardware Engine</h2>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+              <p className="text-[#5E7185]">YOLOv8 + ByteTrack Worker</p>
+              <p className="font-semibold text-[#25364A] mt-1 flex items-center gap-1.5">
+                {health?.cvWorker.workerReachable ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#279B69]" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#E8A23B]" />
+                )}
+                <span>{health?.cvWorker.workerReachable ? 'Connected' : 'Offline'}</span>
+              </p>
+              <p className="text-[11px] text-[#5E7185] mt-0.5 truncate">
+                {health?.cvWorker.modelVersion || 'Unconfigured'} · {health?.cvWorker.device || 'cpu'}
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+              <p className="text-[#5E7185]">Sequential Queue</p>
+              <p className="font-semibold font-mono text-[#25364A] mt-1">
+                Active: {health?.queue.activeJobId ? health.queue.activeJobId.slice(0, 14) : 'Idle'}
+              </p>
+              <p className="text-[11px] text-[#5E7185] mt-0.5">
+                Waiting: {health?.queue.queuedJobIds.length ?? 0} · Concurrency: {health?.queue.maxConcurrent ?? 1}
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-[#25364A] flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-[#16A6B6]" />
+                Compute Device Preference ({health?.hardware.cpuCount ?? 0} CPU cores, {Math.round((health?.hardware.totalMemoryMb ?? 0) / 1024)} GB RAM)
+              </span>
+              {savingDevice && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#16A6B6]" />}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['auto', 'cpu', 'cuda'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => void handleSaveDevicePref(mode)}
+                  className={`py-1.5 rounded-md border text-xs font-medium uppercase ${
+                    devicePref === mode
+                      ? 'bg-[#16A6B6] border-[#16A6B6] text-white'
+                      : 'bg-[#FFFFFF] border-[#D5DEE7] text-[#25364A] hover:border-[#F28C38]'
+                  }`}
+                >
+                  {mode === 'auto' ? 'Auto Detect' : mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="text-xs text-[#5E7185] space-y-1">
+            <p className="font-semibold text-[#25364A]">Modular Cloud-Ready Provider Modes</p>
+            <p className="font-mono text-[11px]">
+              STORAGE_MODE={health?.modes.storageMode || 'local'} · DATABASE_MODE={health?.modes.databaseMode || 'sqlite'} · PROCESSING_MODE={health?.modes.processingMode || 'local'} · REMOTE_ACCESS={String(health?.modes.remoteAccessEnabled ?? false)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Backups & Recovery + Optional Cloudflare Quick Tunnel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+                <History className="w-4 h-4 text-[#16A6B6]" />
+                Database Backup &amp; Recovery
+              </h2>
+              <p className="text-xs text-[#5E7185]">
+                Backs up SQLite database (<span className="font-mono">VACUUM INTO</span>), configuration, and reports. Never duplicates bulky original videos.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={backupBusy}
+              onClick={handleCreateBackup}
+              data-testid="create-backup-btn"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-xs font-medium rounded-md"
+            >
+              {backupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+              Create Backup Now
+            </button>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs text-[#25364A] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={backupEvidence}
+              onChange={(e) => setBackupEvidence(e.target.checked)}
+            />
+            <span>Include incident evidence screenshots in backup</span>
+          </label>
+
+          <div className="p-3 rounded-lg bg-[#E8A23B]/15 border border-[#E8A23B]/40 text-xs text-[#25364A] flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#E8A23B] shrink-0 mt-0.5" />
+            <span>
+              <strong>Same-Drive Warning:</strong> Backups saved inside <span className="font-mono">{health?.storage.rootDir}\backups</span> sit on drive <span className="font-mono">{health?.storage.driveRoot}</span>. Copy critical backups to an external drive to protect against physical disk failure.
+            </span>
+          </div>
+
+          <div className="space-y-2 max-h-56 overflow-y-auto">
+            {!health || health.backups.history.length === 0 ? (
+              <p className="text-xs text-[#5E7185]">No backups created yet. Click &ldquo;Create Backup Now&rdquo; to create your first verified snapshot.</p>
+            ) : (
+              health.backups.history.map((b) => (
+                <div key={b.id} className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-mono font-semibold text-[#25364A] truncate">{b.id}</p>
+                    <p className="text-[11px] text-[#5E7185] truncate">
+                      {new Date(b.created_at).toLocaleString()} · {formatBytes(b.total_bytes)} · SHA-256: <span className="font-mono">{b.db_sha256.slice(0, 12)}...</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleVerifyBackup(b.id)}
+                      className="px-2.5 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#16A6B6] text-[#25364A] rounded"
+                    >
+                      Verify
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setRestoreConfirmId(b.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#F28C38] text-[#25364A] rounded"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#16A6B6]" />
+              Optional Remote Access
+            </h2>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                health?.tunnel.status === 'connected'
+                  ? 'bg-[#279B69]/15 text-[#279B69]'
+                  : health?.tunnel.status === 'unavailable'
+                    ? 'bg-[#E9EEF3] text-[#5E7185]'
+                    : 'bg-[#E8A23B]/15 text-[#25364A]'
+              }`}
+            >
+              {health?.tunnel.status || 'disabled'}
+            </span>
+          </div>
+
+          <p className="text-xs text-[#5E7185] leading-relaxed">
+            Optional Cloudflare Quick Tunnel allows temporary authenticated demonstrations from another device without paid hosting or opening router ports. Local mode always works without Cloudflare.
+          </p>
+
+          {health?.tunnel.publicUrl && (
+            <div className="p-3 rounded-lg bg-[#279B69]/10 border border-[#279B69]/30 text-xs">
+              <p className="text-[#5E7185]">Active Temporary Demo URL (Auth Required):</p>
+              <a
+                href={health.tunnel.publicUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono font-semibold text-[#16A6B6] break-all hover:underline"
+              >
+                {health.tunnel.publicUrl}
+              </a>
+            </div>
+          )}
+
+          {health?.tunnel.lastError && (
+            <div className="p-3 rounded-lg bg-[#E9EEF3] border border-[#D5DEE7] text-xs text-[#5E7185]">
+              {health.tunnel.lastError}
+            </div>
+          )}
+
+          {!health?.tunnel.binaryAvailable && (
+            <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#5E7185] space-y-1">
+              <p className="font-semibold text-[#25364A]">cloudflared CLI not detected on this laptop</p>
+              <p>
+                Local mode is active. To enable Quick Tunnels later, install Cloudflare CLI:{' '}
+                <code className="font-mono text-[#25364A]">winget install Cloudflare.cloudflared</code>
+              </p>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="flex items-center gap-2">
+              {health?.tunnel.status === 'connected' || health?.tunnel.status === 'starting' ? (
+                <button
+                  type="button"
+                  disabled={tunnelBusy}
+                  onClick={() => void handleTunnelToggle('stop')}
+                  className="px-3.5 py-2 bg-[#DC5555] hover:bg-[#b83f3f] text-white text-xs font-medium rounded-md"
+                >
+                  Stop Quick Tunnel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={tunnelBusy || !health?.tunnel.binaryAvailable}
+                  onClick={() => void handleTunnelToggle('start')}
+                  className="px-3.5 py-2 bg-[#16A6B6] hover:bg-[#128C9A] disabled:opacity-50 text-white text-xs font-medium rounded-md"
+                >
+                  {tunnelBusy ? 'Starting...' : 'Start Cloudflare Quick Tunnel'}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-[#D5DEE7] space-y-1 text-[11px] text-[#5E7185]">
+            <p className="font-semibold text-[#25364A]">Quick Tunnel Limitations:</p>
+            {(health?.tunnel.limitations || []).map((lim, idx) => (
+              <p key={idx}>• {lim}</p>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* System Errors Log */}
+      {health && health.recentErrors.length > 0 && (
+        <div className="bg-[#FFFFFF] border border-[#DC5555]/40 rounded-xl p-5 space-y-2">
+          <h2 className="text-sm font-semibold text-[#DC5555] flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4" />
+            Recent System Errors
+          </h2>
+          <div className="space-y-1.5 text-xs font-mono text-[#25364A]">
+            {health.recentErrors.map((e, i) => (
+              <p key={i}>
+                [{new Date(e.timestamp).toLocaleTimeString()}] {e.message}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(restoreConfirmId)}
+        title="Restore SQLite Database from Backup?"
+        description={`A safety backup of your current SQLite state will be created automatically before restoring snapshot "${restoreConfirmId}".`}
+        confirmLabel="Verify & Restore"
+        onConfirm={() => void handleConfirmRestore()}
+        onCancel={() => setRestoreConfirmId(null)}
+      />
+    </div>
+  );
+}

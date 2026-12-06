@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import { AlertCircle, Cpu, Download, FileText, Loader2, Printer } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
+import { buildConflictFingerprints } from '../engine/conflictFingerprint';
+import { buildSpatialHotspots } from '../engine/spatialHeatmap';
+import { computeRoadSafetyPriorityIndex } from '../engine/safetyPriorityIndex';
+import { generateSmartSafetyRecommendations } from '../engine/actionEngine';
+import { runDigitalTwinScenario } from '../engine/digitalTwinSimulator';
 import { canPerformAction } from '../engine/validation';
 import { roadshadowFetch } from '../lib/apiClient';
 import type { SafetyReport } from '../types/roadshadow';
@@ -20,6 +25,7 @@ export function ReportsPage() {
     locations,
     cameras,
     videos,
+    processingJobs,
     conflictEvents,
     conflictFingerprints,
     recommendations,
@@ -175,7 +181,48 @@ export function ReportsPage() {
   };
 
   const downloadJson = (rep: SafetyReport) => {
-    const blob = new Blob([JSON.stringify(rep, null, 2)], { type: 'application/json' });
+    const projLocs = locations.filter((l) => l.projectId === rep.projectId);
+    const projVids = videos.filter((v) => v.projectId === rep.projectId);
+    const projEvents = conflictEvents.filter(
+      (e) => e.projectId === rep.projectId && e.validationStatus !== 'False positive'
+    );
+    const projFps = conflictFingerprints.filter((f) => f.projectId === rep.projectId);
+    const hotspots = buildSpatialHotspots(projEvents, projVids);
+    const priorityIndex = computeRoadSafetyPriorityIndex({
+      location: projLocs[0] || null,
+      events: projEvents,
+      fingerprints: projFps,
+      videos: projVids,
+      totalSiteCountForComparison: projLocs.length,
+    });
+    const actionRecommendations = generateSmartSafetyRecommendations({
+      events: projEvents,
+      fingerprints: projFps,
+      locations: projLocs,
+    });
+    const digitalTwinComparison = projLocs[0]
+      ? runDigitalTwinScenario({
+          location: projLocs[0],
+          events: projEvents.filter((e) => e.locationId === projLocs[0].id),
+          videos: projVids,
+          selectedInterventions: [
+            'pedestrian_crossing_relocation',
+            'lane_separation',
+            'modified_signal_timing',
+          ],
+        })
+      : null;
+
+    const payload = {
+      report: rep,
+      priorityIndex,
+      spatialHotspots: hotspots,
+      fingerprints: projFps,
+      actionRecommendations,
+      digitalTwinComparison,
+      events: projEvents,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -188,29 +235,59 @@ export function ReportsPage() {
     const evs = conflictEvents.filter((e) => e.projectId === rep.projectId);
     const headers = [
       'EventID',
+      'VideoID',
+      'TimestampSec',
+      'FrameNumber',
       'OccurredAt',
       'LocationID',
       'ConflictType',
-      'OriginalAIClassification',
+      'RoadUsers',
+      'TrackIDs',
+      'EstimatedTTC_s',
+      'EstimatedPET_s',
+      'MinSeparation_m',
+      'MinSeparation_px',
+      'ConvergenceDeg',
       'ProvisionalRiskScore',
       'RiskCategory',
       'DetectionConfidence',
+      'MeasurementQuality',
+      'EvidenceScreenshot',
       'ValidationStatus',
     ];
     const rows = evs.map((e) =>
       [
         e.id,
+        e.videoId,
+        e.timestampSec,
+        e.frameNumber,
         e.occurredAt,
         e.locationId,
         `"${e.conflictType}"`,
-        `"${e.originalConflictType}"`,
+        `"${e.roadUsers.join('+')}"`,
+        `"${(e.involvedTrackIds || []).join(';')}"`,
+        e.estimatedTtcSec ?? '',
+        e.estimatedPetSec ?? '',
+        e.estimatedMinSeparationMeters ?? '',
+        e.estimatedMinSeparationPx ?? '',
+        e.trajectoryConvergenceDeg ?? '',
         e.riskScore,
         e.riskCategory,
         e.detectionConfidence,
+        e.measurementQuality,
+        `"${e.evidenceScreenshotUrl || ''}"`,
         `"${e.validationStatus}"`,
       ].join(',')
     );
     const csv = [headers.join(','), ...rows].join('\n');
+    if (!isDemoMode) {
+      void roadshadowFetch(`/api/workspace/reports/${encodeURIComponent(rep.id)}/artifacts/csv`, {
+        method: 'POST',
+        isDemoMode: false,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contentText: csv }),
+      }).catch(() => {});
+    }
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -238,127 +315,305 @@ export function ReportsPage() {
     const addHeading = (text: string) => {
       ensureSpace(28);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.setTextColor(13, 31, 53);
+      doc.setFontSize(11.5);
+      doc.setTextColor(37, 54, 74);
       doc.text(text, margin, y);
       y += 6;
-      doc.setDrawColor(37, 133, 255);
-      doc.setLineWidth(1);
+      doc.setDrawColor(242, 140, 56);
+      doc.setLineWidth(1.2);
       doc.line(margin, y, pageWidth - margin, y);
       y += 14;
     };
 
-    const addWrappedText = (text: string, fontSize = 9.5, isBold = false) => {
+    const addWrappedText = (text: string, fontSize = 9.2, isBold = false) => {
       doc.setFont('helvetica', isBold ? 'bold' : 'normal');
       doc.setFontSize(fontSize);
-      doc.setTextColor(30, 41, 59);
+      doc.setTextColor(37, 54, 74);
       const lines = doc.splitTextToSize(text, maxWidth);
       for (const line of lines) {
         ensureSpace(14);
         doc.text(line, margin, y);
-        y += 13;
+        y += 12.5;
       }
-      y += 4;
+      y += 3;
     };
 
     const proj = projects.find((p) => p.id === rep.projectId);
     const projLocs = locations.filter((l) => l.projectId === rep.projectId);
     const projCams = cameras.filter((c) => c.projectId === rep.projectId);
     const projVideos = videos.filter((v) => v.projectId === rep.projectId);
+    const projJobs = processingJobs.filter((j) => j.projectId === rep.projectId);
     const projEvents = conflictEvents.filter(
       (e) => e.projectId === rep.projectId && e.validationStatus !== 'False positive'
     );
     const projFps = conflictFingerprints.filter((f) => f.projectId === rep.projectId);
     const projRecs = recommendations.filter((r) => r.projectId === rep.projectId);
+    const hotspots = buildSpatialHotspots(projEvents, projVideos);
+    const locCounts = new Map<string, number>();
+    for (const ev of projEvents) {
+      locCounts.set(ev.locationId, (locCounts.get(ev.locationId) ?? 0) + 1);
+    }
+    const rankedLocs = [...projLocs].sort(
+      (a, b) => (locCounts.get(b.id) ?? 0) - (locCounts.get(a.id) ?? 0)
+    );
+    const topLoc = rankedLocs[0] ?? null;
+    const priorityIndex = computeRoadSafetyPriorityIndex({
+      location: topLoc,
+      events: topLoc ? projEvents.filter((e) => e.locationId === topLoc.id) : projEvents,
+      fingerprints: projFps,
+      videos: projVideos,
+      totalSiteCountForComparison: projLocs.length,
+    });
+    const actionEngineRecs = generateSmartSafetyRecommendations({
+      events: projEvents,
+      fingerprints: projFps,
+      locations: projLocs,
+    });
 
-    // Header banner
-    doc.setFillColor(13, 31, 53);
+    // Header banner (clean light-enterprise dark navy header band with orange accent strip)
+    doc.setFillColor(37, 54, 74);
     doc.rect(0, 0, pageWidth, 84, 'F');
+    doc.setFillColor(242, 140, 56);
+    doc.rect(0, 81, pageWidth, 3, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(245, 248, 252);
-    doc.text('ROADSHADOW 2.0 — Municipal Road Safety Audit Report', margin, 36);
+    doc.setFontSize(15.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('ROADSHADOW 2.0 — Predictive Road Safety Decision Report', margin, 36);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
-    doc.setTextColor(169, 184, 202);
-    doc.text('TEAM ADIT (Akshit Patel & Shah Darshil) | AI-Powered Road Safety Intelligence', margin, 54);
+    doc.setTextColor(226, 232, 240);
+    doc.text('TEAM ADIT (Akshit Patel & Shah Darshil) | i-Hack IIT Bombay', margin, 54);
     doc.text(`Generated: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, margin, 70);
     y = 108;
 
-    addHeading('1. Project & Report Scope');
+    addHeading('1. Project & Junction Information');
     addWrappedText(`Report Title: ${rep.title}`, 10, true);
     addWrappedText(
-      `Project: ${proj?.name || rep.projectId}  |  Report Type: ${rep.reportType}  |  Analysis Period: ${rep.dateRangeStart} to ${rep.dateRangeEnd}`
+      `Project: ${proj?.name || rep.projectId}  |  Type: ${rep.reportType}  |  Period: ${rep.dateRangeStart} to ${rep.dateRangeEnd}`
     );
-    if (proj?.locationSummary) {
-      addWrappedText(`Corridor / Area: ${proj.locationSummary}`);
+    addWrappedText(
+      `Junctions (${projLocs.length}): ${
+        projLocs.map((l) => `${l.name} (${l.city}, ${l.locationType})`).join('; ') || 'None'
+      }  |  Cameras: ${projCams.length}`
+    );
+
+    addHeading('2. Video Metadata');
+    if (projVideos.length === 0) {
+      addWrappedText('No video clips attached to this project yet.');
+    } else {
+      for (const vid of projVideos.slice(0, 6)) {
+        const job = projJobs.find((j) => j.videoId === vid.id);
+        addWrappedText(
+          `• ${vid.title} (${vid.fileName}) — ${vid.width || '?'}x${vid.height || '?'} @ ${vid.fps || '?'} FPS, ${vid.durationSec}s | Analysed Frames: ${job?.analyzedFrames ?? Math.round((vid.fps || 25) * (vid.durationSec || 0))} | Engine: ${job?.engineMode || 'N/A'}`,
+          9,
+          true
+        );
+      }
+    }
+
+    addHeading('3. Detection & Tracking Summary');
+    for (const vid of projVideos.slice(0, 6)) {
+      const job = projJobs.find((j) => j.videoId === vid.id);
+      const classDist = vid.detectionsSummary?.unique_by_class || vid.detectionsSummary?.by_class || {};
+      const distStr = Object.entries(classDist)
+        .filter(([, count]) => Number(count) > 0)
+        .map(([cls, count]) => `${cls}: ${count}`)
+        .join(', ');
+      addWrappedText(
+        `• ${vid.title}: Total Detections=${vid.detectionsSummary?.total_detections ?? vid.detections?.length ?? job?.detectedObjectCount ?? 0} | Unique Tracks=${vid.tracks?.length ?? vid.trajectories?.length ?? job?.trackingCount ?? 0} | Classes: ${distStr || 'None recorded'}`
+      );
+    }
+    if (projVideos.length === 0) addWrappedText('No CV detection data available.');
+
+    addHeading('4. Camera Calibration Information');
+    for (const vid of projVideos.slice(0, 6)) {
+      const cal = vid.calibration;
+      addWrappedText(
+        cal
+          ? `• ${vid.title}: Mode=${cal.mode} | Quality=${cal.quality_label} | Mean Reprojection Error=${cal.reprojection_error_m ?? 'N/A'} m | ${cal.message}`
+          : `• ${vid.title}: Uncalibrated image-space pixel mode (px, px/s).`
+      );
+    }
+
+    addHeading('5. Observed Traffic Movement Patterns');
+    const dirCounts = new Map<string, number>();
+    for (const ev of projEvents) {
+      const d = ev.movementDirection || 'Converging trajectories';
+      dirCounts.set(d, (dirCounts.get(d) ?? 0) + 1);
     }
     addWrappedText(
-      `Monitored Locations (${projLocs.length}): ${
-        projLocs.map((l) => `${l.name} (${l.city})`).join('; ') || 'None recorded'
+      Array.from(dirCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([dir, cnt]) => `${dir} (${cnt})`)
+        .join(' | ') || 'No movement patterns logged.'
+    );
+
+    addHeading('6. Incident Timeline');
+    const chronological = projEvents.slice().sort((a, b) => a.timestampSec - b.timestampSec);
+    if (chronological.length === 0) {
+      addWrappedText('No conflict timeline events recorded.');
+    } else {
+      for (const ev of chronological.slice(0, 10)) {
+        addWrappedText(
+          `• T=${ev.timestampSec.toFixed(2)}s (Frame #${ev.frameNumber}) — [${ev.id}] ${ev.conflictType} (${ev.roadUsers.join(' + ')}) | Risk ${ev.riskScore}/100 (${ev.riskCategory})`
+        );
+      }
+    }
+
+    addHeading('7. Spatial Conflict Heatmap & Observed Hotspots');
+    if (hotspots.length === 0) {
+      addWrappedText('No spatial hotspots identified.');
+    } else {
+      for (const h of hotspots.slice(0, 6)) {
+        addWrappedText(
+          `• [${h.id}] ${h.zoneLabel} (${h.classificationLabel}) — ${h.eventCount} event(s), Peak ${h.maxRiskScore}/100, Dominant: ${h.dominantType}, Coords: ${
+            h.centerWorldM ? `(${h.centerWorldM[0]}m, ${h.centerWorldM[1]}m)` : `Norm (${h.centerNorm[0]}, ${h.centerNorm[1]})`
+          }`
+        );
+      }
+    }
+
+    addHeading('8. Highest-Priority Incidents');
+    const topEvents = projEvents.slice().sort((a, b) => b.riskScore - a.riskScore).slice(0, 5);
+    if (topEvents.length === 0) {
+      addWrappedText('No high-priority incidents recorded.');
+    } else {
+      for (const ev of topEvents) {
+        addWrappedText(
+          `• [${ev.id}] ${ev.conflictType} — Risk ${ev.riskScore}/100 (${ev.riskCategory}), Confidence ${Math.round(ev.detectionConfidence * 100)}%, Tracks: ${ev.involvedTrackIds.join(' ↔ ') || 'N/A'}`,
+          9.2,
+          true
+        );
+        addWrappedText(`  Why risky: ${ev.evidenceSummary}`);
+      }
+    }
+
+    addHeading('9. Evidence Frame References');
+    if (topEvents.length === 0) {
+      addWrappedText('No evidence frames logged.');
+    } else {
+      for (const ev of topEvents) {
+        addWrappedText(
+          `• Frame #${ev.frameNumber} (@ ${ev.timestampSec.toFixed(2)}s) | Pixel XY: ${ev.locationXy ? `(${ev.locationXy[0]}, ${ev.locationXy[1]})` : 'N/A'} | World XY: ${ev.locationWorldM ? `(${ev.locationWorldM[0]}m, ${ev.locationWorldM[1]}m)` : 'N/A'} | Video: ${ev.videoId}`
+        );
+      }
+    }
+
+    addHeading('10. TTC & PET Measurements');
+    const ttcVals = projEvents
+      .map((e) => e.estimatedTtcSec)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    const petVals = projEvents
+      .map((e) => e.estimatedPetSec)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    addWrappedText(
+      `Time-to-Collision (TTC): ${
+        ttcVals.length > 0
+          ? `mean ${(ttcVals.reduce((a, b) => a + b, 0) / ttcVals.length).toFixed(2)}s, min ${Math.min(...ttcVals).toFixed(2)}s (n=${ttcVals.length})`
+          : 'Unavailable'
       }`
     );
     addWrappedText(
-      `Registered Cameras (${projCams.length}): ${
-        projCams.map((c) => `${c.name} [${c.status}]`).join('; ') || 'None registered'
+      `Post-Encroachment Time (PET): ${
+        petVals.length > 0
+          ? `mean ${(petVals.reduce((a, b) => a + b, 0) / petVals.length).toFixed(2)}s, min ${Math.min(...petVals).toFixed(2)}s (n=${petVals.length})`
+          : 'Unavailable'
       }`
     );
 
-    addHeading('2. Detection & Conflict Intelligence Metrics');
-    const medCount = projEvents.filter((e) => e.riskCategory === 'Medium').length;
-    const lowCount = projEvents.filter((e) => e.riskCategory === 'Low').length;
-    addWrappedText(
-      `Analysed Videos: ${rep.metricsSnapshot.videosAnalyzed}   |   Candidate Conflict Events: ${rep.metricsSnapshot.totalEvents}   |   Verified Events: ${rep.metricsSnapshot.verifiedEvents}`
-    );
-    addWrappedText(
-      `Risk Band Distribution — Critical: ${rep.metricsSnapshot.criticalEvents}  |  High: ${rep.metricsSnapshot.highEvents}  |  Medium: ${medCount}  |  Low: ${lowCount}  |  Conflict Fingerprints: ${rep.metricsSnapshot.fingerprintsIdentified}`
-    );
-    addWrappedText(`Analyst Summary: ${rep.summary}`);
-    if (rep.aiExecutiveSummary) {
-      addWrappedText(`Executive Brief:\n${rep.aiExecutiveSummary}`);
-    }
-
-    addHeading('3. Identified Conflict Fingerprints');
+    addHeading('11. Conflict Fingerprints');
     if (projFps.length === 0) {
-      addWrappedText('No recurring conflict fingerprints met the minimum observation threshold.');
+      addWrappedText('No recurring conflict fingerprints met the minimum 2-observation threshold.');
     } else {
       for (const fp of projFps.slice(0, 8)) {
         addWrappedText(
-          `• ${fp.locationName} — ${fp.conflictType} (${fp.roadUserCombo}) | ${fp.observedCount} events [${fp.isPreliminary ? 'Preliminary' : 'Established'}] | Window: ${fp.timeWindow} | Zone: ${fp.conflictZone || 'Junction core'}`
+          `• [${fp.id}] ${fp.locationName} — ${fp.conflictType} (${fp.roadUserCombo}) | ${fp.observedCount} events [${fp.isPreliminary ? 'Preliminary' : 'Established'}] | Zone: ${fp.conflictZone || 'Core'}`
         );
       }
     }
 
-    addHeading('4. Supporting Video Evidence References');
-    if (projVideos.length === 0) {
-      addWrappedText('No analysed video clips attached to this project yet.');
-    } else {
-      for (const vid of projVideos.slice(0, 8)) {
-        addWrappedText(
-          `• ${vid.title} (${vid.fileName}) — Recorded ${vid.recordingDate} ${vid.recordingTime}, Duration ${vid.durationSec}s, Status: ${vid.status}`
-        );
-      }
-    }
-
-    addHeading('5. Recommended Infrastructure & Safety Interventions');
-    if (projRecs.length === 0) {
-      addWrappedText('No formal safety recommendations saved yet.');
-    } else {
-      for (const rec of projRecs.slice(0, 8)) {
-        addWrappedText(`• [${rec.priority} / ${rec.category}] ${rec.title} (${rec.status})`, 9.5, true);
-        addWrappedText(`  ${rec.rationale}`);
-      }
-    }
-
-    addHeading('6. Scientific Methodology & Limitations Disclosure');
+    addHeading('12. Road Safety Priority Index (Observed-Footage Triage)');
     addWrappedText(
-      'Provisional Risk Scores (0–100) reflect uncalibrated trajectory proximity, TTC/PET surrogates, and road-user vulnerability. They are NOT calibrated statistical probabilities of collision. Detection confidence is reported separately, and any junction improvement metrics represent analytical simulation estimates requiring on-site municipal traffic engineering audit prior to civil execution.'
+      `Site: ${priorityIndex.locationName} | Priority Score: ${priorityIndex.score}/100 (${priorityIndex.band}) | Calibration: ${priorityIndex.calibrationStatus} | Frames: ${priorityIndex.analyzedFrames} (${priorityIndex.analyzedDurationSec}s)`,
+      9.2,
+      true
+    );
+    addWrappedText(priorityIndex.limitationDisclosure);
+
+    addHeading('13. Recommended Engineering Interventions (Smart Action Engine)');
+    if (actionEngineRecs.length === 0 && projRecs.length === 0) {
+      addWrappedText('No interventions generated yet.');
+    } else {
+      for (const act of actionEngineRecs.slice(0, 4)) {
+        addWrappedText(
+          `• [${act.priorityLevel} · Rank ${act.priorityScore}] ${act.identifiedIssue} (${act.implementationComplexity} complexity)`,
+          9.2,
+          true
+        );
+        addWrappedText(`  Proposal: ${act.suggestedIntervention}`);
+      }
+      for (const rec of projRecs.slice(0, 3)) {
+        addWrappedText(`• [Saved · ${rec.priority}] ${rec.title} (${rec.status}): ${rec.rationale}`);
+      }
+    }
+
+    addHeading('14. Digital Twin Before-and-After Scenario Comparison');
+    if (topLoc) {
+      const topEventsLoc = projEvents.filter((e) => e.locationId === topLoc.id);
+      const dtSim = runDigitalTwinScenario({
+        location: topLoc,
+        events: topEventsLoc,
+        videos: projVideos.filter((v) => v.locationId === topLoc.id),
+        selectedInterventions: [
+          'pedestrian_crossing_relocation',
+          'lane_separation',
+          'modified_signal_timing',
+        ],
+      });
+      addWrappedText(
+        `${dtSim.simulationTypeLabel} (${dtSim.geometryMode}) for ${topLoc.name}:`,
+        9.2,
+        true
+      );
+      addWrappedText(
+        `  Exposure Score: ${dtSim.baseline.modelledConflictExposureScore} -> ${dtSim.proposed.modelledConflictExposureScore} (${dtSim.deltas.conflictExposureDeltaPct}%) | Clearance Gain: +${dtSim.deltas.estimatedSeparationGainPct}% | TTC Shift: ${dtSim.deltas.modelledTtcDeltaSec !== null ? `+${dtSim.deltas.modelledTtcDeltaSec}s` : 'N/A'} | PET Shift: ${dtSim.deltas.modelledPetDeltaSec !== null ? `+${dtSim.deltas.modelledPetDeltaSec}s` : 'N/A'}`
+      );
+    } else {
+      addWrappedText('No monitored junction available for Digital Twin comparison.');
+    }
+
+    addHeading('15. Data Quality, Confidence & Technical Limitations');
+    addWrappedText(`Analyst Summary: ${rep.summary}`);
+    if (rep.aiExecutiveSummary) {
+      addWrappedText(`Gemini AI Executive Narrative (grounded in project data):\n${rep.aiExecutiveSummary}`);
+    }
+    addWrappedText(
+      'Limitations & Integrity Notice: (a) Computer vision outputs (YOLOv8 boxes, ByteTrack IDs) are direct observations subject to camera occlusion; (b) Provisional risk scores and the Road Safety Priority Index are safety-triage indicators, NOT validated accident probabilities; (c) Uncalibrated videos express speed and distance strictly in pixels; (d) Digital Twin intervention comparisons are parametric geometric scenario estimates requiring physical municipal engineering survey prior to construction.'
     );
 
+    if (!isDemoMode) {
+      try {
+        const pdfBase64 = doc.output('datauristring').split(',')[1] || '';
+        if (pdfBase64) {
+          void roadshadowFetch(
+            `/api/workspace/reports/${encodeURIComponent(rep.id)}/artifacts/pdf`,
+            {
+              method: 'POST',
+              isDemoMode: false,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contentBase64: pdfBase64 }),
+            }
+          ).catch(() => {});
+        }
+      } catch {
+        // Non-blocking artifact archival
+      }
+    }
     doc.save(`roadshadow_report_${rep.id}.pdf`);
     pushToast({
       type: 'success',
-      title: 'PDF Audit Report Downloaded',
+      title: '15-Section Competition PDF Downloaded',
       description: `Saved roadshadow_report_${rep.id}.pdf`,
     });
   };
@@ -366,8 +621,8 @@ export function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F8FC]">Automated Safety Reports</h1>
-        <p className="text-sm text-[#A9B8CA] mt-1">
+        <h1 className="text-2xl font-bold text-[#25364A]">Automated Safety Reports</h1>
+        <p className="text-sm text-[#5E7185] mt-1">
           Generate municipal audit briefs with verified metrics snapshots, optional Gemini executive summaries, and PDF/CSV/JSON/Print export.
         </p>
       </div>
@@ -375,16 +630,16 @@ export function ReportsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <form
           onSubmit={handleCreate}
-          className="xl:col-span-5 bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4"
+          className="xl:col-span-5 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#F5F8FC]">Generate Report</h2>
+            <h2 className="text-base font-semibold text-[#25364A]">Generate Report</h2>
             {canCreate && (
               <button
                 type="button"
                 disabled={aiBusy}
                 onClick={handleGenerateAiSummary}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0D1F35] border border-[#2585FF]/50 text-[#45B5FF] text-xs font-medium rounded-md hover:bg-[#173252]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#E9EEF3] border border-[#F28C38]/50 text-[#16A6B6] text-xs font-medium rounded-md hover:bg-[#DCE4EC]"
               >
                 {aiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cpu className="w-3.5 h-3.5" />}
                 Summarize with Gemini
@@ -393,14 +648,14 @@ export function ReportsPage() {
           </div>
 
           {aiError && (
-            <div role="alert" className="p-3 rounded-md bg-[#E5484D]/10 border border-[#E5484D]/40 text-xs text-[#F5F8FC] flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-[#E5484D] shrink-0 mt-0.5" />
+            <div role="alert" className="p-3 rounded-md bg-[#DC5555]/10 border border-[#DC5555]/40 text-xs text-[#25364A] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-[#DC5555] shrink-0 mt-0.5" />
               <span>{aiError}</span>
             </div>
           )}
 
           <div>
-            <label htmlFor="rep-title" className="block text-xs text-[#A9B8CA] mb-1">
+            <label htmlFor="rep-title" className="block text-xs text-[#5E7185] mb-1">
               Report Title *
             </label>
             <input
@@ -409,20 +664,20 @@ export function ReportsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Anand Municipal Safety Review — Q4"
-              className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-2 text-sm text-[#F5F8FC]"
+              className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rep-proj" className="block text-xs text-[#A9B8CA] mb-1">
+              <label htmlFor="rep-proj" className="block text-xs text-[#5E7185] mb-1">
                 Project
               </label>
               <select
                 id="rep-proj"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-1.5 text-sm text-[#F5F8FC]"
+                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -432,14 +687,14 @@ export function ReportsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="rep-type" className="block text-xs text-[#A9B8CA] mb-1">
+              <label htmlFor="rep-type" className="block text-xs text-[#5E7185] mb-1">
                 Report Type
               </label>
               <select
                 id="rep-type"
                 value={reportType}
                 onChange={(e) => setReportType(e.target.value as SafetyReport['reportType'])}
-                className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-1.5 text-sm text-[#F5F8FC]"
+                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
               >
                 {REPORT_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -452,7 +707,7 @@ export function ReportsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rep-start" className="block text-xs text-[#A9B8CA] mb-1">
+              <label htmlFor="rep-start" className="block text-xs text-[#5E7185] mb-1">
                 Start Date
               </label>
               <input
@@ -460,11 +715,11 @@ export function ReportsPage() {
                 type="date"
                 value={dateRangeStart}
                 onChange={(e) => setDateRangeStart(e.target.value)}
-                className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-1.5 text-sm font-mono text-[#F5F8FC]"
+                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm font-mono text-[#25364A]"
               />
             </div>
             <div>
-              <label htmlFor="rep-end" className="block text-xs text-[#A9B8CA] mb-1">
+              <label htmlFor="rep-end" className="block text-xs text-[#5E7185] mb-1">
                 End Date
               </label>
               <input
@@ -472,13 +727,13 @@ export function ReportsPage() {
                 type="date"
                 value={dateRangeEnd}
                 onChange={(e) => setDateRangeEnd(e.target.value)}
-                className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-1.5 text-sm font-mono text-[#F5F8FC]"
+                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm font-mono text-[#25364A]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="rep-summary" className="block text-xs text-[#A9B8CA] mb-1">
+            <label htmlFor="rep-summary" className="block text-xs text-[#5E7185] mb-1">
               Analyst Summary
             </label>
             <textarea
@@ -487,18 +742,18 @@ export function ReportsPage() {
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Document key location findings, field observations, and provisional risk caveats..."
-              className="w-full bg-[#0D1F35] border border-[#233B56] rounded-md px-3 py-2 text-sm text-[#F5F8FC]"
+              className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
             />
           </div>
 
           {aiExecutiveSummary && (
-            <div className="p-3 rounded-md bg-[#0D1F35] border border-[#2585FF]/40 text-xs text-[#F5F8FC] whitespace-pre-line">
+            <div className="p-3 rounded-md bg-[#E9EEF3] border border-[#F28C38]/40 text-xs text-[#25364A] whitespace-pre-line">
               {aiExecutiveSummary}
             </div>
           )}
 
           {formError && (
-            <p role="alert" className="text-xs text-[#E5484D]">
+            <p role="alert" className="text-xs text-[#DC5555]">
               {formError}
             </p>
           )}
@@ -506,7 +761,7 @@ export function ReportsPage() {
           <button
             type="submit"
             disabled={!canCreate}
-            className="w-full px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] disabled:opacity-50 text-white text-sm font-medium rounded-md"
+            className="w-full px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-sm font-medium rounded-md"
           >
             Save Safety Report
           </button>
@@ -514,33 +769,33 @@ export function ReportsPage() {
 
         <div className="xl:col-span-7 space-y-4">
           {scopedReports.length === 0 ? (
-            <div className="bg-[#122943] border border-[#233B56] rounded-lg p-10 text-center text-sm text-[#A9B8CA]">
+            <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-10 text-center text-sm text-[#5E7185]">
               No road safety reports generated yet.
             </div>
           ) : (
             scopedReports.map((rep) => (
               <div
                 key={rep.id}
-                className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4"
+                className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-[#45B5FF]">
+                    <div className="flex items-center gap-2 text-xs text-[#16A6B6]">
                       <FileText className="w-3.5 h-3.5" />
                       <span>{rep.reportType}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono text-[#A9B8CA]">
+                      <span className="font-mono text-[#5E7185]">
                         {rep.dateRangeStart} to {rep.dateRangeEnd}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold text-[#F5F8FC] mt-1">{rep.title}</h3>
+                    <h3 className="text-base font-semibold text-[#25364A] mt-1">{rep.title}</h3>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => downloadPdf(rep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#2585FF] hover:bg-[#1C74E8] text-xs font-medium text-white rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F28C38] hover:bg-[#D97322] text-xs font-medium text-white rounded-md whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download PDF
@@ -548,7 +803,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => downloadCsv(rep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF] text-xs text-[#F5F8FC] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-xs text-[#25364A] rounded-md whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       CSV
@@ -556,7 +811,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => downloadJson(rep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF] text-xs text-[#F5F8FC] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-xs text-[#25364A] rounded-md whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       JSON
@@ -564,7 +819,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF] text-xs text-[#F5F8FC] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-xs text-[#25364A] rounded-md whitespace-nowrap"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       Print
@@ -572,38 +827,38 @@ export function ReportsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-md bg-[#0D1F35] border border-[#233B56] text-xs">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] text-xs">
                   <div>
-                    <p className="text-[#A9B8CA]">Videos</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.videosAnalyzed}</p>
+                    <p className="text-[#5E7185]">Videos</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.videosAnalyzed}</p>
                   </div>
                   <div>
-                    <p className="text-[#A9B8CA]">Events</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.totalEvents}</p>
+                    <p className="text-[#5E7185]">Events</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.totalEvents}</p>
                   </div>
                   <div>
-                    <p className="text-[#E5484D]">Critical</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.criticalEvents}</p>
+                    <p className="text-[#DC5555]">Critical</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.criticalEvents}</p>
                   </div>
                   <div>
-                    <p className="text-[#F97316]">High</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.highEvents}</p>
+                    <p className="text-[#F28C38]">High</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.highEvents}</p>
                   </div>
                   <div>
-                    <p className="text-[#22C55E]">Verified</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.verifiedEvents}</p>
+                    <p className="text-[#279B69]">Verified</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.verifiedEvents}</p>
                   </div>
                   <div>
-                    <p className="text-[#45B5FF]">Patterns</p>
-                    <p className="font-mono font-semibold text-[#F5F8FC]">{rep.metricsSnapshot.fingerprintsIdentified}</p>
+                    <p className="text-[#16A6B6]">Patterns</p>
+                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.fingerprintsIdentified}</p>
                   </div>
                 </div>
 
-                <p className="text-sm text-[#A9B8CA] leading-relaxed">{rep.summary}</p>
+                <p className="text-sm text-[#5E7185] leading-relaxed">{rep.summary}</p>
 
                 {rep.aiExecutiveSummary && (
-                  <div className="p-3.5 rounded-md bg-[#0D1F35] border border-[#2585FF]/35 text-xs text-[#F5F8FC] whitespace-pre-line leading-relaxed">
-                    <p className="font-semibold text-[#45B5FF] mb-1">Gemini Executive Brief</p>
+                  <div className="p-3.5 rounded-md bg-[#E9EEF3] border border-[#F28C38]/35 text-xs text-[#25364A] whitespace-pre-line leading-relaxed">
+                    <p className="font-semibold text-[#16A6B6] mb-1">Gemini Executive Brief</p>
                     {rep.aiExecutiveSummary}
                   </div>
                 )}

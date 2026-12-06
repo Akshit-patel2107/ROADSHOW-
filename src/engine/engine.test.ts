@@ -6,6 +6,7 @@ import {
   analyzeDetectionsForConflicts,
   detectEvasiveManeuver,
   estimatePostEncroachmentTimeSec,
+  mapCvConflictsToConflictEvents,
   runDevelopmentFallbackCvAdapter,
 } from './cvTrajectoryAnalyzer';
 import {
@@ -300,5 +301,57 @@ test('Validation guards reject invalid coordinates, unsupported video formats, a
   assert.equal(canPerformAction('ANALYST', 'manage_users'), false);
   assert.equal(canPerformAction('ANALYST', 'review_events'), true);
   assert.equal(canPerformAction('VIEWER', 'upload_video'), false);
+});
+
+test('mapCvConflictsToConflictEvents maps Python CV conflicts cleanly without NaN or fabricated metrics', () => {
+  const mapped = mapCvConflictsToConflictEvents({
+    conflicts: [
+      {
+        id: 'cnf_1',
+        track_a: 'TRK-0001',
+        track_b: 'TRK-0002',
+        types: ['person', 'car'],
+        conflict_type: 'Pedestrian versus vehicle',
+        timestamp: 4.2,
+        frame_number: 105,
+        ttc: 1.3,
+        pet: 0.9,
+        severity: 'high',
+        location_xy: [640, 420],
+        location_world_m: [4.5, 6.2],
+        method: 'calibrated_homography_ttc_pet',
+        measurement_mode: 'calibrated',
+        movement_direction: 'Westbound vs Northbound',
+        confidence: 0.88,
+        evidence: {
+          ttc_s: 1.3,
+          pet_s: 0.9,
+          min_separation_px: 48,
+          min_separation_m: 1.65,
+          relative_speed_px_per_s: 175,
+          relative_speed_m_per_s: 7.4,
+          convergence_deg: 88,
+          evasive_maneuver_detected: true,
+          measurement_mode: 'calibrated',
+          explanation: 'Pedestrian and car converged at crosswalk.',
+        },
+      },
+    ],
+    videoId: 'vid_cv_1',
+    projectId: 'proj_1',
+    locationId: 'loc_1',
+    ownerId: 'u1',
+    fps: 25,
+    occurredAtIso: '2026-12-01T08:30:00.000Z',
+  });
+
+  assert.equal(mapped.length, 1);
+  assert.equal(mapped[0].conflictType, 'Pedestrian versus vehicle');
+  assert.equal(mapped[0].measurementQuality, 'calibrated');
+  assert.equal(mapped[0].estimatedTtcSec, 1.3);
+  assert.equal(mapped[0].estimatedPetSec, 0.9);
+  assert.equal(mapped[0].estimatedMinSeparationMeters, 1.65);
+  assert.deepEqual(mapped[0].locationWorldM, [4.5, 6.2]);
+  assert.ok(Number.isFinite(mapped[0].riskScore));
 });
 

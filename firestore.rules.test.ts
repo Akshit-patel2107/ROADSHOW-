@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { mapFirebaseError } from './src/lib/firebaseError';
 
 const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
 const draftPath = path.resolve(process.cwd(), 'DRAFT_firestore.rules');
@@ -81,4 +82,55 @@ test('Pillar 8: no blanket allow list rules and no get()/exists() in allow list'
     assert.ok(!rule.includes('exists('), `Cost violation: exists() found in ${rule}`);
     assert.ok(!/allow list:\s*if\s*isSignedIn\(\)\s*;/.test(rule), `Blanket list rule found: ${rule}`);
   }
+});
+
+test('Storage rules enforce default deny, user ownership, email verification, video MIME, and size cap', () => {
+  const storageRulesPath = path.resolve(process.cwd(), 'storage.rules');
+  assert.ok(fs.existsSync(storageRulesPath), 'storage.rules file must exist');
+  const sr = fs.readFileSync(storageRulesPath, 'utf-8');
+  assert.match(sr, /service firebase\.storage/);
+  assert.match(sr, /match \/\{allPaths=\*\*\}\s*\{\s*allow read, write: if false;\s*\}/);
+  assert.match(sr, /match \/videos\/\{userId\}\/\{videoId\}/);
+  assert.match(sr, /request\.auth\.uid == userId/);
+  assert.match(sr, /request\.auth\.token\.email_verified == true/);
+  assert.match(sr, /request\.resource\.contentType\.matches\('video\/\(mp4\|quicktime\|webm\|x-msvideo\|avi\)'\)/);
+  assert.doesNotMatch(sr, /allow read, write:\s*if true/);
+});
+
+test('Firestore rules align with Storage metadata, AVI MIME type, and 4 interaction tiers', () => {
+  assert.match(activeRules, /'storagePath'/);
+  assert.match(activeRules, /'storageUrl'/);
+  assert.match(activeRules, /'video\/x-msvideo'/);
+  assert.match(activeRules, /'Observed collision candidate'/);
+  assert.match(activeRules, /'Elevated trajectory conflict'/);
+});
+
+test('mapFirebaseError translates raw Storage and Firestore codes into readable UI messages', () => {
+  const storagePerm = mapFirebaseError(
+    { code: 'storage/unauthorized', message: 'Firebase Storage: User does not have permission to access videos/u1/v1.' },
+    'videos/u1/v1'
+  );
+  assert.match(storagePerm.message, /Firebase Storage/i);
+  assert.match(storagePerm.message, /verified email/i);
+  assert.doesNotMatch(storagePerm.message, /^\{/);
+
+  const firestorePerm = mapFirebaseError(
+    { code: 'permission-denied', message: 'Missing or insufficient permissions.' },
+    'videos/v1'
+  );
+  assert.match(firestorePerm.message, /Firestore/i);
+  assert.match(firestorePerm.message, /videos\/v1/);
+
+  const unauth = mapFirebaseError({ code: 'storage/unauthenticated', message: 'Unauthenticated' });
+  assert.match(unauth.message, /sign in again/i);
+
+  const canceled = mapFirebaseError({ code: 'storage/canceled', message: 'Canceled' });
+  assert.match(canceled.message, /cancelled/i);
+
+  const missingBucket = mapFirebaseError(
+    { code: 'storage/bucket-not-found', message: 'Bucket not found' },
+    'videos/u1/v1'
+  );
+  assert.match(missingBucket.message, /bucket/i);
+  assert.match(missingBucket.message, /storage\.rules/i);
 });

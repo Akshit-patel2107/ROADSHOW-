@@ -1,15 +1,69 @@
 import { auth } from './firebase';
 import type { UserRole } from '../types/roadshadow';
 
+const LOCAL_AUTH_TOKEN_KEY = 'roadshadow_local_auth_token';
+const MEDIA_TOKEN_KEY = 'roadshadow_media_token';
+
+export function getLocalAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(LOCAL_AUTH_TOKEN_KEY);
+}
+
+export function setLocalAuthToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!token) {
+    localStorage.removeItem(LOCAL_AUTH_TOKEN_KEY);
+  } else {
+    localStorage.setItem(LOCAL_AUTH_TOKEN_KEY, token);
+  }
+}
+
+export function getMediaToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return sessionStorage.getItem(MEDIA_TOKEN_KEY) || localStorage.getItem(MEDIA_TOKEN_KEY);
+}
+
+export function setMediaToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!token) {
+    sessionStorage.removeItem(MEDIA_TOKEN_KEY);
+    localStorage.removeItem(MEDIA_TOKEN_KEY);
+  } else {
+    sessionStorage.setItem(MEDIA_TOKEN_KEY, token);
+    localStorage.setItem(MEDIA_TOKEN_KEY, token);
+  }
+}
+
+/** Appends a short-lived signed HMAC mediaToken to protected local video/thumbnail/screenshot/report URLs. */
+export function withMediaToken(rawUrl?: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  if (
+    !rawUrl.startsWith('/api/uploads/') &&
+    !rawUrl.startsWith('/api/evidence/') &&
+    !rawUrl.startsWith('/api/reports/')
+  ) {
+    return rawUrl;
+  }
+  const token = getMediaToken();
+  if (!token) return rawUrl;
+  const sep = rawUrl.includes('?') ? '&' : '?';
+  if (rawUrl.includes('mediaToken=')) return rawUrl;
+  return `${rawUrl}${sep}mediaToken=${encodeURIComponent(token)}`;
+}
+
 export interface ApiFetchOptions extends RequestInit {
   isDemoMode?: boolean;
   demoRole?: UserRole;
 }
 
 export interface UploadedVideoResponse {
+  suggestedVideoId?: string;
   fileName: string;
   storedFileName: string;
-  mimeType: 'video/mp4' | 'video/quicktime' | 'video/webm';
+  storagePath?: string;
+  sha256?: string;
+  duplicateOf?: { id: string; title: string; fileName: string } | null;
+  mimeType: 'video/mp4' | 'video/quicktime' | 'video/webm' | 'video/x-msvideo';
   fileSizeBytes: number;
   fileUrl: string;
   posterUrl: string | null;
@@ -17,24 +71,33 @@ export interface UploadedVideoResponse {
   width: number | null;
   height: number | null;
   fps: number | null;
-  codec: string | null;
-  probedByFfprobe: boolean;
+  codec?: string | null;
+  probedByFfprobe?: boolean;
 }
 
 async function resolveAuthHeaders(isDemoMode: boolean, demoRole?: UserRole): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
+  if (isDemoMode) {
+    result['X-Roadshadow-Demo-Mode'] = 'true';
+    if (demoRole) {
+      result['X-Roadshadow-Demo-Role'] = demoRole;
+    }
+    return result;
+  }
+
+  const localToken = getLocalAuthToken();
+  if (localToken) {
+    result.Authorization = `Bearer ${localToken}`;
+    return result;
+  }
+
   const firebaseUser = auth.currentUser;
-  if (firebaseUser && !isDemoMode) {
+  if (firebaseUser) {
     try {
       const idToken = await firebaseUser.getIdToken();
       result.Authorization = `Bearer ${idToken}`;
     } catch {
-      // Let backend return 401 cleanly if token retrieval fails
-    }
-  } else if (isDemoMode) {
-    result['X-Roadshadow-Demo-Mode'] = 'true';
-    if (demoRole) {
-      result['X-Roadshadow-Demo-Role'] = demoRole;
+      // Offline or unauthenticated fallback handled by server
     }
   }
   return result;
@@ -42,9 +105,10 @@ async function resolveAuthHeaders(isDemoMode: boolean, demoRole?: UserRole): Pro
 
 /**
  * Centralized API helper for ROADSHADOW backend requests.
- * - Authenticated Firebase users send a verified `Authorization: Bearer <idToken>`.
- * - Demo Mode sessions explicitly send `X-Roadshadow-Demo-Mode: true` so the server
- *   isolates demo jobs and configurations in a sandboxed demo namespace.
+ * Supports:
+ * - Local SQLite authenticated bearer session (`rs_loc_...`)
+ * - Online Firebase ID token (`Bearer <idToken>`)
+ * - Sandboxed Demo Mode (`X-Roadshadow-Demo-Mode: true`)
  */
 export async function roadshadowFetch(
   url: string,
@@ -64,7 +128,7 @@ export async function roadshadowFetch(
 }
 
 /**
- * Authenticated XHR video uploader with real upload progress reporting and server-side ffprobe metadata.
+ * Authenticated XHR video uploader with real upload progress, disk space check, and ffprobe validation.
  */
 export async function uploadVideoWithProgress(
   file: File,
@@ -127,7 +191,7 @@ export async function uploadVideoWithProgress(
 
 /**
  * Fetches a genuine playable H.264 MP4 sample test clip from the backend for verifying
- * upload validation, thumbnail generation, video preview, and storage without fake headers.
+ * upload validation, thumbnail generation, video preview, and local storage.
  */
 export async function fetchDemoSampleVideoFile(): Promise<File> {
   const resp = await fetch('/api/demo/sample-clip');

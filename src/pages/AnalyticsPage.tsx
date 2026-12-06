@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { AlertCircle, Cpu, Loader2, Send } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
+import { ConsultantPanel } from '../components/ConsultantPanel';
 import { roadshadowFetch } from '../lib/apiClient';
 
 export function AnalyticsPage() {
@@ -144,21 +145,24 @@ export function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F8FC]">Traffic Safety Analytics</h1>
-        <p className="text-sm text-[#A9B8CA] mt-1">
+        <h1 className="text-2xl font-bold text-[#25364A]">Traffic Safety Analytics</h1>
+        <p className="text-sm text-[#5E7185] mt-1">
           Comparative severity metrics, analyst validation funnel, and Gemini-powered natural-language analytics grounded strictly in stored project records.
         </p>
       </div>
 
+      {/* Evidence-Grounded AI Road Safety Consultant */}
+      <ConsultantPanel />
+
       {/* Natural-Language Analytics Query Panel */}
-      <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Cpu className="w-5 h-5 text-[#45B5FF]" />
+          <Cpu className="w-5 h-5 text-[#16A6B6]" />
           <div>
-            <h2 className="text-base font-semibold text-[#F5F8FC]">
+            <h2 className="text-base font-semibold text-[#25364A]">
               Natural-Language Safety Analytics Query
             </h2>
-            <p className="text-xs text-[#A9B8CA]">
+            <p className="text-xs text-[#5E7185]">
               Ask questions about observed conflict patterns, time windows, or location comparisons. Answers cite structured project records only.
             </p>
           </div>
@@ -174,12 +178,12 @@ export function AnalyticsPage() {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="e.g. Which intersection shows recurring morning turning conflicts involving motorcycles?"
-            className="flex-1 bg-[#0D1F35] border border-[#233B56] rounded-md px-3.5 py-2 text-sm text-[#F5F8FC] focus:outline-none focus:ring-2 focus:ring-[#2585FF]"
+            className="flex-1 bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3.5 py-2 text-sm text-[#25364A] focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] disabled:opacity-50 text-white text-sm font-medium rounded-md whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-sm font-medium rounded-md whitespace-nowrap"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             Run Query
@@ -192,7 +196,7 @@ export function AnalyticsPage() {
               key={prompt}
               type="button"
               onClick={() => setQuestion(prompt)}
-              className="text-xs text-[#A9B8CA] hover:text-[#F5F8FC] bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF]/50 rounded-md px-3 py-1.5 transition-colors text-left"
+              className="text-xs text-[#5E7185] hover:text-[#25364A] bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/50 rounded-md px-3 py-1.5 transition-colors text-left"
             >
               {prompt}
             </button>
@@ -200,26 +204,26 @@ export function AnalyticsPage() {
         </div>
 
         {error && (
-          <div role="alert" className="p-3 rounded-md bg-[#E5484D]/10 border border-[#E5484D]/40 text-xs text-[#F5F8FC] flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-[#E5484D] shrink-0 mt-0.5" />
+          <div role="alert" className="p-3 rounded-md bg-[#DC5555]/10 border border-[#DC5555]/40 text-xs text-[#25364A] flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-[#DC5555] shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {aiAnswer && (
-          <div className="p-4 rounded-md bg-[#0D1F35] border border-[#2585FF]/40 space-y-3">
-            <p className="text-sm text-[#F5F8FC] leading-relaxed">{aiAnswer.answer}</p>
+          <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#F28C38]/40 space-y-3">
+            <p className="text-sm text-[#25364A] leading-relaxed">{aiAnswer.answer}</p>
             {aiAnswer.supportingMetrics.length > 0 && (
-              <div className="pt-2 border-t border-[#233B56] text-xs">
-                <p className="font-semibold text-[#45B5FF] mb-1">Supporting Project Records</p>
-                <ul className="space-y-1 text-[#A9B8CA]">
+              <div className="pt-2 border-t border-[#D5DEE7] text-xs">
+                <p className="font-semibold text-[#16A6B6] mb-1">Supporting Project Records</p>
+                <ul className="space-y-1 text-[#5E7185]">
                   {aiAnswer.supportingMetrics.map((m, i) => (
                     <li key={i}>• {m}</li>
                   ))}
                 </ul>
               </div>
             )}
-            <p className="text-[11px] text-[#A9B8CA] italic">
+            <p className="text-[11px] text-[#5E7185] italic">
               Limitation: {aiAnswer.dataLimitations}
             </p>
           </div>
@@ -228,53 +232,53 @@ export function AnalyticsPage() {
 
       {/* Comparative Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">
             Mean Provisional Risk Score by Conflict Type
           </h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+          <p className="text-xs text-[#5E7185] mb-4">
             Average 0–100 provisional severity score (excludes false positives)
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={avgRiskByType} layout="vertical" margin={{ left: 20, right: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" horizontal={false} />
-                <XAxis type="number" domain={[0, 100]} stroke="#A9B8CA" fontSize={12} />
-                <YAxis type="category" dataKey="type" stroke="#A9B8CA" fontSize={11} width={150} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" horizontal={false} />
+                <XAxis type="number" domain={[0, 100]} stroke="#5E7185" fontSize={12} />
+                <YAxis type="category" dataKey="type" stroke="#5E7185" fontSize={11} width={150} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="avgScore" name="Mean Risk Score" fill="#F97316" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="avgScore" name="Mean Risk Score" fill="#F28C38" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Human Validation Pipeline</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Human Validation Pipeline</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Distribution of analyst review outcomes across candidate detections
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={validationBreakdown} margin={{ left: -12, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="status" stroke="#A9B8CA" fontSize={11} />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="status" stroke="#5E7185" fontSize={11} />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Events" fill="#2585FF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Events" fill="#F28C38" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

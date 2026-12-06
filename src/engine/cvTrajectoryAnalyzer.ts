@@ -1,6 +1,7 @@
 import type {
   ConflictEvent,
   ConflictType,
+  CvConflictRecord,
   DetectedObjectClass,
   FrameDetection,
   RiskBandConfig,
@@ -474,4 +475,169 @@ export function runDevelopmentFallbackCvAdapter(params: {
       'Camera homography calibration unavailable: clearances and velocities are reported in pixel space, not calibrated physical meters or km/h.',
     ],
   };
+}
+
+const VALID_ROAD_USER_CLASSES: ReadonlySet<string> = new Set([
+  'person',
+  'bicycle',
+  'motorcycle',
+  'scooter',
+  'car',
+  'bus',
+  'truck',
+  'auto_rickshaw',
+  'other_vehicle',
+]);
+
+function normalizeRoadUserClass(raw: string): DetectedObjectClass {
+  const lower = String(raw || '').trim().toLowerCase();
+  if (VALID_ROAD_USER_CLASSES.has(lower)) return lower as DetectedObjectClass;
+  if (lower === 'motorbike') return 'motorcycle';
+  return 'other_vehicle';
+}
+
+function normalizeConflictTypeLabel(raw: string | undefined): ConflictType {
+  switch (raw) {
+    case 'Motorcycle versus turning car':
+    case 'Pedestrian versus vehicle':
+    case 'Unsafe merging':
+    case 'Crossing conflict':
+    case 'Wrong-direction movement':
+    case 'Sudden braking':
+    case 'Vehicle intersection conflict':
+      return raw;
+    default:
+      return 'Other potential conflict';
+  }
+}
+
+function finiteOrNull(val: unknown, decimals = 2): number | null {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+  const factor = Math.pow(10, decimals);
+  return Math.round(val * factor) / factor;
+}
+
+/**
+ * Converts structured Python CV worker conflict records (CvConflictRecord[]) into
+ * ROADSHADOW ConflictEvent records without fabricating missing measurements.
+ */
+export function mapCvConflictsToConflictEvents(params: {
+  conflicts: CvConflictRecord[];
+  videoId: string;
+  projectId: string;
+  locationId: string;
+  ownerId: string;
+  fps: number;
+  occurredAtIso: string;
+  riskBands?: RiskBandConfig;
+}): ConflictEvent[] {
+  const { conflicts, videoId, projectId, locationId, ownerId, fps, occurredAtIso, riskBands } = params;
+  const nowIso = new Date().toISOString();
+  const safeFps = Number.isFinite(fps) && fps > 0 ? fps : 25;
+
+  return conflicts.map((c, idx) => {
+    const ev = c.evidence || {};
+    const roadUsers = (c.types || []).map(normalizeRoadUserClass);
+    const ttc = finiteOrNull(c.ttc ?? ev.ttc_s, 2);
+    const pet = finiteOrNull(c.pet ?? ev.pet_s, 2);
+    const minSepPx = finiteOrNull(ev.min_separation_px, 1);
+    const minSepM = finiteOrNull(ev.min_separation_m, 2);
+    const relSpdPx = finiteOrNull(ev.relative_speed_px_per_s, 1);
+    const relSpdMps = finiteOrNull(ev.relative_speed_m_per_s, 2);
+    const convDeg = finiteOrNull(ev.convergence_deg, 1);
+    const measurementQuality =
+      c.measurement_mode === 'calibrated' || ev.measurement_mode === 'calibrated'
+        ? 'calibrated'
+        : 'uncalibrated_pixel';
+    const detectionConfidence = finiteOrNull(c.confidence, 2) ?? 0.5;
+    const conflictType = normalizeConflictTypeLabel(c.conflict_type);
+
+    const scored = calculateProvisionalRiskScore({
+      estimatedTtcSec: ttc,
+      estimatedPetSec: pet,
+      estimatedMinSeparationPx: minSepPx,
+      estimatedMinSeparationMeters: minSepM,
+      relativeSpeedPxPerSec: relSpdPx,
+      relativeSpeedMps: relSpdMps,
+      trajectoryConvergenceDeg: convDeg,
+      roadUsers: roadUsers.length >= 2 ? roadUsers : ['car', 'other_vehicle'],
+      detectionConfidence,
+      measurementQuality,
+      abruptDecelerationDetected: Boolean(ev.abrupt_deceleration_detected),
+      evasiveManeuverDetected: Boolean(ev.evasive_maneuver_detected),
+      wrongDirectionDetected: Boolean(ev.wrong_direction_detected),
+      bands: riskBands ?? DEFAULT_RISK_BANDS,
+    });
+
+    const timestampSec = finiteOrNull(c.timestamp, 2) ?? 0;
+    const frameNumber =
+      typeof c.frame_number === 'number' && Number.isFinite(c.frame_number)
+        ? Math.max(0, Math.round(c.frame_number))
+        : Math.max(0, Math.round(timestampSec * safeFps));
+
+    const baseOccurredMs = Date.parse(occurredAtIso);
+    const eventOccurredAt = Number.isFinite(baseOccurredMs)
+      ? new Date(baseOccurredMs + Math.round(timestampSec * 1000)).toISOString()
+      : nowIso;
+
+    const locationXy: [number, number] | null =
+      Array.isArray(c.location_xy) &&
+      c.location_xy.length === 2 &&
+      Number.isFinite(c.location_xy[0]) &&
+      Number.isFinite(c.location_xy[1])
+        ? [Math.round(c.location_xy[0]), Math.round(c.location_xy[1])]
+        : null;
+
+    const locationWorldM: [number, number] | null =
+      Array.isArray(c.location_world_m) &&
+      c.location_world_m.length === 2 &&
+      Number.isFinite(c.location_world_m[0]) &&
+      Number.isFinite(c.location_world_m[1])
+        ? [Number(c.location_world_m[0].toFixed(2)), Number(c.location_world_m[1].toFixed(2))]
+        : null;
+
+    const assumptions = Array.isArray(ev.assumptions) ? ev.assumptions : [];
+
+    return {
+      id: c.id ? c.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100) : `evt_${videoId}_${idx + 1}`,
+      videoId,
+      projectId,
+      locationId,
+      ownerId,
+      timestampSec,
+      frameNumber,
+      occurredAt: eventOccurredAt,
+      conflictType,
+      originalConflictType: conflictType,
+      severity: c.severity || scored.riskCategory.toLowerCase(),
+      locationXy,
+      locationWorldM,
+      detectionMethod: c.method || 'yolov8_bytetrack_ttc_pet',
+      riskScore: scored.riskScore,
+      riskCategory: scored.riskCategory,
+      interactionTier: scored.interactionTier,
+      detectionConfidence: scored.detectionConfidence,
+      measurementQuality,
+      estimatedTtcSec: ttc,
+      estimatedPetSec: pet,
+      evasiveManeuverDetected: Boolean(ev.evasive_maneuver_detected),
+      estimatedMinSeparationPx: minSepPx,
+      estimatedMinSeparationMeters: minSepM,
+      relativeSpeedPxPerSec: relSpdPx,
+      relativeSpeedMps: relSpdMps,
+      trajectoryConvergenceDeg: convDeg,
+      movementDirection: c.movement_direction || 'Converging trajectories',
+      roadUsers,
+      involvedTrackIds: [c.track_a, c.track_b].filter(Boolean),
+      contributingFactors: scored.contributingFactors,
+      measurementLimitations: Array.from(new Set([...assumptions, ...scored.measurementLimitations])),
+      evidenceSummary:
+        ev.explanation ||
+        `Tracked ${roadUsers.join(' and ')} (${c.track_a}, ${c.track_b}) interaction at T=${timestampSec.toFixed(2)}s.`,
+      validationStatus: 'Pending review',
+      isDemonstration: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  });
 }

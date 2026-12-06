@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
   GitBranch,
@@ -17,21 +19,25 @@ import {
   ShieldAlert,
   SkipBack,
   Sparkles,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
+import { withMediaToken } from '../lib/apiClient';
+import { ConfirmDialog } from '../components/ToastContainer';
 import { RiskIndicator } from '../components/RiskBadge';
+import { buildSpatialHeatmapGrid } from '../engine/spatialHeatmap';
 import { canPerformAction } from '../engine/validation';
 import type { AnalysisQualityMode, DetectedObjectClass, GeminiRiskLevel } from '../types/roadshadow';
 
 const CLASS_STYLE: Record<DetectedObjectClass, { stroke: string; label: string }> = {
-  person: { stroke: '#E5484D', label: 'Person' },
-  bicycle: { stroke: '#EAB308', label: 'Bicycle' },
-  motorcycle: { stroke: '#F97316', label: 'Motorcycle' },
+  person: { stroke: '#DC5555', label: 'Person' },
+  bicycle: { stroke: '#E8A23B', label: 'Bicycle' },
+  motorcycle: { stroke: '#F28C38', label: 'Motorcycle' },
   scooter: { stroke: '#FB923C', label: 'Scooter' },
-  car: { stroke: '#45B5FF', label: 'Car' },
+  car: { stroke: '#16A6B6', label: 'Car' },
   auto_rickshaw: { stroke: '#A855F7', label: 'Auto' },
-  bus: { stroke: '#22C55E', label: 'Bus' },
+  bus: { stroke: '#279B69', label: 'Bus' },
   truck: { stroke: '#38BDF8', label: 'Truck' },
   other_vehicle: { stroke: '#CBD5E1', label: 'Vehicle' },
 };
@@ -56,10 +62,15 @@ export function VideoAnalysisPage() {
     conflictEvents,
     locations,
     selectedProjectId,
+    serverHealth,
     retryVideoAnalysis,
+    deleteVideo,
+    reports,
+    hydrateFullVideoAnalysis,
   } = useRoadshadow();
 
   const canRetry = currentUser ? canPerformAction(currentUser.role, 'upload_video') : false;
+  const [confirmDeleteVideoId, setConfirmDeleteVideoId] = useState<string | null>(null);
 
   const availableVideos = useMemo(
     () =>
@@ -113,7 +124,7 @@ export function VideoAnalysisPage() {
     return counts;
   }, [selectedVideo?.detectionsSummary, selectedVideo?.detections]);
 
-  // Real tracked road-user rows (prefers FastAPI tracks[] with exact speed_px_per_s, falls back to real trajectories[])
+  // Real tracked road-user rows (prefers FastAPI tracks[] with exact speed_px_per_s & speed_m_per_s, falls back to trajectories[])
   const trackedRoadUsers = useMemo(() => {
     if (selectedVideo?.tracks && selectedVideo.tracks.length > 0) {
       return selectedVideo.tracks.map((tr) => {
@@ -125,6 +136,9 @@ export function VideoAnalysisPage() {
           objectClass: tr.class,
           avgConfidence: tr.avg_confidence,
           speedPxPerSec: tr.speed_px_per_s,
+          speedMps: tr.speed_m_per_s ?? null,
+          speedKmh: tr.speed_kmh ?? null,
+          evasiveDetected: Boolean(tr.evasive_maneuver_detected),
           pointsCount: pts.length,
           firstTimeSec: firstT,
           lastTimeSec: lastT,
@@ -142,6 +156,9 @@ export function VideoAnalysisPage() {
           objectClass: traj.objectClass,
           avgConfidence: traj.trackingConfidence,
           speedPxPerSec: null as number | null,
+          speedMps: null as number | null,
+          speedKmh: null as number | null,
+          evasiveDetected: false,
           pointsCount: pts.length,
           firstTimeSec: firstT,
           lastTimeSec: lastT,
@@ -157,18 +174,39 @@ export function VideoAnalysisPage() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showOverlay, setShowOverlay] = useState(true);
   const [showTrajectories, setShowTrajectories] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [timelineFilter, setTimelineFilter] = useState<'ALL' | 'PED' | 'BRAKING' | 'MERGE' | 'WRONG_WAY' | 'HIGH_RISK'>('ALL');
+  const [videoViewMode, setVideoViewMode] = useState<'overlay' | 'annotated'>('overlay');
+  const [videoLoadError, setVideoLoadError] = useState<string | null>(null);
+  const [selectedTrackFilter, setSelectedTrackFilter] = useState<string[]>([]);
+  const [inspectedTrackId, setInspectedTrackId] = useState<string | null>(null);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [liveRetryStage, setLiveRetryStage] = useState<string | null>(null);
   const [retryQuality, setRetryQuality] = useState<AnalysisQualityMode>('balanced');
+  const [retryEngine, setRetryEngine] = useState<'CV_SERVICE' | 'GEMINI_AI'>(
+    serverHealth.cvWorker?.workerReachable ? 'CV_SERVICE' : 'GEMINI_AI'
+  );
+
+  // Hydrate full un-truncated CV result from disk JSON when opening a stored video
+  useEffect(() => {
+    if (selectedVideo && !selectedVideo.isDemonstration && selectedVideo.status === 'Completed') {
+      void hydrateFullVideoAnalysis(selectedVideo.id);
+    }
+    setSelectedTrackFilter([]);
+    setInspectedTrackId(null);
+    setVideoViewMode('overlay');
+    setVideoLoadError(null);
+  }, [selectedVideo?.id]);
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const replayStopAtRef = useRef<number | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
 
   const duration = Math.max(1, selectedVideo?.durationSec || 20);
-  const queryEventId = searchParams.get('eventId');
+  const queryEventId = searchParams.get('eventId') || searchParams.get('event');
   const queryTimeParam = searchParams.get('t');
   const queryReplay = searchParams.get('replay') === '1';
 
@@ -194,23 +232,36 @@ export function VideoAnalysisPage() {
       if (queryReplay) {
         const startSec = Math.max(0, Number((clamped - 2.5).toFixed(1)));
         replayStopAtRef.current = Math.min(duration, Number((clamped + 2.5).toFixed(1)));
+        pendingSeekRef.current = startSec;
+        if (videoElRef.current && videoElRef.current.readyState >= 1) {
+          videoElRef.current.currentTime = startSec;
+        }
         setCurrentTime(startSec);
         setIsPlaying(true);
       } else {
         replayStopAtRef.current = null;
+        pendingSeekRef.current = clamped;
+        if (videoElRef.current && videoElRef.current.readyState >= 1) {
+          videoElRef.current.currentTime = clamped;
+        }
         setCurrentTime(clamped);
         setIsPlaying(false);
       }
     } else {
       replayStopAtRef.current = null;
+      pendingSeekRef.current = 0;
       setCurrentTime(0);
       setIsPlaying(false);
     }
   }, [selectedVideo?.id, queryEventId, queryTimeParam, queryReplay, duration]);
 
-  // Playback timer (drives synchronized playback cleanly for both real uploaded videos and demo CCTV frames)
+  const hasPlayableVideo = Boolean(
+    selectedVideo?.fileUrl && !selectedVideo?.isDemonstration && !videoLoadError
+  );
+
+  // Playback timer ONLY when there is no playable HTML5 <video> (demo/poster mode)
   useEffect(() => {
-    if (!isPlaying || !selectedVideo) return;
+    if (!isPlaying || !selectedVideo || hasPlayableVideo) return;
     const interval = setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 0.1 * playbackSpeed;
@@ -229,22 +280,38 @@ export function VideoAnalysisPage() {
       });
     }, 100);
     return () => clearInterval(interval);
-  }, [isPlaying, playbackSpeed, duration, selectedVideo]);
+  }, [isPlaying, playbackSpeed, duration, selectedVideo, hasPlayableVideo]);
 
-  // Keep HTML5 video element synced if present
+  // Synchronize HTML5 <video> play/pause & speed without fighting active playback frames
   useEffect(() => {
     const vid = videoElRef.current;
-    if (!vid || !selectedVideo?.fileUrl) return;
+    if (!vid || !hasPlayableVideo) return;
     vid.playbackRate = playbackSpeed;
-    if (Math.abs(vid.currentTime - currentTime) > 0.35) {
-      vid.currentTime = currentTime;
-    }
     if (isPlaying && vid.paused) {
-      vid.play().catch(() => {});
+      vid.play().catch(() => {
+        setIsPlaying(false);
+      });
     } else if (!isPlaying && !vid.paused) {
       vid.pause();
     }
-  }, [isPlaying, currentTime, playbackSpeed, selectedVideo?.fileUrl]);
+  }, [isPlaying, playbackSpeed, hasPlayableVideo, videoViewMode]);
+
+  const seekToTime = (sec: number) => {
+    const clamped = Math.max(0, Math.min(duration, Number(sec.toFixed(3))));
+    pendingSeekRef.current = clamped;
+    setCurrentTime(clamped);
+    const vid = videoElRef.current;
+    if (vid && hasPlayableVideo && vid.readyState >= 1) {
+      vid.currentTime = clamped;
+    }
+  };
+
+  const stepFrame = (deltaFrames: -1 | 1) => {
+    replayStopAtRef.current = null;
+    setIsPlaying(false);
+    const fps = selectedVideo?.fps && selectedVideo.fps > 0 ? selectedVideo.fps : 25;
+    seekToTime(currentTime + deltaFrames * (1 / fps));
+  };
 
   // Nearest frame detections strictly from actual stored detection array (never draws fake boxes!)
   const activeFrameDetections = useMemo(() => {
@@ -263,7 +330,43 @@ export function VideoAnalysisPage() {
     return all.filter((d) => Math.abs(d.timestampSec - closestTime) < 0.05);
   }, [selectedVideo?.detections, currentTime]);
 
-  // Draw detection & tracked trajectory overlay on canvas
+  const heatmapCells = useMemo(() => {
+    if (!selectedVideo || !showHeatmap) return [];
+    return buildSpatialHeatmapGrid(
+      relatedEvents,
+      [selectedVideo],
+      selectedVideo.tracks || [],
+      12,
+      16
+    );
+  }, [selectedVideo, relatedEvents, showHeatmap]);
+
+  const filteredTimelineEvents = useMemo(() => {
+    return relatedEvents.filter((ev) => {
+      if (timelineFilter === 'ALL') return true;
+      if (timelineFilter === 'PED') {
+        return ev.roadUsers.includes('person') || ev.conflictType === 'Pedestrian versus vehicle';
+      }
+      if (timelineFilter === 'BRAKING') {
+        return (
+          ev.conflictType === 'Sudden braking' ||
+          ev.contributingFactors.some((f) => f.toLowerCase().includes('braking'))
+        );
+      }
+      if (timelineFilter === 'MERGE') {
+        return ev.conflictType === 'Unsafe merging';
+      }
+      if (timelineFilter === 'WRONG_WAY') {
+        return (
+          ev.conflictType === 'Wrong-direction movement' ||
+          (ev.trajectoryConvergenceDeg !== null && ev.trajectoryConvergenceDeg >= 145)
+        );
+      }
+      return ev.riskCategory === 'Critical' || ev.riskCategory === 'High';
+    });
+  }, [relatedEvents, timelineFilter]);
+
+  // Draw detection & tracked trajectory overlay on canvas (letterbox/aspect-ratio accurate!)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -271,49 +374,110 @@ export function VideoAnalysisPage() {
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const w = canvas.width;
-    const h = canvas.height;
+    if (videoViewMode === 'annotated') return;
+
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const vidEl = videoElRef.current;
+    const mediaW =
+      vidEl && vidEl.videoWidth > 0
+        ? vidEl.videoWidth
+        : selectedVideo?.width && selectedVideo.width > 0
+          ? selectedVideo.width
+          : cw;
+    const mediaH =
+      vidEl && vidEl.videoHeight > 0
+        ? vidEl.videoHeight
+        : selectedVideo?.height && selectedVideo.height > 0
+          ? selectedVideo.height
+          : ch;
+
+    let drawX = 0;
+    let drawY = 0;
+    let drawW = cw;
+    let drawH = ch;
+    if (selectedVideo?.fileUrl && !selectedVideo.isDemonstration && mediaW > 0 && mediaH > 0) {
+      const containerRatio = cw / ch;
+      const mediaRatio = mediaW / mediaH;
+      if (mediaRatio > containerRatio) {
+        drawW = cw;
+        drawH = cw / mediaRatio;
+        drawY = (ch - drawH) / 2;
+      } else {
+        drawH = ch;
+        drawW = ch * mediaRatio;
+        drawX = (cw - drawW) / 2;
+      }
+    }
+
+    const activeTrackSet = selectedTrackFilter.length > 0 ? new Set(selectedTrackFilter) : null;
+
+    // 0. Optional Spatial Conflict Heatmap overlay on actual video plane
+    if (showHeatmap && heatmapCells.length > 0) {
+      const cellW = drawW / 16;
+      const cellH = drawH / 12;
+      for (const cell of heatmapCells) {
+        if (cell.intensity < 0.08) continue;
+        const cx = drawX + cell.xNorm * drawW;
+        const cy = drawY + cell.yNorm * drawH;
+        const rad = Math.max(cellW, cellH) * 1.45;
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+        if (cell.intensity >= 0.65) {
+          grad.addColorStop(0, `rgba(220, 85, 85, ${0.42 * cell.intensity})`);
+        } else {
+          grad.addColorStop(0, `rgba(242, 140, 56, ${0.38 * cell.intensity})`);
+        }
+        grad.addColorStop(1, 'rgba(242, 140, 56, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+    }
 
     // 1. Tracked movement trajectory polylines up to current timestamp
     if (showOverlay && showTrajectories && selectedVideo?.trajectories && selectedVideo.trajectories.length > 0) {
       for (const traj of selectedVideo.trajectories) {
+        if (activeTrackSet && !activeTrackSet.has(traj.trackingId)) continue;
         const pts = traj.positions.filter((pt) => pt.timestampSec <= currentTime + 0.6);
         if (pts.length < 2) continue;
         const style = CLASS_STYLE[traj.objectClass] || CLASS_STYLE.other_vehicle;
         ctx.save();
         ctx.strokeStyle = style.stroke;
-        ctx.globalAlpha = 0.78;
-        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = inspectedTrackId === traj.trackingId ? 0.98 : 0.78;
+        ctx.lineWidth = inspectedTrackId === traj.trackingId ? 3.5 : 2.5;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.moveTo(pts[0].cx * w, pts[0].cy * h);
+        ctx.moveTo(drawX + pts[0].cx * drawW, drawY + pts[0].cy * drawH);
         for (let i = 1; i < pts.length; i++) {
-          ctx.lineTo(pts[i].cx * w, pts[i].cy * h);
+          ctx.lineTo(drawX + pts[i].cx * drawW, drawY + pts[i].cy * drawH);
         }
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Direction endpoint dot
         const last = pts[pts.length - 1];
         ctx.fillStyle = style.stroke;
         ctx.beginPath();
-        ctx.arc(last.cx * w, last.cy * h, 4.5, 0, Math.PI * 2);
+        ctx.arc(drawX + last.cx * drawW, drawY + last.cy * drawH, 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     }
 
-    if (!showOverlay || activeFrameDetections.length === 0) return;
+    if (!showOverlay) return;
 
-    for (const det of activeFrameDetections) {
+    const filteredDets = activeTrackSet
+      ? activeFrameDetections.filter((d) => activeTrackSet.has(d.trackingId))
+      : activeFrameDetections;
+
+    for (const det of filteredDets) {
       const style = CLASS_STYLE[det.objectClass] || CLASS_STYLE.other_vehicle;
-      const x = det.bbox.x * w;
-      const y = det.bbox.y * h;
-      const bw = det.bbox.w * w;
-      const bh = det.bbox.h * h;
+      const x = drawX + det.bbox.x * drawW;
+      const y = drawY + det.bbox.y * drawH;
+      const bw = det.bbox.w * drawW;
+      const bh = det.bbox.h * drawH;
 
       ctx.strokeStyle = style.stroke;
-      ctx.lineWidth = det.objectClass === 'person' ? 3 : 2;
+      ctx.lineWidth =
+        inspectedTrackId === det.trackingId ? 4 : det.objectClass === 'person' ? 3 : 2;
       if (
         det.objectClass === 'motorcycle' ||
         det.objectClass === 'scooter' ||
@@ -336,30 +500,49 @@ export function VideoAnalysisPage() {
     }
 
     // Frame timestamp bar in bottom-left of canvas
-    const frameNum = activeFrameDetections[0]?.frameNumber ?? Math.round(currentTime * 25);
+    const frameNum =
+      filteredDets[0]?.frameNumber ??
+      activeFrameDetections[0]?.frameNumber ??
+      Math.round(currentTime * (selectedVideo?.fps || 25));
     const stamp = `FRAME ${String(frameNum).padStart(4, '0')} · T=${currentTime.toFixed(1)}s`;
     ctx.font = '500 11px "JetBrains Mono", monospace';
     const sw = ctx.measureText(stamp).width;
-    ctx.fillStyle = 'rgba(7, 20, 38, 0.85)';
-    ctx.fillRect(12, h - 30, sw + 14, 20);
-    ctx.fillStyle = '#F5F8FC';
-    ctx.fillText(stamp, 19, h - 16);
-  }, [activeFrameDetections, showOverlay, showTrajectories, selectedVideo?.trajectories, currentTime]);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(12, ch - 30, sw + 14, 20);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillText(stamp, 19, ch - 16);
+  }, [
+    activeFrameDetections,
+    showOverlay,
+    showTrajectories,
+    showHeatmap,
+    heatmapCells,
+    videoViewMode,
+    selectedTrackFilter,
+    inspectedTrackId,
+    selectedVideo?.trajectories,
+    selectedVideo?.width,
+    selectedVideo?.height,
+    selectedVideo?.fps,
+    selectedVideo?.fileUrl,
+    selectedVideo?.isDemonstration,
+    currentTime,
+  ]);
 
   const activeEvent = relatedEvents.find((e) => e.id === activeEventId) ?? relatedEvents[0] ?? null;
 
   const jumpToEvent = (evId: string, sec: number) => {
     replayStopAtRef.current = null;
     setActiveEventId(evId);
-    setCurrentTime(Math.max(0, Math.min(duration, sec)));
     setIsPlaying(false);
+    seekToTime(sec);
   };
 
   const replayEventContext = (evId: string, sec: number) => {
     const startSec = Math.max(0, Number((sec - 2.5).toFixed(1)));
     replayStopAtRef.current = Math.min(duration, Number((sec + 2.5).toFixed(1)));
     setActiveEventId(evId);
-    setCurrentTime(startSec);
+    seekToTime(startSec);
     setIsPlaying(true);
   };
 
@@ -375,15 +558,15 @@ export function VideoAnalysisPage() {
 
   if (!selectedVideo) {
     return (
-      <div className="bg-[#122943] border border-[#233B56] rounded-lg p-10 text-center max-w-xl mx-auto">
-        <h1 className="text-lg font-semibold text-[#F5F8FC]">No Analysed Videos Available</h1>
-        <p className="text-sm text-[#A9B8CA] mt-2">
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-10 text-center max-w-xl mx-auto">
+        <h1 className="text-lg font-semibold text-[#25364A]">No Analysed Videos Available</h1>
+        <p className="text-sm text-[#5E7185] mt-2">
           Upload a traffic video clip first to inspect bounding-box detections, tracked trajectories, and event timelines.
         </p>
         <button
           type="button"
           onClick={() => navigate('/upload')}
-          className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-sm font-medium rounded-md"
+          className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] text-white text-sm font-medium rounded-md"
         >
           <Upload className="w-4 h-4" />
           Upload Video
@@ -398,27 +581,32 @@ export function VideoAnalysisPage() {
   const getGeminiRiskStyle = (level: GeminiRiskLevel) => {
     switch (level) {
       case 'high':
-        return 'bg-[#E5484D]/15 text-[#F87171] border-[#E5484D]/40';
+        return 'bg-[#DC5555]/15 text-[#F87171] border-[#DC5555]/40';
       case 'medium':
-        return 'bg-[#F97316]/15 text-[#FB923C] border-[#F97316]/40';
+        return 'bg-[#F28C38]/15 text-[#FB923C] border-[#F28C38]/40';
       case 'low':
-        return 'bg-[#EAB308]/15 text-[#FACC15] border-[#EAB308]/40';
+        return 'bg-[#E8A23B]/15 text-[#FACC15] border-[#E8A23B]/40';
       default:
-        return 'bg-[#22C55E]/15 text-[#4ADE80] border-[#22C55E]/40';
+        return 'bg-[#279B69]/15 text-[#4ADE80] border-[#279B69]/40';
     }
   };
 
   const handleRunAiAnalysis = async () => {
     if (!selectedVideo || retrying) return;
     setRetrying(true);
-    setLiveRetryStage(`Submitting video to Gemini AI (${retryQuality} mode)...`);
+    setLiveRetryStage(
+      retryEngine === 'CV_SERVICE'
+        ? 'Submitting video to Python YOLOv8 + ByteTrack CV worker...'
+        : `Submitting video to Gemini AI (${retryQuality} mode)...`
+    );
     try {
       await retryVideoAnalysis(
         selectedVideo.id,
         (jobUpdate) => {
           setLiveRetryStage(jobUpdate.stageMessage || `${jobUpdate.status} (${jobUpdate.progress}%)`);
         },
-        retryQuality
+        retryQuality,
+        retryEngine
       );
     } finally {
       setRetrying(false);
@@ -426,22 +614,43 @@ export function VideoAnalysisPage() {
     }
   };
 
+  // Computed telemetry statistics from actual CV records
+  const ttcValues = relatedEvents
+    .map((e) => e.estimatedTtcSec)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const petValues = relatedEvents
+    .map((e) => e.estimatedPetSec)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const avgTtcSec =
+    ttcValues.length > 0
+      ? (ttcValues.reduce((a, b) => a + b, 0) / ttcValues.length).toFixed(2)
+      : null;
+  const avgPetSec =
+    petValues.length > 0
+      ? (petValues.reduce((a, b) => a + b, 0) / petValues.length).toFixed(2)
+      : null;
+  const uniquePedCount = trackedRoadUsers.filter((t) => t.objectClass === 'person').length;
+  const uniqueVehicleCount = trackedRoadUsers.length - uniquePedCount;
+  const inspectedTrack = inspectedTrackId
+    ? trackedRoadUsers.find((t) => t.id === inspectedTrackId) ?? null
+    : null;
+
   return (
     <div className="space-y-6">
       {/* Header + Video Selector */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F8FC]">Video Analysis Engine</h1>
-          <p className="text-sm text-[#A9B8CA] mt-1">
+          <h1 className="text-2xl font-bold text-[#25364A]">Video Analysis Engine</h1>
+          <p className="text-sm text-[#5E7185] mt-1">
             {location?.name || selectedVideo.locationId} · {selectedVideo.recordingDate}{' '}
             {selectedVideo.recordingTime} ·{' '}
             <span
               className={
                 selectedVideo.isDemonstration
-                  ? 'text-[#45B5FF]'
+                  ? 'text-[#16A6B6]'
                   : selectedVideo.status === 'Failed'
-                    ? 'text-[#EAB308]'
-                    : 'text-[#22C55E]'
+                    ? 'text-[#E8A23B]'
+                    : 'text-[#279B69]'
               }
             >
               {selectedVideo.isDemonstration
@@ -459,11 +668,21 @@ export function VideoAnalysisPage() {
           {!selectedVideo.isDemonstration && selectedVideo.status === 'Completed' && canRetry && (
             <>
               <select
+                aria-label="Re-analysis engine"
+                value={retryEngine}
+                disabled={retrying}
+                onChange={(e) => setRetryEngine(e.target.value as 'CV_SERVICE' | 'GEMINI_AI')}
+                className="bg-[#FFFFFF] border border-[#D5DEE7] text-[#5E7185] text-xs rounded-md px-2 py-2 focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
+              >
+                <option value="CV_SERVICE">YOLOv8 + ByteTrack CV</option>
+                <option value="GEMINI_AI">Gemini Multimodal</option>
+              </select>
+              <select
                 aria-label="Re-analysis quality mode"
                 value={retryQuality}
                 disabled={retrying}
                 onChange={(e) => setRetryQuality(e.target.value as AnalysisQualityMode)}
-                className="bg-[#122943] border border-[#233B56] text-[#A9B8CA] text-xs rounded-md px-2 py-2 focus:outline-none focus:ring-2 focus:ring-[#2585FF]"
+                className="bg-[#FFFFFF] border border-[#D5DEE7] text-[#5E7185] text-xs rounded-md px-2 py-2 focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
               >
                 <option value="fast">Fast</option>
                 <option value="balanced">Balanced</option>
@@ -474,14 +693,14 @@ export function VideoAnalysisPage() {
                 disabled={retrying}
                 onClick={handleRunAiAnalysis}
                 data-testid="rerun-ai-analysis-btn"
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#122943] hover:bg-[#173252] border border-[#233B56] disabled:opacity-50 text-[#F5F8FC] text-xs font-medium rounded-md whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FFFFFF] hover:bg-[#DCE4EC] border border-[#D5DEE7] disabled:opacity-50 text-[#25364A] text-xs font-medium rounded-md whitespace-nowrap"
               >
                 {retrying ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#45B5FF]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#16A6B6]" />
                 ) : (
-                  <RefreshCw className="w-3.5 h-3.5 text-[#45B5FF]" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#16A6B6]" />
                 )}
-                {retrying ? 'Re-analysing...' : 'Re-run AI Analysis'}
+                {retrying ? 'Re-analysing...' : 'Re-run Analysis'}
               </button>
             </>
           )}
@@ -492,7 +711,7 @@ export function VideoAnalysisPage() {
             id="video-selector"
             value={selectedVideo.id}
             onChange={(e) => navigate(`/video-analysis/${e.target.value}`)}
-            className="bg-[#122943] border border-[#233B56] text-[#F5F8FC] text-sm rounded-md px-3 py-2 max-w-xs truncate focus:outline-none focus:ring-2 focus:ring-[#2585FF]"
+            className="bg-[#FFFFFF] border border-[#D5DEE7] text-[#25364A] text-sm rounded-md px-3 py-2 max-w-xs truncate focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
           >
             {availableVideos.map((v) => (
               <option key={v.id} value={v.id}>
@@ -507,11 +726,11 @@ export function VideoAnalysisPage() {
       {retrying && liveRetryStage && (
         <div
           role="status"
-          className="p-3.5 rounded-lg bg-[#0D1F35] border border-[#2585FF]/50 flex items-center gap-2.5 text-xs text-[#F5F8FC]"
+          className="p-3.5 rounded-lg bg-[#E9EEF3] border border-[#F28C38]/50 flex items-center gap-2.5 text-xs text-[#25364A]"
         >
-          <Loader2 className="w-4 h-4 animate-spin text-[#45B5FF] shrink-0" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#16A6B6] shrink-0" />
           <span>
-            <strong className="text-[#45B5FF]">Gemini AI Analysis Running:</strong> {liveRetryStage}
+            <strong className="text-[#16A6B6]">Gemini AI Analysis Running:</strong> {liveRetryStage}
           </span>
         </div>
       )}
@@ -521,12 +740,12 @@ export function VideoAnalysisPage() {
         <div
           role="status"
           data-testid="video-ai-failed-banner"
-          className="p-4 rounded-lg bg-[#122943] border border-[#EAB308]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="p-4 rounded-lg bg-[#FFFFFF] border border-[#E8A23B]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div className="flex items-start gap-2.5 text-xs text-[#A9B8CA]">
-            <AlertTriangle className="w-4 h-4 text-[#EAB308] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-xs text-[#5E7185]">
+            <AlertTriangle className="w-4 h-4 text-[#E8A23B] shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-[#F5F8FC]">
+              <p className="text-sm font-semibold text-[#25364A]">
                 Uploaded Video Stored — Gemini AI Analysis Did Not Complete
               </p>
               <p className="mt-0.5 leading-relaxed">
@@ -542,7 +761,7 @@ export function VideoAnalysisPage() {
               disabled={retrying}
               onClick={handleRunAiAnalysis}
               data-testid="retry-ai-analysis-btn"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2585FF] hover:bg-[#1C74E8] disabled:opacity-50 text-white text-xs font-medium rounded-md whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-xs font-medium rounded-md whitespace-nowrap shrink-0"
             >
               {retrying ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -560,25 +779,67 @@ export function VideoAnalysisPage() {
         <div className="xl:col-span-8 space-y-4">
           <div
             ref={playerContainerRef}
-            className="bg-[#0D1F35] border border-[#233B56] rounded-lg overflow-hidden"
+            className="bg-[#E9EEF3] border border-[#D5DEE7] rounded-lg overflow-hidden"
           >
-            <div className="relative aspect-[16/9] bg-[#071426]">
-              {selectedVideo.fileUrl && !selectedVideo.isDemonstration ? (
+            <div className="relative aspect-[16/9] bg-slate-900">
+              {selectedVideo.fileUrl && !selectedVideo.isDemonstration && !videoLoadError ? (
                 <video
                   ref={videoElRef}
-                  src={selectedVideo.fileUrl}
-                  poster={selectedVideo.posterUrl}
+                  src={withMediaToken(
+                    videoViewMode === 'annotated' && selectedVideo.annotatedVideoUrl
+                      ? selectedVideo.annotatedVideoUrl
+                      : selectedVideo.fileUrl
+                  )}
+                  poster={withMediaToken(selectedVideo.posterUrl)}
+                  onLoadedMetadata={(e) => {
+                    const vid = e.currentTarget;
+                    if (pendingSeekRef.current !== null) {
+                      vid.currentTime = Math.min(
+                        vid.duration || duration,
+                        Math.max(0, pendingSeekRef.current)
+                      );
+                      pendingSeekRef.current = null;
+                    }
+                  }}
+                  onTimeUpdate={(e) => {
+                    const t = Number(e.currentTarget.currentTime.toFixed(2));
+                    const stopAt = replayStopAtRef.current;
+                    if (stopAt !== null && t >= stopAt) {
+                      replayStopAtRef.current = null;
+                      e.currentTarget.pause();
+                      setIsPlaying(false);
+                      setCurrentTime(stopAt);
+                      return;
+                    }
+                    setCurrentTime(t);
+                  }}
+                  onEnded={() => {
+                    replayStopAtRef.current = null;
+                    setIsPlaying(false);
+                  }}
+                  onError={() => {
+                    setIsPlaying(false);
+                    setVideoLoadError(
+                      'Original video stream could not be loaded cleanly. Showing poster/frame telemetry fallback.'
+                    );
+                  }}
                   className="w-full h-full object-contain"
                   muted
                   playsInline
                 />
               ) : (
                 <img
-                  src={selectedVideo.posterUrl}
+                  src={withMediaToken(selectedVideo.posterUrl)}
                   alt={selectedVideo.title}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
+              )}
+
+              {videoLoadError && (
+                <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded bg-slate-900/85 text-white text-[11px]">
+                  {videoLoadError}
+                </div>
               )}
 
               {/* Synchronized Detection Overlay Canvas */}
@@ -592,19 +853,49 @@ export function VideoAnalysisPage() {
             </div>
 
             {/* Event Timeline Markers + Scrubber */}
-            <div className="p-4 border-t border-[#233B56] space-y-3">
+            <div className="p-4 border-t border-[#D5DEE7] space-y-3 bg-[#FFFFFF]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5E7185]">
+                  Automatic Incident Timeline ({filteredTimelineEvents.length}/{relatedEvents.length})
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      { id: 'ALL', label: 'All' },
+                      { id: 'PED', label: 'Pedestrian' },
+                      { id: 'HIGH_RISK', label: 'High/Critical' },
+                      { id: 'BRAKING', label: 'Braking' },
+                      { id: 'MERGE', label: 'Merging' },
+                      { id: 'WRONG_WAY', label: 'Wrong-Way' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTimelineFilter(f.id)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                        timelineFilter === f.id
+                          ? 'bg-[#F28C38] text-white border-[#F28C38]'
+                          : 'bg-[#F4F7FA] text-[#5E7185] border-[#D5DEE7] hover:text-[#25364A]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="relative pt-4 pb-1">
                 {/* Conflict Event Timeline Markers */}
-                {relatedEvents.map((ev) => {
+                {filteredTimelineEvents.map((ev) => {
                   const pct = Math.max(0, Math.min(100, (ev.timestampSec / duration) * 100));
                   const markerColor =
                     ev.riskCategory === 'Critical'
-                      ? 'bg-[#E5484D]'
+                      ? 'bg-[#DC5555]'
                       : ev.riskCategory === 'High'
-                        ? 'bg-[#F97316]'
+                        ? 'bg-[#F28C38]'
                         : ev.riskCategory === 'Medium'
-                          ? 'bg-[#EAB308]'
-                          : 'bg-[#22C55E]';
+                          ? 'bg-[#E8A23B]'
+                          : 'bg-[#279B69]';
                   return (
                     <button
                       key={ev.id}
@@ -613,7 +904,7 @@ export function VideoAnalysisPage() {
                       title={`${ev.conflictType} at ${ev.timestampSec}s (${ev.riskCategory} ${ev.riskScore}/100)`}
                       aria-label={`Jump to ${ev.conflictType} at ${ev.timestampSec} seconds`}
                       style={{ left: `${pct}%` }}
-                      className={`absolute top-0 -translate-x-1/2 w-3 h-3 rounded-sm ${markerColor} border border-[#071426] hover:scale-125 transition-transform`}
+                      className={`absolute top-0 -translate-x-1/2 w-3 h-3 rounded-sm ${markerColor} border border-[#FFFFFF] shadow-xs hover:scale-125 transition-transform`}
                     />
                   );
                 })}
@@ -622,21 +913,24 @@ export function VideoAnalysisPage() {
                   type="range"
                   min={0}
                   max={duration}
-                  step={0.1}
+                  step={0.05}
                   value={currentTime}
                   aria-label="Video playback position"
-                  onChange={(e) => setCurrentTime(Number(e.target.value))}
-                  className="w-full accent-[#2585FF] cursor-pointer"
+                  onChange={(e) => {
+                    replayStopAtRef.current = null;
+                    seekToTime(Number(e.target.value));
+                  }}
+                  className="w-full accent-[#F28C38] cursor-pointer"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setIsPlaying((p) => !p)}
                     aria-label={isPlaying ? 'Pause video' : 'Play video'}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-xs font-medium rounded-md"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F28C38] hover:bg-[#D97322] text-white text-xs font-medium rounded-md"
                   >
                     {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     {isPlaying ? 'Pause' : 'Play'}
@@ -644,24 +938,77 @@ export function VideoAnalysisPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setCurrentTime(0);
+                      replayStopAtRef.current = null;
                       setIsPlaying(false);
+                      seekToTime(0);
                     }}
                     aria-label="Restart video"
-                    className="p-1.5 bg-[#122943] border border-[#233B56] text-[#A9B8CA] hover:text-[#F5F8FC] rounded-md"
+                    className="p-1.5 bg-[#FFFFFF] border border-[#D5DEE7] text-[#5E7185] hover:text-[#25364A] rounded-md"
                   >
                     <SkipBack className="w-4 h-4" />
                   </button>
-                  <span className="text-xs font-mono tabular-nums text-[#F5F8FC] ml-1">
-                    {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
+                  <button
+                    type="button"
+                    onClick={() => stepFrame(-1)}
+                    aria-label="Step back one frame"
+                    title="Step back 1 frame"
+                    className="px-2 py-1.5 bg-[#FFFFFF] border border-[#D5DEE7] text-[11px] font-mono text-[#25364A] hover:border-[#F28C38] rounded-md"
+                  >
+                    -1F
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepFrame(1)}
+                    aria-label="Step forward one frame"
+                    title="Step forward 1 frame"
+                    className="px-2 py-1.5 bg-[#FFFFFF] border border-[#D5DEE7] text-[11px] font-mono text-[#25364A] hover:border-[#F28C38] rounded-md"
+                  >
+                    +1F
+                  </button>
+                  <span className="text-xs font-mono tabular-nums text-[#25364A] ml-1">
+                    {currentTime.toFixed(2)}s / {duration.toFixed(1)}s
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {selectedVideo.annotatedVideoUrl && (
+                    <div className="inline-flex rounded-md border border-[#D5DEE7] overflow-hidden text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pendingSeekRef.current = currentTime;
+                          setVideoLoadError(null);
+                          setVideoViewMode('overlay');
+                        }}
+                        className={`px-2.5 py-1.5 ${
+                          videoViewMode === 'overlay'
+                            ? 'bg-[#F28C38] text-white'
+                            : 'bg-[#FFFFFF] text-[#5E7185]'
+                        }`}
+                      >
+                        Interactive Overlay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pendingSeekRef.current = currentTime;
+                          setVideoLoadError(null);
+                          setVideoViewMode('annotated');
+                        }}
+                        className={`px-2.5 py-1.5 ${
+                          videoViewMode === 'annotated'
+                            ? 'bg-[#F28C38] text-white'
+                            : 'bg-[#FFFFFF] text-[#5E7185]'
+                        }`}
+                      >
+                        Annotated MP4
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowOverlay((s) => !s)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#122943] border border-[#233B56] text-xs text-[#F5F8FC] rounded-md hover:border-[#2585FF] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FFFFFF] border border-[#D5DEE7] text-xs text-[#25364A] rounded-md hover:border-[#F28C38] whitespace-nowrap"
                   >
                     {showOverlay ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                     {showOverlay ? 'Boxes On' : 'Boxes Off'}
@@ -671,17 +1018,29 @@ export function VideoAnalysisPage() {
                     type="button"
                     onClick={() => setShowTrajectories((s) => !s)}
                     disabled={!showOverlay}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#122943] border border-[#233B56] disabled:opacity-40 text-xs text-[#F5F8FC] rounded-md hover:border-[#2585FF] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FFFFFF] border border-[#D5DEE7] disabled:opacity-40 text-xs text-[#25364A] rounded-md hover:border-[#F28C38] whitespace-nowrap"
                   >
-                    <GitBranch className="w-3.5 h-3.5 text-[#45B5FF]" />
+                    <GitBranch className="w-3.5 h-3.5 text-[#16A6B6]" />
                     {showTrajectories ? 'Trajectories On' : 'Trajectories Off'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowHeatmap((s) => !s)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border text-xs rounded-md whitespace-nowrap ${
+                      showHeatmap
+                        ? 'bg-[#DC5555]/10 border-[#DC5555]/40 text-[#DC5555] font-medium'
+                        : 'bg-[#FFFFFF] border-[#D5DEE7] text-[#25364A] hover:border-[#F28C38]'
+                    }`}
+                  >
+                    <span>{showHeatmap ? 'Heatmap On' : 'Heatmap Off'}</span>
                   </button>
 
                   <select
                     aria-label="Playback speed"
                     value={playbackSpeed}
                     onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-                    className="bg-[#122943] border border-[#233B56] text-xs font-mono text-[#F5F8FC] rounded-md px-2 py-1.5"
+                    className="bg-[#FFFFFF] border border-[#D5DEE7] text-xs font-mono text-[#25364A] rounded-md px-2 py-1.5"
                   >
                     <option value={0.5}>0.5x</option>
                     <option value={1}>1.0x</option>
@@ -693,7 +1052,7 @@ export function VideoAnalysisPage() {
                     type="button"
                     onClick={toggleFullscreen}
                     aria-label="Toggle fullscreen player"
-                    className="p-1.5 bg-[#122943] border border-[#233B56] text-[#A9B8CA] hover:text-[#F5F8FC] rounded-md"
+                    className="p-1.5 bg-[#FFFFFF] border border-[#D5DEE7] text-[#5E7185] hover:text-[#25364A] rounded-md"
                   >
                     <Maximize2 className="w-4 h-4" />
                   </button>
@@ -706,45 +1065,45 @@ export function VideoAnalysisPage() {
           {geminiAnalysis && (
             <section
               data-testid="gemini-video-intelligence-panel"
-              className="bg-[#122943] border border-[#2585FF]/40 rounded-lg p-5 space-y-5"
+              className="bg-[#FFFFFF] border border-[#F28C38]/40 rounded-lg p-5 space-y-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#233B56] pb-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D5DEE7] pb-4">
                 <div>
-                  <h2 className="text-base font-semibold text-[#F5F8FC] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#45B5FF]" />
+                  <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#16A6B6]" />
                     Gemini AI Video Intelligence
                   </h2>
-                  <p className="text-xs text-[#A9B8CA] mt-0.5">
+                  <p className="text-xs text-[#5E7185] mt-0.5">
                     Multimodal footage understanding from actual uploaded video · Click any timestamp to jump the player
                   </p>
                 </div>
-                <div className="text-right text-[11px] font-mono text-[#A9B8CA]">
-                  <p className="text-[#45B5FF]">{geminiAnalysis.model_version}</p>
+                <div className="text-right text-[11px] font-mono text-[#5E7185]">
+                  <p className="text-[#16A6B6]">{geminiAnalysis.model_version}</p>
                   <p>{new Date(geminiAnalysis.analyzed_at).toLocaleString()}</p>
                 </div>
               </div>
 
               {/* Summary & Overall Assessment */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#45B5FF]">
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#16A6B6]">
                     Observed Video Summary
                   </p>
                   <p
                     data-testid="gemini-video-summary"
-                    className="text-sm text-[#F5F8FC] leading-relaxed"
+                    className="text-sm text-[#25364A] leading-relaxed"
                   >
                     {geminiAnalysis.video_summary}
                   </p>
                 </div>
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#A9B8CA] flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-[#45B5FF]" />
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#5E7185] flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-[#16A6B6]" />
                     AI Safety Assessment (Provisional)
                   </p>
                   <p
                     data-testid="gemini-overall-assessment"
-                    className="text-sm text-[#F5F8FC] leading-relaxed"
+                    className="text-sm text-[#25364A] leading-relaxed"
                   >
                     {geminiAnalysis.overall_assessment}
                   </p>
@@ -753,11 +1112,11 @@ export function VideoAnalysisPage() {
 
               {/* Detected Objects & Estimated Counts */}
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#A9B8CA]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5E7185]">
                   Observed Objects &amp; Road Users ({geminiAnalysis.detected_objects.length})
                 </h3>
                 {geminiAnalysis.detected_objects.length === 0 ? (
-                  <p className="text-xs text-[#A9B8CA] p-3 rounded-md bg-[#0D1F35] border border-[#233B56]">
+                  <p className="text-xs text-[#5E7185] p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
                     No distinct vehicles, pedestrians, or traffic objects were confidently identified in this footage.
                   </p>
                 ) : (
@@ -765,18 +1124,18 @@ export function VideoAnalysisPage() {
                     {geminiAnalysis.detected_objects.map((obj, idx) => (
                       <div
                         key={`${obj.label}-${idx}`}
-                        className="p-3 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-1"
+                        className="p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#F5F8FC] capitalize">
+                          <span className="text-xs font-semibold text-[#25364A] capitalize">
                             {obj.label}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-[#122943] border border-[#233B56] font-mono text-[11px] text-[#45B5FF]">
+                          <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#D5DEE7] font-mono text-[11px] text-[#16A6B6]">
                             ~{obj.count_estimate}
                           </span>
                         </div>
                         {obj.notes && (
-                          <p className="text-[11px] text-[#A9B8CA] leading-relaxed">{obj.notes}</p>
+                          <p className="text-[11px] text-[#5E7185] leading-relaxed">{obj.notes}</p>
                         )}
                       </div>
                     ))}
@@ -786,11 +1145,11 @@ export function VideoAnalysisPage() {
 
               {/* Timestamped AI Events Timeline */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#A9B8CA]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5E7185]">
                   Timestamped Timeline Events ({geminiAnalysis.events.length})
                 </h3>
                 {geminiAnalysis.events.length === 0 ? (
-                  <p className="text-xs text-[#A9B8CA] p-3 rounded-md bg-[#0D1F35] border border-[#233B56]">
+                  <p className="text-xs text-[#5E7185] p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]">
                     No distinct traffic events or anomalous interactions were observed during this clip.
                   </p>
                 ) : (
@@ -798,7 +1157,7 @@ export function VideoAnalysisPage() {
                     {geminiAnalysis.events.map((ev, idx) => (
                       <div
                         key={`${ev.timestamp_start}-${idx}`}
-                        className="p-3.5 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-2"
+                        className="p-3.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <button
@@ -808,17 +1167,17 @@ export function VideoAnalysisPage() {
                               setCurrentTime(Math.max(0, Math.min(duration, ev.timestamp_start_sec)));
                               setIsPlaying(false);
                             }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#122943] hover:bg-[#173252] border border-[#2585FF]/40 font-mono text-xs text-[#45B5FF]"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#FFFFFF] hover:bg-[#DCE4EC] border border-[#F28C38]/40 font-mono text-xs text-[#16A6B6]"
                           >
                             <Clock className="w-3.5 h-3.5" />
                             {ev.timestamp_start} – {ev.timestamp_end}
                             {ev.is_approximate && (
-                              <span className="text-[10px] text-[#A9B8CA]">(approx.)</span>
+                              <span className="text-[10px] text-[#5E7185]">(approx.)</span>
                             )}
                           </button>
 
                           <div className="flex items-center gap-2 text-[11px] font-mono">
-                            <span className="px-2 py-0.5 rounded bg-[#122943] border border-[#233B56] text-[#A9B8CA]">
+                            <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#D5DEE7] text-[#5E7185]">
                               conf: {ev.confidence}
                             </span>
                             <span
@@ -830,12 +1189,12 @@ export function VideoAnalysisPage() {
                         </div>
 
                         <div>
-                          <p className="text-sm font-semibold text-[#F5F8FC]">{ev.event}</p>
-                          <p className="text-xs text-[#A9B8CA] mt-0.5">{ev.activity}</p>
+                          <p className="text-sm font-semibold text-[#25364A]">{ev.event}</p>
+                          <p className="text-xs text-[#5E7185] mt-0.5">{ev.activity}</p>
                         </div>
 
                         {ev.reason && (
-                          <p className="text-xs text-[#CBD5E1] leading-relaxed border-l-2 border-[#2585FF]/60 pl-2.5">
+                          <p className="text-xs text-[#25364A] leading-relaxed border-l-2 border-[#F28C38]/60 pl-2.5">
                             {ev.reason}
                           </p>
                         )}
@@ -845,7 +1204,7 @@ export function VideoAnalysisPage() {
                             {ev.objects_detected.map((o, i) => (
                               <span
                                 key={`${o}-${i}`}
-                                className="px-2 py-0.5 rounded bg-[#122943] border border-[#233B56] text-[11px] text-[#A9B8CA]"
+                                className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#D5DEE7] text-[11px] text-[#5E7185]"
                               >
                                 {o}
                               </span>
@@ -860,12 +1219,12 @@ export function VideoAnalysisPage() {
 
               {/* Important Moments + Safety Observations */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#A9B8CA]">
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5E7185]">
                     Important Moments ({geminiAnalysis.important_moments.length})
                   </h3>
                   {geminiAnalysis.important_moments.length === 0 ? (
-                    <p className="text-xs text-[#A9B8CA]">No notable highlight moments flagged.</p>
+                    <p className="text-xs text-[#5E7185]">No notable highlight moments flagged.</p>
                   ) : (
                     <ul className="space-y-2">
                       {geminiAnalysis.important_moments.map((m, idx) => (
@@ -877,29 +1236,29 @@ export function VideoAnalysisPage() {
                               setCurrentTime(Math.max(0, Math.min(duration, m.timestamp_sec)));
                               setIsPlaying(false);
                             }}
-                            className="font-mono text-[#45B5FF] hover:underline shrink-0 mt-0.5"
+                            className="font-mono text-[#16A6B6] hover:underline shrink-0 mt-0.5"
                           >
                             @{m.timestamp}
                           </button>
-                          <span className="text-[#F5F8FC] leading-relaxed">{m.description}</span>
+                          <span className="text-[#25364A] leading-relaxed">{m.description}</span>
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
 
-                <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#A9B8CA] flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#EAB308]" />
+                <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5E7185] flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#E8A23B]" />
                     Safety Observations ({geminiAnalysis.safety_observations.length})
                   </h3>
                   {geminiAnalysis.safety_observations.length === 0 ? (
-                    <p className="text-xs text-[#A9B8CA] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
+                    <p className="text-xs text-[#5E7185] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#279B69] shrink-0" />
                       No specific safety hazards flagged in this clip.
                     </p>
                   ) : (
-                    <ul className="space-y-1.5 text-xs text-[#F5F8FC] list-disc pl-4">
+                    <ul className="space-y-1.5 text-xs text-[#25364A] list-disc pl-4">
                       {geminiAnalysis.safety_observations.map((obs, idx) => (
                         <li key={idx} className="leading-relaxed">
                           {obs}
@@ -913,30 +1272,30 @@ export function VideoAnalysisPage() {
           )}
 
           {/* 11.4 Analysis Summary Metrics */}
-          <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
-            <h2 className="text-base font-semibold text-[#F5F8FC]">Analysis Summary</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
+          <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
+            <h2 className="text-base font-semibold text-[#25364A]">Analysis Summary</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
               <div>
-                <p className="text-[#A9B8CA]">Duration</p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
+                <p className="text-[#5E7185]">Duration</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
                   {selectedVideo.durationSec}s
                 </p>
               </div>
               <div>
-                <p className="text-[#A9B8CA]">Analysed Frames</p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
+                <p className="text-[#5E7185]">Analysed Frames</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
                   {relatedJob?.analyzedFrames ?? 0}
                 </p>
               </div>
               <div>
-                <p className="text-[#A9B8CA]">Processing Time</p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
+                <p className="text-[#5E7185]">Processing Time</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
                   {relatedJob ? `${(relatedJob.processingTimeMs / 1000).toFixed(1)}s` : '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[#A9B8CA]">Observed Objects</p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
+                <p className="text-[#5E7185]">Total Detections</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
                   {selectedVideo.detectionsSummary?.total_detections ??
                     selectedVideo.detections?.length ??
                     relatedJob?.detectedObjectCount ??
@@ -944,32 +1303,52 @@ export function VideoAnalysisPage() {
                 </p>
               </div>
               <div>
-                <p className="text-[#A9B8CA]">
-                  {geminiAnalysis && trackedRoadUsers.length === 0 ? 'AI Timeline Events' : 'Tracked IDs'}
-                </p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
-                  {geminiAnalysis && trackedRoadUsers.length === 0
-                    ? geminiAnalysis.events.length
-                    : selectedVideo.trajectories?.length ?? relatedJob?.trackingCount ?? 0}
+                <p className="text-[#5E7185]">Unique Tracks (Ped / Veh)</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
+                  {trackedRoadUsers.length > 0
+                    ? `${trackedRoadUsers.length} (${uniquePedCount} / ${uniqueVehicleCount})`
+                    : geminiAnalysis
+                      ? `${geminiAnalysis.events.length} AI events`
+                      : 0}
                 </p>
               </div>
               <div>
-                <p className="text-[#A9B8CA]">Safety Conflicts</p>
-                <p className="text-sm font-mono tabular-nums font-semibold text-[#F5F8FC] mt-1">
+                <p className="text-[#5E7185]">Conflicts (Avg TTC / PET)</p>
+                <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-1">
                   {relatedEvents.length}
+                  {avgTtcSec !== null ? ` · ${avgTtcSec}s` : ''}
+                  {avgPetSec !== null ? ` / ${avgPetSec}s` : ''}
                 </p>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#233B56] text-xs text-[#A9B8CA] space-y-3">
+            {selectedVideo.calibration && (
+              <div className="p-2.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] text-xs flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[#5E7185]">
+                  Measurement Mode:{' '}
+                  <strong className="font-mono text-[#25364A]">
+                    {selectedVideo.calibration.mode === 'calibrated'
+                      ? `Calibrated Homography (${selectedVideo.calibration.quality_label})`
+                      : 'Uncalibrated Image Space (px)'}
+                  </strong>
+                </span>
+                {selectedVideo.calibration.reprojection_error_m !== null && (
+                  <span className="font-mono text-[#279B69]">
+                    Mean Error: {selectedVideo.calibration.reprojection_error_m} m
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-[#D5DEE7] text-xs text-[#5E7185] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p>
-                  <span className="text-[#F5F8FC] font-medium">Model / Engine:</span>{' '}
+                  <span className="text-[#25364A] font-medium">Model / Engine:</span>{' '}
                   {relatedJob?.modelVersion || 'No processing job metadata'}
                   {relatedJob?.analysisQuality ? ` · ${relatedJob.analysisQuality} mode` : ''}
                 </p>
                 {selectedVideo.width && selectedVideo.height && (
-                  <p className="font-mono text-[#A9B8CA]">
+                  <p className="font-mono text-[#5E7185]">
                     {selectedVideo.width}×{selectedVideo.height}
                     {selectedVideo.fps ? ` · ${selectedVideo.fps} FPS` : ''}
                   </p>
@@ -980,30 +1359,30 @@ export function VideoAnalysisPage() {
               {relatedJob?.timings && (
                 <div
                   data-testid="analysis-timings-bar"
-                  className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-[#233B56]/70 text-[11px] font-mono"
+                  className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-[#D5DEE7]/70 text-[11px] font-mono"
                 >
-                  <div className="px-2.5 py-1.5 rounded bg-[#0D1F35] border border-[#233B56]">
-                    Prep: <span className="text-[#F5F8FC]">{(relatedJob.timings.preparationMs / 1000).toFixed(2)}s</span>
+                  <div className="px-2.5 py-1.5 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
+                    Prep: <span className="text-[#25364A]">{(relatedJob.timings.preparationMs / 1000).toFixed(2)}s</span>
                   </div>
-                  <div className="px-2.5 py-1.5 rounded bg-[#0D1F35] border border-[#233B56]">
-                    Fast Scan: <span className="text-[#F5F8FC]">{(relatedJob.timings.fastScanMs / 1000).toFixed(2)}s</span>
+                  <div className="px-2.5 py-1.5 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
+                    Fast Scan: <span className="text-[#25364A]">{(relatedJob.timings.fastScanMs / 1000).toFixed(2)}s</span>
                   </div>
-                  <div className="px-2.5 py-1.5 rounded bg-[#0D1F35] border border-[#233B56]">
-                    Detailed: <span className="text-[#F5F8FC]">{(relatedJob.timings.detailedAnalysisMs / 1000).toFixed(2)}s</span>
+                  <div className="px-2.5 py-1.5 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
+                    Detailed: <span className="text-[#25364A]">{(relatedJob.timings.detailedAnalysisMs / 1000).toFixed(2)}s</span>
                   </div>
-                  <div className="px-2.5 py-1.5 rounded bg-[#0D1F35] border border-[#233B56]">
-                    Segments: <span className="text-[#F5F8FC]">{relatedJob.timings.segmentsCompleted}/{relatedJob.timings.segmentsTotal}</span>
+                  <div className="px-2.5 py-1.5 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
+                    Segments: <span className="text-[#25364A]">{relatedJob.timings.segmentsCompleted}/{relatedJob.timings.segmentsTotal}</span>
                   </div>
-                  <div className="px-2.5 py-1.5 rounded bg-[#0D1F35] border border-[#233B56]">
-                    Total: <span className="text-[#22C55E]">{(relatedJob.timings.totalMs / 1000).toFixed(2)}s</span>
+                  <div className="px-2.5 py-1.5 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
+                    Total: <span className="text-[#279B69]">{(relatedJob.timings.totalMs / 1000).toFixed(2)}s</span>
                     {relatedJob.timings.cacheHit ? ' · cache' : ''}
                   </div>
                 </div>
               )}
 
               {/* Detections Summary by Class */}
-              <div data-testid="detections-by-class-grid" className="pt-2 border-t border-[#233B56]/70">
-                <p className="text-xs font-medium text-[#F5F8FC] mb-2">
+              <div data-testid="detections-by-class-grid" className="pt-2 border-t border-[#D5DEE7]/70">
+                <p className="text-xs font-medium text-[#25364A] mb-2">
                   Detections by Road-User Class
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -1013,16 +1392,16 @@ export function VideoAnalysisPage() {
                     return (
                       <div
                         key={cls}
-                        className="p-2.5 rounded-md bg-[#0D1F35] border border-[#233B56] flex items-center justify-between gap-1.5"
+                        className="p-2.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] flex items-center justify-between gap-1.5"
                       >
-                        <span className="flex items-center gap-1.5 text-[11px] text-[#A9B8CA] truncate">
+                        <span className="flex items-center gap-1.5 text-[11px] text-[#5E7185] truncate">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: style.stroke }}
                           />
                           {style.label}
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-[#F5F8FC]">
+                        <span className="font-mono tabular-nums font-semibold text-[#25364A]">
                           {count}
                         </span>
                       </div>
@@ -1032,13 +1411,13 @@ export function VideoAnalysisPage() {
               </div>
 
               {relatedJob?.warnings && relatedJob.warnings.length > 0 && (
-                <div className="mt-2 p-3 rounded-md bg-[#0D1F35] border border-[#EAB308]/35 space-y-1">
-                  <p className="text-[#EAB308] font-medium flex items-center gap-1.5">
+                <div className="mt-2 p-3 rounded-md bg-[#E9EEF3] border border-[#E8A23B]/35 space-y-1">
+                  <p className="text-[#E8A23B] font-medium flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     Processing Warnings &amp; Limitations
                   </p>
                   {relatedJob.warnings.map((w, i) => (
-                    <p key={i} className="text-xs text-[#A9B8CA]">
+                    <p key={i} className="text-xs text-[#5E7185]">
                       • {w}
                     </p>
                   ))}
@@ -1050,22 +1429,56 @@ export function VideoAnalysisPage() {
           {/* Tracked Road Users Table */}
           <div
             data-testid="tracked-road-users-table"
-            className="bg-[#122943] border border-[#233B56] rounded-lg overflow-hidden"
+            className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden"
           >
-            <div className="p-4 border-b border-[#233B56] flex items-center justify-between gap-2">
+            <div className="p-4 border-b border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold text-[#F5F8FC]">
+                <h2 className="text-base font-semibold text-[#25364A]">
                   Tracked Road Users ({trackedRoadUsers.length})
                 </h2>
-                <p className="text-xs text-[#A9B8CA]">
+                <p className="text-xs text-[#5E7185]">
                   {geminiAnalysis && trackedRoadUsers.length === 0
-                    ? 'Per-frame pixel-space bounding-box tracks are not generated by Gemini multimodal video analysis (see Observed Objects & Timestamped Timeline above).'
-                    : 'Object tracks with average confidence and pixel-space speed (click a row to jump to its first frame)'}
+                    ? 'Per-frame pixel-space bounding-box tracks are not generated by Gemini-only video analysis.'
+                    : 'Toggle checkboxes to isolate trajectories on the video overlay, or click a row to inspect & jump.'}
                 </p>
               </div>
+              {selectedTrackFilter.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTrackFilter([])}
+                  className="px-2.5 py-1 bg-[#E9EEF3] border border-[#D5DEE7] rounded text-xs text-[#16A6B6] hover:border-[#F28C38]"
+                >
+                  Show All Tracks ({selectedTrackFilter.length} filtered)
+                </button>
+              )}
             </div>
+            {inspectedTrack && (
+              <div className="px-4 py-2.5 bg-[#E9EEF3] border-b border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono font-semibold text-[#16A6B6]">{inspectedTrack.id}</span>
+                  <span className="text-[#25364A] capitalize">{inspectedTrack.objectClass.replace('_', ' ')}</span>
+                  <span className="text-[#5E7185] font-mono">
+                    Conf {Math.round(inspectedTrack.avgConfidence * 100)}%
+                  </span>
+                  <span className="text-[#5E7185] font-mono">
+                    {inspectedTrack.speedPxPerSec !== null
+                      ? `${inspectedTrack.speedPxPerSec.toFixed(1)} px/s`
+                      : 'N/A'}
+                    {inspectedTrack.speedMps !== null
+                      ? ` · ${inspectedTrack.speedMps.toFixed(1)} m/s (${inspectedTrack.speedKmh?.toFixed(1)} km/h)`
+                      : ''}
+                  </span>
+                  {inspectedTrack.evasiveDetected && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#F28C38]/20 text-[#F28C38] font-mono text-[10px]">
+                      Evasive maneuver
+                    </span>
+                  )}
+                </div>
+                <span className="text-[#5E7185]">{inspectedTrack.directionLabel}</span>
+              </div>
+            )}
             {trackedRoadUsers.length === 0 ? (
-              <div className="p-5 text-xs text-[#A9B8CA]">
+              <div className="p-5 text-xs text-[#5E7185]">
                 {geminiAnalysis
                   ? 'Gemini AI video analysis provides scene-level summaries, estimated object counts, safety observations, and timestamped events rather than per-frame pixel trajectories.'
                   : 'No tracked road users stored for this video yet.'}
@@ -1073,36 +1486,65 @@ export function VideoAnalysisPage() {
             ) : (
               <div className="overflow-x-auto max-h-64 overflow-y-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-[#0D1F35] border-b border-[#233B56] text-[#A9B8CA]">
+                  <thead className="sticky top-0 bg-[#E9EEF3] border-b border-[#D5DEE7] text-[#5E7185]">
                     <tr>
+                      <th className="py-2 px-3 font-medium">Show</th>
                       <th className="py-2 px-4 font-medium">Track ID</th>
                       <th className="py-2 px-4 font-medium">Class</th>
                       <th className="py-2 px-4 font-medium text-right">Avg Conf</th>
-                      <th className="py-2 px-4 font-medium text-right">Speed (px/s)</th>
+                      <th className="py-2 px-4 font-medium text-right">
+                        Speed ({selectedVideo.calibration?.valid ? 'm/s | px/s' : 'px/s'})
+                      </th>
                       <th className="py-2 px-4 font-medium text-right">Time Span</th>
                       <th className="py-2 px-4 font-medium">Movement</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#233B56]">
-                    {trackedRoadUsers.slice(0, 50).map((tr) => {
+                  <tbody className="divide-y divide-[#D5DEE7]">
+                    {trackedRoadUsers.slice(0, 80).map((tr) => {
                       const style =
                         CLASS_STYLE[tr.objectClass as DetectedObjectClass] ||
                         CLASS_STYLE.other_vehicle;
+                      const isShown =
+                        selectedTrackFilter.length === 0 || selectedTrackFilter.includes(tr.id);
                       return (
                         <tr
                           key={tr.id}
                           onClick={() => {
                             replayStopAtRef.current = null;
+                            setInspectedTrackId(tr.id);
                             setCurrentTime(Math.max(0, Math.min(duration, tr.firstTimeSec)));
                             setIsPlaying(false);
                           }}
-                          className="hover:bg-[#0D1F35]/70 cursor-pointer transition-colors"
+                          className={`hover:bg-[#E9EEF3]/70 cursor-pointer transition-colors ${
+                            inspectedTrackId === tr.id ? 'bg-[#F28C38]/15' : ''
+                          }`}
                         >
-                          <td className="py-2 px-4 font-mono text-[#45B5FF] whitespace-nowrap">
+                          <td
+                            className="py-2 px-3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isShown}
+                              aria-label={`Toggle trajectory visibility for ${tr.id}`}
+                              onChange={() => {
+                                setSelectedTrackFilter((prev) => {
+                                  if (prev.length === 0) {
+                                    return [tr.id];
+                                  }
+                                  return prev.includes(tr.id)
+                                    ? prev.filter((id) => id !== tr.id)
+                                    : [...prev, tr.id];
+                                });
+                              }}
+                              className="accent-[#F28C38]"
+                            />
+                          </td>
+                          <td className="py-2 px-4 font-mono text-[#16A6B6] whitespace-nowrap">
                             {tr.id}
                           </td>
                           <td className="py-2 px-4 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5 text-[#F5F8FC]">
+                            <span className="inline-flex items-center gap-1.5 text-[#25364A]">
                               <span
                                 className="w-2 h-2 rounded-full"
                                 style={{ backgroundColor: style.stroke }}
@@ -1110,16 +1552,19 @@ export function VideoAnalysisPage() {
                               {style.label}
                             </span>
                           </td>
-                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#F5F8FC]">
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#25364A]">
                             {Math.round(tr.avgConfidence * 100)}%
                           </td>
-                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#F5F8FC]">
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#25364A] whitespace-nowrap">
+                            {tr.speedMps !== null
+                              ? `${tr.speedMps.toFixed(1)} m/s | `
+                              : ''}
                             {tr.speedPxPerSec !== null ? `${tr.speedPxPerSec.toFixed(1)}` : 'N/A'}
                           </td>
-                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#A9B8CA] whitespace-nowrap">
+                          <td className="py-2 px-4 text-right font-mono tabular-nums text-[#5E7185] whitespace-nowrap">
                             {tr.firstTimeSec.toFixed(1)}s – {tr.lastTimeSec.toFixed(1)}s ({tr.pointsCount} pts)
                           </td>
-                          <td className="py-2 px-4 text-[#A9B8CA] truncate max-w-[160px]">
+                          <td className="py-2 px-4 text-[#5E7185] truncate max-w-[160px]">
                             {tr.directionLabel}
                           </td>
                         </tr>
@@ -1134,12 +1579,12 @@ export function VideoAnalysisPage() {
 
         {/* Right Column: Detected Timeline Events & Risk Explanation */}
         <div className="xl:col-span-4 space-y-4">
-          <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-3">
-            <h2 className="text-base font-semibold text-[#F5F8FC]">
+          <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-3">
+            <h2 className="text-base font-semibold text-[#25364A]">
               Detected Events ({relatedEvents.length})
             </h2>
             {relatedEvents.length === 0 ? (
-              <p className="text-xs text-[#A9B8CA]">
+              <p className="text-xs text-[#5E7185]">
                 No potential conflict events detected for this video clip.
               </p>
             ) : (
@@ -1153,18 +1598,18 @@ export function VideoAnalysisPage() {
                       onClick={() => jumpToEvent(ev.id, ev.timestampSec)}
                       className={`w-full text-left p-3 rounded-md border transition-colors ${
                         selected
-                          ? 'bg-[#0D1F35] border-[#2585FF]'
-                          : 'bg-[#0D1F35]/60 border-[#233B56] hover:border-[#2585FF]/50'
+                          ? 'bg-[#E9EEF3] border-[#F28C38]'
+                          : 'bg-[#E9EEF3]/60 border-[#D5DEE7] hover:border-[#F28C38]/50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <RiskIndicator category={ev.riskCategory} score={ev.riskScore} compact />
-                        <span className="text-xs font-mono tabular-nums text-[#45B5FF]">
+                        <span className="text-xs font-mono tabular-nums text-[#16A6B6]">
                           @{ev.timestampSec.toFixed(1)}s
                         </span>
                       </div>
-                      <p className="text-sm font-medium text-[#F5F8FC] mt-1">{ev.conflictType}</p>
-                      <p className="text-xs text-[#A9B8CA] mt-0.5">
+                      <p className="text-sm font-medium text-[#25364A] mt-1">{ev.conflictType}</p>
+                      <p className="text-xs text-[#5E7185] mt-0.5">
                         {ev.roadUsers.map((r) => r.replace('_', ' ')).join(' + ')} · {ev.validationStatus}
                       </p>
                     </button>
@@ -1175,15 +1620,22 @@ export function VideoAnalysisPage() {
           </div>
 
           {activeEvent && (
-            <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-3">
+            <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-3 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#F5F8FC]">Selected Event Evidence</h3>
+                <div>
+                  <h3 className="text-sm font-bold text-[#25364A]">
+                    Explainable Risk Intelligence
+                  </h3>
+                  <p className="text-[11px] font-mono text-[#5E7185]">
+                    {activeEvent.id} · Frame #{activeEvent.frameNumber} · @{activeEvent.timestampSec.toFixed(2)}s
+                  </p>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     data-testid="replay-event-btn"
                     onClick={() => replayEventContext(activeEvent.id, activeEvent.timestampSec)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-[11px] font-medium rounded"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#F28C38] hover:bg-[#D97322] text-white text-[11px] font-medium rounded"
                   >
                     <RotateCcw className="w-3 h-3" />
                     Replay (-2.5s / +2.5s)
@@ -1191,140 +1643,163 @@ export function VideoAnalysisPage() {
                   <button
                     type="button"
                     onClick={() => navigate(`/events?eventId=${activeEvent.id}`)}
-                    className="text-xs text-[#45B5FF] hover:underline"
+                    className="text-xs font-medium text-[#16A6B6] hover:underline"
                   >
                     Open Review
                   </button>
                 </div>
               </div>
               <RiskIndicator category={activeEvent.riskCategory} score={activeEvent.riskScore} />
-              <p className="text-xs text-[#F5F8FC] leading-relaxed">
-                {activeEvent.evidenceSummary}
+              <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5E7185]">
+                  Why Classified as Risky
+                </p>
+                <p className="text-xs text-[#25364A] leading-relaxed">
+                  {activeEvent.evidenceSummary}
+                </p>
+              </div>
+              <p className="text-[11px] px-2.5 py-1.5 rounded bg-[#E8A23B]/12 border border-[#E8A23B]/30 text-[#8A5608]">
+                Provisional conflict-risk indicator based on observed trajectories — NOT an accident probability.
               </p>
               {activeEvent.involvedTrackIds && activeEvent.involvedTrackIds.length > 0 && (
-                <p className="text-[11px] font-mono text-[#45B5FF]">
-                  Involved Tracks: {activeEvent.involvedTrackIds.join(' ↔ ')}
+                <p className="text-[11px] font-mono text-[#16A6B6]">
+                  Involved Tracks: {activeEvent.involvedTrackIds.join(' ↔ ')} ({activeEvent.roadUsers.join(', ')})
                   {activeEvent.movementDirection ? ` · ${activeEvent.movementDirection}` : ''}
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#233B56]">
+              <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#D5DEE7]">
                 <div>
-                  <span className="text-[#A9B8CA]">Interaction Tier:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Interaction Tier:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {activeEvent.interactionTier || (activeEvent.riskScore >= 65 ? 'Near miss' : 'Potential conflict')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Est. TTC:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Est. TTC:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {activeEvent.estimatedTtcSec !== null ? `${activeEvent.estimatedTtcSec}s` : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Est. PET:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Est. PET:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {activeEvent.estimatedPetSec !== undefined && activeEvent.estimatedPetSec !== null
                       ? `${activeEvent.estimatedPetSec}s`
                       : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Evasive Action:</span>{' '}
+                  <span className="text-[#5E7185]">Evasive Action:</span>{' '}
                   <span
                     className={`font-mono ${
-                      activeEvent.evasiveManeuverDetected ? 'text-[#F97316]' : 'text-[#A9B8CA]'
+                      activeEvent.evasiveManeuverDetected ? 'text-[#F28C38]' : 'text-[#5E7185]'
                     }`}
                   >
                     {activeEvent.evasiveManeuverDetected ? 'Detected' : 'Not detected'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Confidence:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Confidence:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {Math.round(activeEvent.detectionConfidence * 100)}%
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Min Clearance:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
-                    {activeEvent.estimatedMinSeparationPx !== null
-                      ? `${activeEvent.estimatedMinSeparationPx} px`
-                      : 'N/A'}
+                  <span className="text-[#5E7185]">Min Clearance:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
+                    {activeEvent.estimatedMinSeparationMeters !== undefined &&
+                    activeEvent.estimatedMinSeparationMeters !== null
+                      ? `${activeEvent.estimatedMinSeparationMeters} m`
+                      : activeEvent.estimatedMinSeparationPx !== null
+                        ? `${activeEvent.estimatedMinSeparationPx} px`
+                        : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Severity Band:</span>{' '}
-                  <span className="font-mono uppercase text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Severity Band:</span>{' '}
+                  <span className="font-mono uppercase text-[#25364A]">
                     {activeEvent.severity || activeEvent.riskCategory.toLowerCase()}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Detection Method:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Detection Method:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {activeEvent.detectionMethod || 'ttc_proximity'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Location (x, y):</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
-                    {activeEvent.locationXy && activeEvent.locationXy.length === 2
-                      ? `(${Math.round(activeEvent.locationXy[0])}, ${Math.round(activeEvent.locationXy[1])})`
-                      : 'N/A'}
+                  <span className="text-[#5E7185]">Location:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
+                    {activeEvent.locationWorldM && activeEvent.locationWorldM.length === 2
+                      ? `(${activeEvent.locationWorldM[0]}m, ${activeEvent.locationWorldM[1]}m)`
+                      : activeEvent.locationXy && activeEvent.locationXy.length === 2
+                        ? `(${Math.round(activeEvent.locationXy[0])}, ${Math.round(activeEvent.locationXy[1])}) px`
+                        : 'N/A'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A9B8CA]">Trajectory Convergence:</span>{' '}
-                  <span className="font-mono text-[#F5F8FC]">
+                  <span className="text-[#5E7185]">Trajectory Convergence:</span>{' '}
+                  <span className="font-mono text-[#25364A]">
                     {activeEvent.trajectoryConvergenceDeg !== null
                       ? `${activeEvent.trajectoryConvergenceDeg}°`
                       : 'N/A'}
                   </span>
                 </div>
               </div>
-              <div className="pt-2 border-t border-[#233B56]">
-                <p className="text-xs font-medium text-[#F5F8FC] mb-1">Contributing Factors</p>
-                <ul className="space-y-1 text-xs text-[#A9B8CA]">
+              <div className="pt-2 border-t border-[#D5DEE7]">
+                <p className="text-xs font-medium text-[#25364A] mb-1">Contributing Factors</p>
+                <ul className="space-y-1 text-xs text-[#5E7185]">
                   {activeEvent.contributingFactors.map((f, i) => (
                     <li key={i}>• {f}</li>
                   ))}
                 </ul>
               </div>
+              {activeEvent.evidenceScreenshotUrl && (
+                <div className="pt-2 border-t border-[#D5DEE7] space-y-1.5">
+                  <p className="text-xs font-medium text-[#25364A]">Linked Incident Evidence Frame</p>
+                  <img
+                    src={withMediaToken(activeEvent.evidenceScreenshotUrl)}
+                    alt={`Incident frame ${activeEvent.frameNumber}`}
+                    className="w-full rounded-md border border-[#D5DEE7] object-cover max-h-44"
+                  />
+                </div>
+              )}
             </div>
           )}
 
           {/* Documented Conflict Thresholds Returned by CV Service */}
           {selectedVideo.thresholds && (
-            <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-2.5 text-xs">
-              <h3 className="text-sm font-semibold text-[#F5F8FC]">
+            <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-2.5 text-xs">
+              <h3 className="text-sm font-semibold text-[#25364A]">
                 Documented Conflict Thresholds
               </h3>
-              <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-[#A9B8CA]">
+              <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-[#5E7185]">
                 {selectedVideo.thresholds.proximity_px !== undefined && (
                   <div>
-                    Proximity: <span className="text-[#F5F8FC]">{selectedVideo.thresholds.proximity_px} px</span>
+                    Proximity: <span className="text-[#25364A]">{selectedVideo.thresholds.proximity_px} px</span>
                   </div>
                 )}
                 {selectedVideo.thresholds.max_ttc_s !== undefined && (
                   <div>
-                    Max TTC: <span className="text-[#F5F8FC]">{selectedVideo.thresholds.max_ttc_s}s</span>
+                    Max TTC: <span className="text-[#25364A]">{selectedVideo.thresholds.max_ttc_s}s</span>
                   </div>
                 )}
                 {selectedVideo.thresholds.max_pet_s !== undefined && (
                   <div>
-                    Max PET: <span className="text-[#F5F8FC]">{selectedVideo.thresholds.max_pet_s}s</span>
+                    Max PET: <span className="text-[#25364A]">{selectedVideo.thresholds.max_pet_s}s</span>
                   </div>
                 )}
                 {selectedVideo.thresholds.min_closing_speed_px_per_s !== undefined && (
                   <div>
-                    Min Closing: <span className="text-[#F5F8FC]">{selectedVideo.thresholds.min_closing_speed_px_per_s} px/s</span>
+                    Min Closing: <span className="text-[#25364A]">{selectedVideo.thresholds.min_closing_speed_px_per_s} px/s</span>
                   </div>
                 )}
               </div>
               {selectedVideo.thresholds.severity && (
-                <div className="pt-2 border-t border-[#233B56] space-y-1 text-[11px] text-[#A9B8CA]">
+                <div className="pt-2 border-t border-[#D5DEE7] space-y-1 text-[11px] text-[#5E7185]">
                   {Object.entries(selectedVideo.thresholds.severity).map(([band, rule]) => (
                     <p key={band}>
-                      <span className="font-mono uppercase text-[#F5F8FC]">{band}:</span>{' '}
+                      <span className="font-mono uppercase text-[#25364A]">{band}:</span>{' '}
                       {String(rule)}
                     </p>
                   ))}
@@ -1334,6 +1809,132 @@ export function VideoAnalysisPage() {
           )}
         </div>
       </div>
+
+      {/* Persistent Local Video Library & File Governance */}
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[#25364A]">
+              Video Library &amp; Local Storage Actions ({availableVideos.length})
+            </h2>
+            <p className="text-xs text-[#5E7185]">
+              Original videos remain stored permanently until explicitly deleted with confirmation. Clearing analysis keeps the source video safe.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/reports')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md"
+          >
+            <Download className="w-3.5 h-3.5 text-[#16A6B6]" />
+            Reports ({reports.length})
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[#D5DEE7] text-[#5E7185]">
+                <th className="py-2 pr-3 font-medium">Video / Filename</th>
+                <th className="py-2 pr-3 font-medium">Upload / Processed</th>
+                <th className="py-2 pr-3 font-medium">Size / Stream</th>
+                <th className="py-2 pr-3 font-medium">Status</th>
+                <th className="py-2 pr-3 font-medium">Incidents / Near-Miss</th>
+                <th className="py-2 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#D5DEE7]">
+              {availableVideos.map((v) => {
+                const evs = conflictEvents.filter((e) => e.videoId === v.id);
+                const nearMisses = evs.filter(
+                  (e) => e.interactionTier === 'Near miss' || e.interactionTier === 'Observed collision candidate'
+                ).length;
+                const projReps = reports.filter((r) => r.projectId === v.projectId).length;
+                const origHref = withMediaToken(v.fileUrl);
+                return (
+                  <tr key={v.id} className={v.id === selectedVideo.id ? 'bg-[#F4F7FA]' : ''}>
+                    <td className="py-2.5 pr-3">
+                      <p className="font-semibold text-[#25364A]">{v.title}</p>
+                      <p className="font-mono text-[11px] text-[#5E7185] truncate max-w-[220px]">{v.fileName}</p>
+                    </td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px] text-[#5E7185]">
+                      <div>Up: {v.createdAt.slice(0, 10)}</div>
+                      <div>Proc: {v.status === 'Completed' ? v.updatedAt.slice(0, 10) : '—'}</div>
+                    </td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px] text-[#5E7185]">
+                      <div>{(v.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB · {Math.round(v.durationSec)}s</div>
+                      <div>{v.width && v.height ? `${v.width}×${v.height}` : '—'} · {v.fps ?? '—'} FPS</div>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E9EEF3] text-[#25364A]">
+                        {v.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px] text-[#25364A]">
+                      {evs.length} ({nearMisses} high/near-miss) · {projReps} report(s)
+                    </td>
+                    <td className="py-2.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/video-analysis/${v.id}`)}
+                        className="px-2 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#16A6B6] rounded text-[#25364A]"
+                      >
+                        View
+                      </button>
+                      {origHref && !v.isDemonstration && (
+                        <a
+                          href={origHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 px-2 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#16A6B6] rounded text-[#25364A]"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Original
+                        </a>
+                      )}
+                      {canRetry && !v.isDemonstration && v.status === 'Completed' && (
+                        <button
+                          type="button"
+                          onClick={() => void deleteVideo(v.id, { analysisOnly: true })}
+                          className="px-2 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#E8A23B] rounded text-[#5E7185]"
+                        >
+                          Clear Analysis
+                        </button>
+                      )}
+                      {canRetry && !v.isDemonstration && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteVideoId(v.id)}
+                          aria-label={`Delete original video ${v.title}`}
+                          className="inline-flex items-center gap-0.5 px-2 py-1 bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#DC5555] rounded text-[#DC5555]"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteVideoId)}
+        title="Delete Original Video Permanently?"
+        description="This permanently deletes the original video file from ROADSHADOW_DATA/videos/originals/, any annotated video, and its analysis history. This cannot be undone."
+        confirmLabel="Delete Original Video"
+        onConfirm={() => {
+          if (confirmDeleteVideoId) {
+            const vid = confirmDeleteVideoId;
+            setConfirmDeleteVideoId(null);
+            void deleteVideo(vid, { confirmOriginalDelete: true });
+          }
+        }}
+        onCancel={() => setConfirmDeleteVideoId(null)}
+      />
     </div>
   );
 }

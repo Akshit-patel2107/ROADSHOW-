@@ -32,6 +32,8 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { getRiskColorHex, RiskIndicator } from '../components/RiskBadge';
 import { buildConflictFingerprints } from '../engine/conflictFingerprint';
+import { computeRoadSafetyPriorityIndex } from '../engine/safetyPriorityIndex';
+import { ConsultantPanel } from '../components/ConsultantPanel';
 import type { RiskCategory } from '../types/roadshadow';
 
 type TrendGranularity = 'daily' | 'weekly' | 'monthly';
@@ -354,42 +356,60 @@ export function DashboardPage() {
       ? 'All Active Projects'
       : projects.find((p) => p.id === selectedProjectId)?.name || 'Selected Project';
 
+  const [rspiLocationId, setRspiLocationId] = useState<string>('ALL');
+  const priorityIndex = useMemo(() => {
+    const loc =
+      rspiLocationId === 'ALL'
+        ? null
+        : scopedLocations.find((l) => l.id === rspiLocationId) ?? null;
+    const evs = loc ? scopedEvents.filter((e) => e.locationId === loc.id) : scopedEvents;
+    const fps = loc ? fingerprints.filter((f) => f.locationId === loc.id) : fingerprints;
+    const vids = loc ? scopedVideos.filter((v) => v.locationId === loc.id) : scopedVideos;
+    return computeRoadSafetyPriorityIndex({
+      location: loc,
+      events: evs,
+      fingerprints: fps,
+      videos: vids,
+      totalSiteCountForComparison: loc ? 1 : scopedLocations.length,
+    });
+  }, [rspiLocationId, scopedLocations, scopedEvents, fingerprints, scopedVideos]);
+
   // Empty State when there is no actual data in live workspace
   if (scopedVideos.length === 0 && scopedEvents.length === 0) {
     return (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#F5F8FC]">Safety Intelligence Dashboard</h1>
-            <p className="text-sm text-[#A9B8CA] mt-1">
+            <h1 className="text-2xl font-bold text-[#25364A]">Safety Intelligence Dashboard</h1>
+            <p className="text-sm text-[#5E7185] mt-1">
               {activeProjectName} · No analysed footage recorded yet
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/upload')}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] text-white text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-4 h-4" />
             Upload First Video
           </button>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-10 text-center max-w-2xl mx-auto">
-          <div className="w-12 h-12 rounded-lg bg-[#0D1F35] border border-[#233B56] flex items-center justify-center mx-auto text-[#45B5FF]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-10 text-center max-w-2xl mx-auto">
+          <div className="w-12 h-12 rounded-lg bg-[#E9EEF3] border border-[#D5DEE7] flex items-center justify-center mx-auto text-[#16A6B6]">
             <Video className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-semibold text-[#F5F8FC] mt-4">
+          <h2 className="text-lg font-semibold text-[#25364A] mt-4">
             No Traffic Videos Analysed Yet
           </h2>
-          <p className="text-sm text-[#A9B8CA] mt-2 leading-relaxed max-w-lg mx-auto">
+          <p className="text-sm text-[#5E7185] mt-2 leading-relaxed max-w-lg mx-auto">
             ROADSHADOW never displays fabricated totals as live data. Start by creating a project and road location, uploading your first MP4/MOV/WebM traffic clip, or switching to Demonstration Mode to inspect the Anand pilot dataset.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => navigate('/upload')}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-sm font-medium rounded-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] text-white text-sm font-medium rounded-md transition-colors"
             >
               <Upload className="w-4 h-4" />
               Upload Traffic Footage
@@ -397,7 +417,7 @@ export function DashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/locations')}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#0D1F35] hover:bg-[#173252] border border-[#233B56] text-[#F5F8FC] text-sm font-medium rounded-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#D5DEE7] text-[#25364A] text-sm font-medium rounded-md transition-colors"
             >
               <MapPin className="w-4 h-4" />
               Register Road Location
@@ -405,7 +425,7 @@ export function DashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/demo')}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#0D1F35] hover:bg-[#173252] border border-[#2585FF]/40 text-[#45B5FF] text-sm font-medium rounded-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#F28C38]/40 text-[#16A6B6] text-sm font-medium rounded-md transition-colors"
             >
               Open Demonstration Mode
             </button>
@@ -420,8 +440,8 @@ export function DashboardPage() {
       {/* Page Title + Date Filter Controls */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F8FC]">Safety Intelligence Dashboard</h1>
-          <p className="text-sm text-[#A9B8CA] mt-1">
+          <h1 className="text-2xl font-bold text-[#25364A]">Safety Intelligence Dashboard</h1>
+          <p className="text-sm text-[#5E7185] mt-1">
             {activeProjectName}
             <span aria-hidden="true"> · </span>
             <span>{isDemoMode ? 'Demonstration Dataset (Anand Pilot)' : 'Live Cloud Firestore Records'}</span>
@@ -432,7 +452,7 @@ export function DashboardPage() {
           <div
             role="group"
             aria-label="Date range filter"
-            className="inline-flex items-center bg-[#0D1F35] border border-[#233B56] rounded-md p-0.5"
+            className="inline-flex items-center bg-[#E9EEF3] border border-[#D5DEE7] rounded-md p-0.5"
           >
             {(
               [
@@ -448,8 +468,8 @@ export function DashboardPage() {
                 onClick={() => setDateRangeDays(opt.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                   dateRangeDays === opt.id
-                    ? 'bg-[#2585FF] text-white'
-                    : 'text-[#A9B8CA] hover:text-[#F5F8FC]'
+                    ? 'bg-[#F28C38] text-white'
+                    : 'text-[#5E7185] hover:text-[#25364A]'
                 }`}
               >
                 {opt.label}
@@ -460,7 +480,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => navigate('/upload')}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] text-white text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-4 h-4" />
             Upload Video
@@ -470,108 +490,226 @@ export function DashboardPage() {
 
       {/* 6.1 Summary KPI Grid (10 real operational metrics) */}
       <section aria-label="Key safety metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Videos Analysed</span>
-            <Video className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <Video className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.totalVideos}
           </p>
-          <p className="text-[11px] font-mono text-[#A9B8CA] mt-0.5">
+          <p className="text-[11px] font-mono text-[#5E7185] mt-0.5">
             {kpis.totalStoredVideos} stored ·{' '}
             {kpis.avgProcessingSec !== null ? `avg ${kpis.avgProcessingSec}s` : 'avg N/A'}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Tracked Road Users</span>
-            <Users className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <Users className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.trackedRoadUsers}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Conflict Events</span>
-            <AlertTriangle className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.totalEvents}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Conflict Fingerprints</span>
-            <Fingerprint className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <Fingerprint className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.fingerprintCount}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#E5484D]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#DC5555]">
             <span>Critical Risk</span>
             <AlertOctagon className="w-4 h-4" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.critical}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#F97316]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#F28C38]">
             <span>High Risk</span>
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.high}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#EAB308]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#E8A23B]">
             <span>Medium Risk</span>
             <Info className="w-4 h-4" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.medium}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#22C55E]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#279B69]">
             <span>Low Risk</span>
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.low}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Monitored Sites</span>
-            <MapPin className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <MapPin className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.activeLocations}
           </p>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-4">
-          <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+          <div className="flex items-center justify-between text-xs text-[#5E7185]">
             <span>Pending Reviews</span>
-            <Clock className="w-4 h-4 text-[#EAB308]" aria-hidden="true" />
+            <Clock className="w-4 h-4 text-[#E8A23B]" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#F5F8FC] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#25364A] mt-2">
             {kpis.pendingReviews}
           </p>
+        </div>
+      </section>
+
+      {/* Feature 6: Road Safety Priority Index (Observed-Footage Triage) */}
+      <section
+        aria-label="Road Safety Priority Index"
+        data-testid="rspi-section"
+        className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 shadow-2xs space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-bold text-[#25364A]">
+                Road Safety Priority Index
+              </h2>
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E9EEF3] text-[#25364A] border border-[#D5DEE7]">
+                {priorityIndex.label}
+              </span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#16A6B6]/10 text-[#16A6B6] border border-[#16A6B6]/25">
+                Calibration: {priorityIndex.calibrationStatus.replace('_', ' ')}
+              </span>
+            </div>
+            <p className="text-xs text-[#5E7185] mt-1">
+              {priorityIndex.methodologySummary}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="rspi-loc-select" className="sr-only">
+              Filter Priority Index by Junction
+            </label>
+            <select
+              id="rspi-loc-select"
+              value={rspiLocationId}
+              onChange={(e) => setRspiLocationId(e.target.value)}
+              className="bg-[#F4F7FA] border border-[#D5DEE7] text-[#25364A] text-xs font-medium rounded-lg px-3 py-1.5"
+            >
+              <option value="ALL">All Scoped Junctions ({scopedLocations.length})</option>
+              {scopedLocations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div className="lg:col-span-4 p-4 rounded-xl bg-[#F4F7FA] border border-[#D5DEE7] space-y-2">
+            <p className="text-xs font-medium text-[#5E7185]">{priorityIndex.locationName}</p>
+            <div className="flex items-baseline gap-3">
+              <span className="text-4xl font-extrabold font-mono tabular-nums text-[#25364A]">
+                {priorityIndex.score}
+              </span>
+              <span className="text-sm font-mono text-[#5E7185]">/ 100</span>
+              <RiskIndicator category={priorityIndex.band} compact />
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-[#E9EEF3] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${priorityIndex.score}%`,
+                  backgroundColor: getRiskColorHex(priorityIndex.band),
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-2 text-[11px] font-mono text-[#5E7185]">
+              <div>
+                <span className="block text-[#25364A] font-semibold">
+                  {priorityIndex.analyzedFrames}
+                </span>
+                Frames
+              </div>
+              <div>
+                <span className="block text-[#25364A] font-semibold">
+                  {priorityIndex.analyzedDurationSec}s
+                </span>
+                Duration
+              </div>
+              <div>
+                <span className="block text-[#25364A] font-semibold">
+                  {priorityIndex.analyzedVideoCount}
+                </span>
+                Clips
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {priorityIndex.factors.map((f) => (
+              <div
+                key={f.key}
+                className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] space-y-1.5"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#25364A]">
+                    {f.label} ({f.weightPct}%)
+                  </span>
+                  <span className="font-mono font-semibold text-[#16A6B6]">
+                    {f.normalizedScore}/100
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#E9EEF3] overflow-hidden">
+                  <div
+                    className="h-full bg-[#16A6B6] rounded-full"
+                    style={{ width: `${f.normalizedScore}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-[#5E7185] leading-snug">{f.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[#D5DEE7] text-[11px] text-[#5E7185]">
+          <span>{priorityIndex.limitationDisclosure}</span>
+          <span className="font-mono text-[#25364A] shrink-0">
+            Comparability: {priorityIndex.comparabilityStatus} — {priorityIndex.comparabilityNote}
+          </span>
         </div>
       </section>
 
@@ -579,36 +717,36 @@ export function DashboardPage() {
       <section
         aria-label="Latest AI Video Analysis Insights"
         data-testid="dashboard-gemini-insights"
-        className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4"
+        className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[#F5F8FC] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#45B5FF]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
               Latest AI Video Analysis Insights
             </h2>
-            <p className="text-xs text-[#A9B8CA]">
+            <p className="text-xs text-[#5E7185]">
               Structured Gemini multimodal analysis summaries, detected objects, and clickable timestamps from uploaded footage
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/upload')}
-            className="text-xs font-medium text-[#45B5FF] hover:underline whitespace-nowrap"
+            className="text-xs font-medium text-[#16A6B6] hover:underline whitespace-nowrap"
           >
             Analyse New Video
           </button>
         </div>
 
         {geminiAnalyzedVideos.length === 0 ? (
-          <div className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-[#A9B8CA] leading-relaxed">
+          <div className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[#5E7185] leading-relaxed">
               No uploaded clips in this project have been analysed by the Gemini AI video pipeline yet. Upload an MP4, MOV, or WebM clip to view structured AI summaries, object counts, and timestamped moments here.
             </p>
             <button
               type="button"
               onClick={() => navigate('/upload')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2585FF] hover:bg-[#1C74E8] text-white text-xs font-medium rounded-md whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F28C38] hover:bg-[#D97322] text-white text-xs font-medium rounded-md whitespace-nowrap shrink-0"
             >
               <Upload className="w-3.5 h-3.5" />
               Upload Clip
@@ -621,38 +759,38 @@ export function DashboardPage() {
               return (
                 <div
                   key={vid.id}
-                  className="p-4 rounded-md bg-[#0D1F35] border border-[#233B56] space-y-3"
+                  className="p-4 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <button
                         type="button"
                         onClick={() => navigate(`/video-analysis/${vid.id}`)}
-                        className="text-sm font-semibold text-[#F5F8FC] hover:text-[#45B5FF] truncate block text-left"
+                        className="text-sm font-semibold text-[#25364A] hover:text-[#16A6B6] truncate block text-left"
                       >
                         {vid.title}
                       </button>
-                      <p className="text-[11px] font-mono text-[#A9B8CA] mt-0.5">
+                      <p className="text-[11px] font-mono text-[#5E7185] mt-0.5">
                         {ga.model_version} · {vid.durationSec}s · {ga.events.length} timeline events
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => navigate(`/video-analysis/${vid.id}`)}
-                      className="text-xs text-[#45B5FF] hover:underline whitespace-nowrap shrink-0"
+                      className="text-xs text-[#16A6B6] hover:underline whitespace-nowrap shrink-0"
                     >
                       Open Analysis
                     </button>
                   </div>
 
-                  <p className="text-xs text-[#F5F8FC] leading-relaxed">{ga.video_summary}</p>
+                  <p className="text-xs text-[#25364A] leading-relaxed">{ga.video_summary}</p>
 
                   {ga.detected_objects.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {ga.detected_objects.slice(0, 6).map((obj, idx) => (
                         <span
                           key={`${obj.label}-${idx}`}
-                          className="px-2 py-0.5 rounded bg-[#122943] border border-[#233B56] text-[11px] font-mono text-[#CBD5E1]"
+                          className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#D5DEE7] text-[11px] font-mono text-[#25364A]"
                         >
                           {obj.label}: ~{obj.count_estimate}
                         </span>
@@ -661,8 +799,8 @@ export function DashboardPage() {
                   )}
 
                   {(ga.important_moments.length > 0 || ga.events.length > 0) && (
-                    <div className="pt-2 border-t border-[#233B56] space-y-1.5">
-                      <p className="text-[11px] font-medium text-[#A9B8CA]">
+                    <div className="pt-2 border-t border-[#D5DEE7] space-y-1.5">
+                      <p className="text-[11px] font-medium text-[#5E7185]">
                         Key Timestamps (click to jump):
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -684,9 +822,9 @@ export function DashboardPage() {
                             onClick={() =>
                               navigate(`/video-analysis/${vid.id}?t=${item.sec}`)
                             }
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#122943] hover:bg-[#173252] border border-[#2585FF]/40 text-[11px] text-[#F5F8FC] max-w-full"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#FFFFFF] hover:bg-[#DCE4EC] border border-[#F28C38]/40 text-[11px] text-[#25364A] max-w-full"
                           >
-                            <span className="font-mono text-[#45B5FF] shrink-0">@{item.ts}</span>
+                            <span className="font-mono text-[#16A6B6] shrink-0">@{item.ts}</span>
                             <span className="truncate max-w-[200px]">{item.label}</span>
                           </button>
                         ))}
@@ -702,18 +840,18 @@ export function DashboardPage() {
 
       {/* 6.2 Charts Section — Row 1: Trend (Daily/Weekly/Monthly) + Risk Category Distribution */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 bg-[#122943] border border-[#233B56] rounded-lg p-5">
+        <div className="xl:col-span-2 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-base font-semibold text-[#F5F8FC]">Conflict Event Trend</h2>
-              <p className="text-xs text-[#A9B8CA]">
+              <h2 className="text-base font-semibold text-[#25364A]">Conflict Event Trend</h2>
+              <p className="text-xs text-[#5E7185]">
                 Switch between daily, weekly, and monthly observed conflict counts
               </p>
             </div>
             <div
               role="group"
               aria-label="Trend granularity"
-              className="inline-flex bg-[#0D1F35] border border-[#233B56] rounded-md p-0.5"
+              className="inline-flex bg-[#E9EEF3] border border-[#D5DEE7] rounded-md p-0.5"
             >
               {(['daily', 'weekly', 'monthly'] as const).map((g) => (
                 <button
@@ -722,8 +860,8 @@ export function DashboardPage() {
                   onClick={() => setTrendView(g)}
                   className={`px-2.5 py-1 text-xs font-medium rounded capitalize transition-colors ${
                     trendView === g
-                      ? 'bg-[#2585FF] text-white'
-                      : 'text-[#A9B8CA] hover:text-[#F5F8FC]'
+                      ? 'bg-[#F28C38] text-white'
+                      : 'text-[#5E7185] hover:text-[#25364A]'
                   }`}
                 >
                   {g}
@@ -735,14 +873,14 @@ export function DashboardPage() {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="label" stroke="#A9B8CA" fontSize={12} />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="label" stroke="#5E7185" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
@@ -750,8 +888,8 @@ export function DashboardPage() {
                   type="monotone"
                   dataKey="events"
                   name="Potential Conflicts"
-                  stroke="#2585FF"
-                  fill="#2585FF"
+                  stroke="#F28C38"
+                  fill="#F28C38"
                   fillOpacity={0.2}
                   strokeWidth={2}
                   isAnimationActive={false}
@@ -761,10 +899,10 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 flex flex-col">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 flex flex-col">
           <div>
-            <h2 className="text-base font-semibold text-[#F5F8FC]">Risk Category Distribution</h2>
-            <p className="text-xs text-[#A9B8CA]">
+            <h2 className="text-base font-semibold text-[#25364A]">Risk Category Distribution</h2>
+            <p className="text-xs text-[#5E7185]">
               Provisional risk bands (not accident probability)
             </p>
           </div>
@@ -787,9 +925,9 @@ export function DashboardPage() {
                 </Pie>
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
@@ -797,11 +935,11 @@ export function DashboardPage() {
             </ResponsiveContainer>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-auto pt-2 border-t border-[#233B56]">
+          <div className="grid grid-cols-2 gap-2 mt-auto pt-2 border-t border-[#D5DEE7]">
             {riskDistData.map((item) => (
               <div key={item.name} className="flex items-center justify-between text-xs">
                 <RiskIndicator category={item.name as RiskCategory} compact />
-                <span className="font-mono tabular-nums text-[#F5F8FC]">{item.value}</span>
+                <span className="font-mono tabular-nums text-[#25364A]">{item.value}</span>
               </div>
             ))}
           </div>
@@ -810,9 +948,9 @@ export function DashboardPage() {
 
       {/* 6.2 Charts Section — Row 2: Conflict Types, Road-User Interactions, Location Comparison, Time-of-Day */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Conflict Type Distribution</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Conflict Type Distribution</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Frequency by detected interaction classification
           </p>
           <div className="h-60 w-full">
@@ -822,93 +960,93 @@ export function DashboardPage() {
                 layout="vertical"
                 margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
-                <YAxis type="category" dataKey="type" stroke="#A9B8CA" fontSize={11} width={168} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} stroke="#5E7185" fontSize={12} />
+                <YAxis type="category" dataKey="type" stroke="#5E7185" fontSize={11} width={168} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Events" fill="#2585FF" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+                <Bar dataKey="count" name="Events" fill="#F28C38" radius={[0, 4, 4, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Road-User Interaction Distribution</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Road-User Interaction Distribution</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Primary road-user pairings involved in candidate near-misses
           </p>
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={roadUserData} margin={{ top: 4, right: 12, left: -16, bottom: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="combo" stroke="#A9B8CA" fontSize={11} interval={0} angle={-12} textAnchor="end" />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="combo" stroke="#5E7185" fontSize={11} interval={0} angle={-12} textAnchor="end" />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Interactions" fill="#45B5FF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Interactions" fill="#16A6B6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Location Comparison</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Location Comparison</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Observed candidate conflict count across monitored sites
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={locationSummary} margin={{ top: 4, right: 12, left: -16, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="shortName" stroke="#A9B8CA" fontSize={11} />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="shortName" stroke="#5E7185" fontSize={11} />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Events" fill="#F97316" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Events" fill="#F28C38" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Time-of-Day Analysis</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Time-of-Day Analysis</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Conflict concentration across 3-hour urban traffic periods
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={timeOfDayData} margin={{ top: 4, right: 12, left: -16, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="label" stroke="#A9B8CA" fontSize={12} />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="label" stroke="#5E7185" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Events" fill="#2585FF" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="count" name="Events" fill="#F28C38" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -917,43 +1055,43 @@ export function DashboardPage() {
 
       {/* Road-User & Vehicle Category Distribution + Video Evidence Thumbnails */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-5 bg-[#122943] border border-[#233B56] rounded-lg p-5">
-          <h2 className="text-base font-semibold text-[#F5F8FC]">Vehicle &amp; Road-User Category Mix</h2>
-          <p className="text-xs text-[#A9B8CA] mb-4">
+        <div className="xl:col-span-5 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5">
+          <h2 className="text-base font-semibold text-[#25364A]">Vehicle &amp; Road-User Category Mix</h2>
+          <p className="text-xs text-[#5E7185] mb-4">
             Tracked road-user classes across analysed clips (Indian mixed-traffic taxonomy)
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={vehicleCategoryData} margin={{ top: 4, right: 12, left: -16, bottom: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#233B56" />
-                <XAxis dataKey="category" stroke="#A9B8CA" fontSize={11} interval={0} angle={-15} textAnchor="end" />
-                <YAxis allowDecimals={false} stroke="#A9B8CA" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#D5DEE7" />
+                <XAxis dataKey="category" stroke="#5E7185" fontSize={11} interval={0} angle={-15} textAnchor="end" />
+                <YAxis allowDecimals={false} stroke="#5E7185" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0D1F35',
-                    borderColor: '#233B56',
-                    color: '#F5F8FC',
+                    backgroundColor: '#E9EEF3',
+                    borderColor: '#D5DEE7',
+                    color: '#25364A',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="count" name="Tracked Count" fill="#22C55E" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="count" name="Tracked Count" fill="#279B69" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="xl:col-span-7 bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
+        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-[#F5F8FC]">Video Evidence Thumbnails</h2>
-              <p className="text-xs text-[#A9B8CA]">
+              <h2 className="text-base font-semibold text-[#25364A]">Video Evidence Thumbnails</h2>
+              <p className="text-xs text-[#5E7185]">
                 Open any analysed video clip to inspect bounding boxes, trajectories, and PET/TTC metrics
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate('/video-analysis')}
-              className="text-xs font-medium text-[#45B5FF] hover:underline whitespace-nowrap"
+              className="text-xs font-medium text-[#16A6B6] hover:underline whitespace-nowrap"
             >
               Video Analysis
             </button>
@@ -967,9 +1105,9 @@ export function DashboardPage() {
                   key={vid.id}
                   type="button"
                   onClick={() => navigate(`/video-analysis/${vid.id}`)}
-                  className="text-left rounded-md overflow-hidden bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF] transition-colors group"
+                  className="text-left rounded-md overflow-hidden bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] transition-colors group"
                 >
-                  <div className="relative aspect-[16/9] bg-[#071426] overflow-hidden">
+                  <div className="relative aspect-[16/9] bg-[#F4F7FA] overflow-hidden">
                     {vid.posterUrl ? (
                       <img
                         src={vid.posterUrl}
@@ -978,17 +1116,17 @@ export function DashboardPage() {
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-[#45B5FF]">
+                      <div className="w-full h-full flex items-center justify-center text-[#16A6B6]">
                         <Video className="w-6 h-6" />
                       </div>
                     )}
-                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#071426]/85 text-[10px] font-mono tabular-nums text-[#F5F8FC]">
+                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#F4F7FA]/85 text-[10px] font-mono tabular-nums text-[#25364A]">
                       {vid.durationSec}s · {vid.status === 'Failed' ? 'AI Failed' : `${vidEventCount} ev`}
                     </span>
                   </div>
                   <div className="p-2.5">
-                    <p className="text-xs font-medium text-[#F5F8FC] truncate">{vid.title}</p>
-                    <p className="text-[11px] font-mono text-[#A9B8CA] mt-0.5">
+                    <p className="text-xs font-medium text-[#25364A] truncate">{vid.title}</p>
+                    <p className="text-[11px] font-mono text-[#5E7185] mt-0.5">
                       {vid.recordingDate} · {vid.recordingTime}
                     </p>
                   </div>
@@ -1001,18 +1139,18 @@ export function DashboardPage() {
 
       {/* 6.4 High-Risk Locations Table + 6.3 Recent Activity */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 bg-[#122943] border border-[#233B56] rounded-lg overflow-hidden">
-          <div className="p-5 border-b border-[#233B56] flex items-center justify-between">
+        <div className="xl:col-span-2 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
+          <div className="p-5 border-b border-[#D5DEE7] flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold text-[#F5F8FC]">Monitored High-Risk Locations</h2>
-              <p className="text-xs text-[#A9B8CA]">
+              <h2 className="text-base font-semibold text-[#25364A]">Monitored High-Risk Locations</h2>
+              <p className="text-xs text-[#5E7185]">
                 Select any road location to inspect site coordinates, cameras, and conflict evidence
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate('/risk-map')}
-              className="text-xs font-medium text-[#45B5FF] hover:underline whitespace-nowrap"
+              className="text-xs font-medium text-[#16A6B6] hover:underline whitespace-nowrap"
             >
               Open Risk Map
             </button>
@@ -1021,7 +1159,7 @@ export function DashboardPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#233B56] bg-[#0D1F35] text-xs text-[#A9B8CA]">
+                <tr className="border-b border-[#D5DEE7] bg-[#E9EEF3] text-xs text-[#5E7185]">
                   <th className="py-3 px-4 font-medium">Location</th>
                   <th className="py-3 px-4 font-medium text-right">Events</th>
                   <th className="py-3 px-4 font-medium">Dominant Conflict</th>
@@ -1029,30 +1167,30 @@ export function DashboardPage() {
                   <th className="py-3 px-4 font-medium">Last Analysed</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#233B56] text-sm">
+              <tbody className="divide-y divide-[#D5DEE7] text-sm">
                 {locationSummary.map((loc) => (
                   <tr
                     key={loc.locationId}
-                    className="hover:bg-[#0D1F35]/60 transition-colors"
+                    className="hover:bg-[#E9EEF3]/60 transition-colors"
                   >
                     <td className="py-3 px-4">
                       <button
                         type="button"
                         onClick={() => navigate(`/locations?selected=${loc.locationId}`)}
-                        className="text-left font-medium text-[#F5F8FC] hover:text-[#45B5FF] transition-colors"
+                        className="text-left font-medium text-[#25364A] hover:text-[#16A6B6] transition-colors"
                       >
                         {loc.name}
                       </button>
-                      <p className="text-xs text-[#A9B8CA]">{loc.city}</p>
+                      <p className="text-xs text-[#5E7185]">{loc.city}</p>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#F5F8FC]">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#25364A]">
                       {loc.count}
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#A9B8CA]">{loc.dominantConflict}</td>
+                    <td className="py-3 px-4 text-xs text-[#5E7185]">{loc.dominantConflict}</td>
                     <td className="py-3 px-4">
                       <RiskIndicator category={loc.highestRisk} compact />
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#A9B8CA] whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-[#5E7185] whitespace-nowrap">
                       {loc.lastAnalyzed.slice(0, 10)}
                     </td>
                   </tr>
@@ -1063,13 +1201,13 @@ export function DashboardPage() {
         </div>
 
         {/* 6.3 Recent Activity */}
-        <div className="bg-[#122943] border border-[#233B56] rounded-lg p-5 space-y-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#F5F8FC]">Recent Activity</h2>
+            <h2 className="text-base font-semibold text-[#25364A]">Recent Activity</h2>
             <button
               type="button"
               onClick={() => navigate('/events')}
-              className="text-xs font-medium text-[#45B5FF] hover:underline"
+              className="text-xs font-medium text-[#16A6B6] hover:underline"
             >
               All Events
             </button>
@@ -1083,13 +1221,13 @@ export function DashboardPage() {
                   key={job.id}
                   type="button"
                   onClick={() => navigate(`/video-analysis/${job.videoId}`)}
-                  className="w-full text-left p-3 rounded-md bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF]/60 transition-colors"
+                  className="w-full text-left p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/60 transition-colors"
                 >
-                  <div className="flex items-center justify-between text-xs text-[#A9B8CA]">
+                  <div className="flex items-center justify-between text-xs text-[#5E7185]">
                     <span>Video Processing · {job.status}</span>
                     <span className="font-mono tabular-nums">{job.conflictCount} events</span>
                   </div>
-                  <p className="text-sm font-medium text-[#F5F8FC] mt-1 truncate">
+                  <p className="text-sm font-medium text-[#25364A] mt-1 truncate">
                     {vid?.title || job.videoId}
                   </p>
                 </button>
@@ -1101,13 +1239,13 @@ export function DashboardPage() {
                 key={ev.id}
                 type="button"
                 onClick={() => navigate(`/events?eventId=${ev.id}`)}
-                className="w-full text-left p-3 rounded-md bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF]/60 transition-colors"
+                className="w-full text-left p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/60 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
                   <RiskIndicator category={ev.riskCategory} score={ev.riskScore} compact />
-                  <span className="text-[11px] text-[#A9B8CA]">{ev.validationStatus}</span>
+                  <span className="text-[11px] text-[#5E7185]">{ev.validationStatus}</span>
                 </div>
-                <p className="text-sm font-medium text-[#F5F8FC] mt-1 truncate">
+                <p className="text-sm font-medium text-[#25364A] mt-1 truncate">
                   {ev.conflictType}
                 </p>
               </button>
@@ -1118,23 +1256,26 @@ export function DashboardPage() {
                 key={rep.id}
                 type="button"
                 onClick={() => navigate('/reports')}
-                className="w-full text-left p-3 rounded-md bg-[#0D1F35] border border-[#233B56] hover:border-[#2585FF]/60 transition-colors flex items-center justify-between gap-2"
+                className="w-full text-left p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/60 transition-colors flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-xs text-[#A9B8CA] flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-[#45B5FF]" />
+                  <p className="text-xs text-[#5E7185] flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-[#16A6B6]" />
                     Recent Report
                   </p>
-                  <p className="text-sm font-medium text-[#F5F8FC] truncate mt-0.5">
+                  <p className="text-sm font-medium text-[#25364A] truncate mt-0.5">
                     {rep.title}
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#A9B8CA] shrink-0" />
+                <ArrowRight className="w-4 h-4 text-[#5E7185] shrink-0" />
               </button>
             ))}
           </div>
         </div>
       </section>
+
+      {/* Feature 7: Grounded AI Road Safety Consultant on Overview */}
+      <ConsultantPanel compact />
     </div>
   );
 }

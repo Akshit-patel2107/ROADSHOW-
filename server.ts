@@ -11,6 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import { createServer as createViteServer } from 'vite';
+import { resolveRuntimeModes } from './src/server/providers';
+import { LocalFilesystemStorageProvider, resolveConfinedPath } from './src/server/localStorageManager';
+import { SqliteDatabaseService } from './src/server/sqliteDb';
+import { BackupManager } from './src/server/backupManager';
+import { TunnelManager } from './src/server/tunnelManager';
+import { createWorkspaceRouter, type RouteAuthContext } from './src/server/workspaceRoutes';
 import {
   buildDetectionsSummaryFromGemini,
   classifyGeminiApiError,
@@ -19,6 +25,7 @@ import {
   validateAndNormalizeGeminiAnalysis,
   type GeminiVideoAnalysis,
 } from './src/engine/geminiVideoAnalysis';
+import { mapCvConflictsToConflictEvents } from './src/engine/cvTrajectoryAnalyzer';
 import {
   deduplicateAdjacentFrames,
   mergeSegmentAnalyses,
@@ -33,8 +40,19 @@ import {
 } from './src/engine/videoPipelinePlanner';
 import type {
   AnalysisQualityMode,
+  CalibrationValidationResult,
+  CameraCalibrationConfig,
+  ConflictEvent,
+  CvAnalysisOptions,
+  CvConflictRecord,
+  CvDetectionsSummary,
+  CvThresholds,
+  CvTrackRecord,
+  CvVideoMetadata,
+  FrameDetection,
   ProcessingTimings,
   SegmentProgressSummary,
+  TrackedTrajectory,
 } from './src/types/roadshadow';
 
 const execFileAsync = promisify(execFile);
@@ -51,17 +69,39 @@ const GEMINI_SEGMENT_TIMEOUT_MS = Math.max(
   15000,
   Math.min(90000, Number(process.env.GEMINI_SEGMENT_TIMEOUT_MS || 45000))
 );
+const CV_SERVICE_TIMEOUT_MS = Math.max(
+  30000,
+  Math.min(900000, Number(process.env.CV_SERVICE_TIMEOUT_MS || 300000))
+);
 const ANALYSIS_RATE_LIMIT_MAX = 15;
 const ANALYSIS_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
-const THUMBNAILS_DIR = path.resolve(UPLOADS_DIR, 'thumbnails');
+const runtimeModes = resolveRuntimeModes();
+const storageProvider = new LocalFilesystemStorageProvider(__dirname);
+const storageDirs = storageProvider.getDirs();
+const UPLOADS_DIR = storageDirs.videosOriginals;
+const TEMP_UPLOADS_DIR = storageDirs.videosTemporary;
+const THUMBNAILS_DIR = storageDirs.evidenceScreenshots;
+const ANNOTATED_DIR = storageDirs.videosProcessed;
+const ANALYSES_DIR = path.resolve(__dirname, 'uploads', 'analyses');
+const sqliteDb = new SqliteDatabaseService(path.join(storageDirs.database, 'roadshadow.db'));
+const backupManager = new BackupManager(__dirname, storageProvider, sqliteDb);
+const tunnelManager = new TunnelManager(PORT);
 const BOOTSTRAPPED_ADMIN_EMAIL = 'akshitpatel2107@gmail.com';
+const recentSystemErrors: Array<{ timestamp: string; message: string }> = [];
 
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+function recordSystemError(msg: string) {
+  recentSystemErrors.unshift({ timestamp: new Date().toISOString(), message: msg.slice(0, 500) });
+  if (recentSystemErrors.length > 30) recentSystemErrors.length = 30;
 }
-if (!fs.existsSync(THUMBNAILS_DIR)) {
-  fs.mkdirSync(THUMBNAILS_DIR, { recursive: true });
+
+const MEDIA_TOKEN_SECRET = (() => {
+  const fromEnv = process.env.MEDIA_TOKEN_SECRET?.trim();
+  if (fromEnv && fromEnv.length >= 16) return fromEnv;
+  return crypto.randomBytes(32).toString('hex');
+})();
+
+if (!fs.existsSync(ANALYSES_DIR)) {
+  fs.mkdirSync(ANALYSES_DIR, { recursive: true });
 }
 
 function loadFirebaseProjectId(): string {
@@ -216,25 +256,95 @@ async function verifyFirebaseIdToken(token: string): Promise<{
   };
 }
 
+function createMediaToken(ctx: RouteAuthContext): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      uid: ctx.uid,
+      role: ctx.role,
+      isAdmin: ctx.isAdmin,
+      isDemoSession: ctx.isDemoSession,
+      exp: Date.now() + 6 * 60 * 60 * 1000,
+    }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', MEDIA_TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyMediaToken(token: string): RouteAuthContext | null {
+  const dot = token.indexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = crypto.createHmac('sha256', MEDIA_TOKEN_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      uid: string;
+      role: Role;
+      isAdmin: boolean;
+      isDemoSession: boolean;
+      exp: number;
+    };
+    if (!parsed.exp || parsed.exp <= Date.now() || !parsed.uid) return null;
+    return {
+      authenticated: true,
+      isDemoSession: Boolean(parsed.isDemoSession),
+      uid: parsed.uid,
+      email: null,
+      emailVerified: true,
+      role: parsed.role || 'ANALYST',
+      isAdmin: Boolean(parsed.isAdmin),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function resolveAuthContext(req: Request): Promise<AuthContext | null> {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     if (token) {
+      if (token.startsWith('rs_loc_')) {
+        const localUser = sqliteDb.verifyLocalSession(token);
+        if (localUser) {
+          return {
+            authenticated: true,
+            isDemoSession: false,
+            uid: localUser.uid,
+            email: localUser.email,
+            emailVerified: Boolean(localUser.email_verified),
+            role: localUser.role,
+            isAdmin: localUser.role === 'ADMINISTRATOR',
+          };
+        }
+        return null;
+      }
       try {
         const verified = await verifyFirebaseIdToken(token);
         if (verified) {
-          const isAdmin =
+          const isBootAdmin =
             verified.emailVerified &&
             verified.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+          const dbUser = sqliteDb.ensureUserRecord({
+            uid: verified.uid,
+            email: verified.email || `${verified.uid}@firebase.roadshadow`,
+            displayName: verified.email?.split('@')[0] || 'Road Safety Analyst',
+            role: isBootAdmin ? 'ADMINISTRATOR' : undefined,
+            authProvider: 'firebase',
+            emailVerified: verified.emailVerified,
+          });
           return {
             authenticated: true,
             isDemoSession: false,
             uid: verified.uid,
             email: verified.email,
             emailVerified: verified.emailVerified,
-            role: isAdmin ? 'ADMINISTRATOR' : 'ANALYST',
-            isAdmin,
+            role: dbUser.role,
+            isAdmin: dbUser.role === 'ADMINISTRATOR' || isBootAdmin,
           };
         }
       } catch (err) {
@@ -265,6 +375,27 @@ async function resolveAuthContext(req: Request): Promise<AuthContext | null> {
   }
 
   return null;
+}
+
+function requireAuthOrMediaToken(req: Request, res: Response, next: NextFunction) {
+  void (async () => {
+    const headerCtx = await resolveAuthContext(req);
+    if (headerCtx) {
+      req.authContext = headerCtx;
+      next();
+      return;
+    }
+    const queryToken = typeof req.query.mediaToken === 'string' ? req.query.mediaToken.trim() : '';
+    if (queryToken) {
+      const tokenCtx = verifyMediaToken(queryToken);
+      if (tokenCtx) {
+        req.authContext = tokenCtx;
+        next();
+        return;
+      }
+    }
+    res.status(401).json({ error: 'Authentication required to access protected media or report.' });
+  })();
 }
 
 function requireAuth(allowedRoles?: Role[]) {
@@ -332,6 +463,79 @@ function resolveExternalServiceUrl(raw?: string): string | null {
   }
 }
 
+/**
+ * Operator-configured server environment worker URLs (CV_SERVICE_URL, SUMO_SERVICE_URL)
+ * may point to a local microservice on 127.0.0.1 / localhost as well as remote HTTPS hosts.
+ */
+function resolveConfiguredWorkerUrl(raw?: string): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (/^(MY_|YOUR_|REPLACE_|<)/i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    if (parsed.hostname === '169.254.169.254') return null;
+    return trimmed.replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function getCvWorkerHeaders(): Record<string, string> {
+  const apiKey = process.env.CV_SERVICE_API_KEY?.trim();
+  return apiKey ? { 'X-API-Key': apiKey } : {};
+}
+
+let cachedFfmpegBin: string | null | undefined;
+function resolveFfmpegExecutable(): string | null {
+  if (cachedFfmpegBin !== undefined) return cachedFfmpegBin;
+  const envPath = process.env.FFMPEG_PATH?.trim();
+  if (envPath && fs.existsSync(envPath)) {
+    cachedFfmpegBin = envPath;
+    return cachedFfmpegBin;
+  }
+  const imageioBinDirs = [
+    path.resolve(__dirname, 'cv_worker', '.venv', 'lib', 'site-packages', 'imageio_ffmpeg', 'binaries'),
+    path.resolve(__dirname, 'cv_worker', '.venv', 'Lib', 'site-packages', 'imageio_ffmpeg', 'binaries'),
+  ];
+  for (const dir of imageioBinDirs) {
+    if (fs.existsSync(dir)) {
+      const files = fs.readdirSync(dir).filter((f) => f.startsWith('ffmpeg'));
+      if (files.length > 0) {
+        cachedFfmpegBin = path.join(dir, files[0]);
+        return cachedFfmpegBin;
+      }
+    }
+  }
+  cachedFfmpegBin = 'ffmpeg';
+  return cachedFfmpegBin;
+}
+
+function parseFfmpegInspectStderr(stderr: string): {
+  valid: boolean;
+  width: number;
+  height: number;
+  fps: number;
+  durationSec: number;
+} {
+  const dimMatch = stderr.match(/Stream #0:\d+[^\n]*Video:[^\n]*?(\d{2,5})x(\d{2,5})/i);
+  if (!dimMatch) {
+    return { valid: false, width: 0, height: 0, fps: 0, durationSec: 0 };
+  }
+  const width = Number(dimMatch[1]);
+  const height = Number(dimMatch[2]);
+  const fpsMatch = stderr.match(/(\d+(?:\.\d+)?)\s*(?:fps|tbr)/i);
+  const fps = fpsMatch ? Number(Math.min(240, Math.max(1, Number(fpsMatch[1]))).toFixed(2)) : 25;
+  const durMatch = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
+  let durationSec = 0;
+  if (durMatch) {
+    durationSec = Number(
+      (Number(durMatch[1]) * 3600 + Number(durMatch[2]) * 60 + Number(durMatch[3])).toFixed(2)
+    );
+  }
+  return { valid: width > 0 && height > 0, width, height, fps, durationSec };
+}
+
 // --- Real Video Probing & Thumbnail Generation via ffprobe / ffmpeg ---
 interface ProbedVideoMeta {
   valid: boolean;
@@ -344,6 +548,13 @@ interface ProbedVideoMeta {
 }
 
 async function probeAndThumbnailVideo(filePath: string, fileName: string): Promise<ProbedVideoMeta> {
+  const ffmpegExe = resolveFfmpegExecutable() || 'ffmpeg';
+  let width = 0;
+  let height = 0;
+  let fps = 25;
+  let durationSec = 0;
+  let valid = false;
+
   try {
     const { stdout } = await execFileAsync(
       'ffprobe',
@@ -372,70 +583,40 @@ async function probeAndThumbnailVideo(filePath: string, fileName: string): Promi
       format?: { duration?: string };
     };
     const stream = parsed.streams?.[0];
-    if (!stream || !stream.width || !stream.height) {
-      return {
-        valid: false,
-        durationSec: 0,
-        width: 0,
-        height: 0,
-        fps: 0,
-        posterUrl: null,
-        error: 'Uploaded file does not contain a readable video stream.',
-      };
-    }
-
-    let fps = 25;
-    if (stream.r_frame_rate && stream.r_frame_rate.includes('/')) {
-      const [num, den] = stream.r_frame_rate.split('/').map(Number);
-      if (num > 0 && den > 0) {
-        fps = Number(Math.min(240, Math.max(1, num / den)).toFixed(2));
+    if (stream && stream.width && stream.height) {
+      width = Number(stream.width);
+      height = Number(stream.height);
+      if (stream.r_frame_rate && stream.r_frame_rate.includes('/')) {
+        const [num, den] = stream.r_frame_rate.split('/').map(Number);
+        if (num > 0 && den > 0) {
+          fps = Number(Math.min(240, Math.max(1, num / den)).toFixed(2));
+        }
       }
+      const rawDur = Number(parsed.format?.duration ?? stream.duration ?? 0);
+      durationSec = Number.isFinite(rawDur) && rawDur > 0 ? Number(rawDur.toFixed(2)) : 0;
+      valid = true;
     }
-    const rawDur = Number(parsed.format?.duration ?? stream.duration ?? 0);
-    const durationSec = Number.isFinite(rawDur) && rawDur > 0 ? Number(rawDur.toFixed(2)) : 0;
-
-    // Extract a real thumbnail JPEG using ffmpeg
-    const baseName = path.parse(fileName).name;
-    const thumbFileName = `${baseName}.jpg`;
-    const thumbPath = path.resolve(THUMBNAILS_DIR, thumbFileName);
-    const seekSec = durationSec > 1.2 ? '0.5' : '0';
-    let posterUrl: string | null = null;
-    try {
-      await execFileAsync(
-        'ffmpeg',
-        [
-          '-y',
-          '-ss',
-          seekSec,
-          '-i',
-          filePath,
-          '-frames:v',
-          '1',
-          '-vf',
-          'scale=640:-2',
-          '-q:v',
-          '4',
-          thumbPath,
-        ],
-        { timeout: 15000 }
-      );
-      if (fs.existsSync(thumbPath) && fs.statSync(thumbPath).size > 0) {
-        posterUrl = `/api/uploads/thumbnails/${encodeURIComponent(thumbFileName)}`;
-      }
-    } catch {
-      // Non-fatal: video is still valid even if thumbnail extraction fails
-      posterUrl = null;
-    }
-
-    return {
-      valid: true,
-      durationSec,
-      width: Number(stream.width),
-      height: Number(stream.height),
-      fps,
-      posterUrl,
-    };
   } catch {
+    // Fallback to ffmpeg -i inspection when ffprobe binary is not installed separately
+    try {
+      await execFileAsync(ffmpegExe, ['-hide_banner', '-i', filePath], { timeout: 15000 });
+    } catch (ffErr: unknown) {
+      const stderr =
+        ffErr && typeof ffErr === 'object' && 'stderr' in ffErr
+          ? String((ffErr as { stderr?: unknown }).stderr || '')
+          : '';
+      const inspected = parseFfmpegInspectStderr(stderr);
+      if (inspected.valid) {
+        valid = true;
+        width = inspected.width;
+        height = inspected.height;
+        fps = inspected.fps;
+        durationSec = inspected.durationSec;
+      }
+    }
+  }
+
+  if (!valid || !width || !height) {
     return {
       valid: false,
       durationSec: 0,
@@ -443,9 +624,90 @@ async function probeAndThumbnailVideo(filePath: string, fileName: string): Promi
       height: 0,
       fps: 0,
       posterUrl: null,
-      error: 'Uploaded file is corrupted, truncated, or uses an unreadable codec.',
+      error: 'Uploaded file is corrupted, truncated, or does not contain a readable video stream.',
     };
   }
+
+  const baseName = path.parse(fileName).name;
+  const thumbFileName = `${baseName}.jpg`;
+  const thumbPath = path.resolve(storageProvider.getDirs().evidenceScreenshots, thumbFileName);
+  const seekSec = durationSec > 1.2 ? '0.5' : '0';
+  let posterUrl: string | null = null;
+  try {
+    await execFileAsync(
+      ffmpegExe,
+      [
+        '-y',
+        '-ss',
+        seekSec,
+        '-i',
+        filePath,
+        '-frames:v',
+        '1',
+        '-vf',
+        'scale=640:-2',
+        '-q:v',
+        '4',
+        thumbPath,
+      ],
+      { timeout: 15000 }
+    );
+    if (fs.existsSync(thumbPath) && fs.statSync(thumbPath).size > 0) {
+      posterUrl = `/api/uploads/thumbnails/${encodeURIComponent(thumbFileName)}`;
+    }
+  } catch {
+    posterUrl = null;
+  }
+
+  return {
+    valid: true,
+    durationSec,
+    width,
+    height,
+    fps,
+    posterUrl,
+  };
+}
+
+async function extractIncidentScreenshot(
+  videoPath: string,
+  timestampSec: number,
+  targetFileName: string
+): Promise<{ fileName: string; fullPath: string; url: string } | null> {
+  const ffmpegExe = resolveFfmpegExecutable() || 'ffmpeg';
+  const safeName = targetFileName.replace(/[^a-zA-Z0-9_.\-]/g, '_');
+  const fullPath = path.resolve(storageProvider.getDirs().evidenceScreenshots, safeName);
+  const seek = Math.max(0, Number.isFinite(timestampSec) ? timestampSec : 0).toFixed(2);
+  try {
+    await execFileAsync(
+      ffmpegExe,
+      [
+        '-y',
+        '-ss',
+        seek,
+        '-i',
+        videoPath,
+        '-frames:v',
+        '1',
+        '-vf',
+        'scale=960:-2',
+        '-q:v',
+        '3',
+        fullPath,
+      ],
+      { timeout: 15000 }
+    );
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).size > 0) {
+      return {
+        fileName: safeName,
+        fullPath,
+        url: `/api/evidence/screenshots/${encodeURIComponent(safeName)}`,
+      };
+    }
+  } catch {
+    // Non-fatal if frame extraction fails
+  }
+  return null;
 }
 
 // Generate a real, playable 4-second MP4 sample clip using ffmpeg (strictly for Demo Mode testing)
@@ -454,9 +716,10 @@ async function ensureDemoSampleClip(): Promise<string | null> {
   if (fs.existsSync(samplePath) && fs.statSync(samplePath).size > 4096) {
     return samplePath;
   }
+  const ffmpegExe = resolveFfmpegExecutable() || 'ffmpeg';
   try {
     await execFileAsync(
-      'ffmpeg',
+      ffmpegExe,
       [
         '-y',
         '-f',
@@ -479,10 +742,10 @@ async function ensureDemoSampleClip(): Promise<string | null> {
   }
 }
 
-// --- Gemini AI Video Analysis Health Probe (cached 10 seconds) ---
+// --- CV Worker & Gemini AI Health Probe (cached 10 seconds) ---
 interface AiVideoHealthSnapshot {
   status: 'available' | 'unavailable' | 'not_configured';
-  mode: 'GEMINI_AI' | 'UNAVAILABLE';
+  mode: 'CV_SERVICE' | 'GEMINI_AI' | 'UNAVAILABLE';
   externalWorkerConfigured: boolean;
   workerReachable: boolean;
   rtspIngestionReady: boolean;
@@ -500,6 +763,94 @@ interface AiVideoHealthSnapshot {
 
 let cachedAiHealth: AiVideoHealthSnapshot | null = null;
 let aiHealthCacheTime = 0;
+let cachedCvWorkerHealth: AiVideoHealthSnapshot | null = null;
+let cvWorkerCacheTime = 0;
+
+async function probeCvWorkerHealth(forceRefresh = false): Promise<AiVideoHealthSnapshot> {
+  const now = Date.now();
+  if (!forceRefresh && cachedCvWorkerHealth && now - cvWorkerCacheTime < 10000) {
+    return cachedCvWorkerHealth;
+  }
+
+  const cvUrl = resolveConfiguredWorkerUrl(process.env.CV_SERVICE_URL);
+  const supportedFormats = ['video/mp4', 'video/quicktime', 'video/webm'];
+  if (!cvUrl) {
+    cachedCvWorkerHealth = {
+      status: 'not_configured',
+      mode: 'UNAVAILABLE',
+      externalWorkerConfigured: false,
+      workerReachable: false,
+      rtspIngestionReady: false,
+      modelVersion: null,
+      tracker: null,
+      device: null,
+      sampleFps: null,
+      classes: null,
+      asyncJobsSupported: true,
+      supportedFormats,
+      latencyMs: null,
+      message: 'Python YOLOv8 + ByteTrack worker (CV_SERVICE_URL) is not configured.',
+      checkedAt: new Date().toISOString(),
+    };
+    cvWorkerCacheTime = now;
+    return cachedCvWorkerHealth;
+  }
+
+  const t0 = Date.now();
+  try {
+    const resp = await fetch(`${cvUrl}/health`, {
+      headers: getCvWorkerHeaders(),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const data = (await resp.json()) as {
+      model?: string;
+      tracker?: string;
+      device?: string;
+      classes?: string[];
+      supported_formats?: string[];
+    };
+    cachedCvWorkerHealth = {
+      status: 'available',
+      mode: 'CV_SERVICE',
+      externalWorkerConfigured: true,
+      workerReachable: true,
+      rtspIngestionReady: false,
+      modelVersion: data.model || 'YOLOv8 (yolov8n)',
+      tracker: data.tracker || 'bytetrack.yaml',
+      device: data.device || 'cpu',
+      sampleFps: null,
+      classes: data.classes || ['person', 'bicycle', 'car', 'motorcycle', 'bus', 'truck'],
+      asyncJobsSupported: true,
+      supportedFormats: data.supported_formats || supportedFormats,
+      latencyMs: Date.now() - t0,
+      message: `Python CV worker connected (${data.model || 'YOLOv8'} + ${data.tracker || 'bytetrack.yaml'} on ${data.device || 'cpu'}).`,
+      checkedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    cachedCvWorkerHealth = {
+      status: 'unavailable',
+      mode: 'UNAVAILABLE',
+      externalWorkerConfigured: true,
+      workerReachable: false,
+      rtspIngestionReady: false,
+      modelVersion: 'YOLOv8 + ByteTrack',
+      tracker: 'bytetrack.yaml',
+      device: null,
+      sampleFps: null,
+      classes: null,
+      asyncJobsSupported: true,
+      supportedFormats,
+      latencyMs: Date.now() - t0,
+      message: `Python CV worker at ${cvUrl} is unreachable (${err instanceof Error ? err.message : 'connection error'}). Start cv_worker before running CV analysis.`,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+  cvWorkerCacheTime = now;
+  return cachedCvWorkerHealth;
+}
 
 async function probeGeminiVideoHealth(forceRefresh = false): Promise<AiVideoHealthSnapshot> {
   const now = Date.now();
@@ -525,7 +876,7 @@ async function probeGeminiVideoHealth(forceRefresh = false): Promise<AiVideoHeal
       supportedFormats,
       latencyMs: null,
       message:
-        'GEMINI_API_KEY is not configured on the server. Videos can still be uploaded and stored, and AI analysis can be retried once GEMINI_API_KEY is set.',
+        'GEMINI_API_KEY is not configured on the server. CV detection works independently; set GEMINI_API_KEY to enable AI explanations and Gemini video mode.',
       checkedAt: new Date().toISOString(),
     };
     aiHealthCacheTime = now;
@@ -538,7 +889,6 @@ async function probeGeminiVideoHealth(forceRefresh = false): Promise<AiVideoHeal
 
   const t0 = Date.now();
   try {
-    // Lightweight server-side connectivity check
     if (forceRefresh) {
       await ai.files.list({ config: { pageSize: 1 } });
     }
@@ -557,7 +907,7 @@ async function probeGeminiVideoHealth(forceRefresh = false): Promise<AiVideoHeal
       asyncJobsSupported: true,
       supportedFormats,
       latencyMs,
-      message: `Optimized two-stage Gemini video analysis (${GEMINI_FAST_SCAN_MODEL} Fast Scan + selective ${GEMINI_DETAILED_MODEL} Detailed) is ready on the backend.`,
+      message: `Two-stage Gemini AI (${GEMINI_FAST_SCAN_MODEL} + ${GEMINI_DETAILED_MODEL}) is ready.`,
       checkedAt: new Date().toISOString(),
     };
   } catch (err) {
@@ -626,6 +976,10 @@ interface ServerJob {
   analysisMode: 'REAL' | 'DEMO_SAMPLE';
   analysisQuality: AnalysisQualityMode;
   forceRefresh?: boolean;
+  pyJobId?: string;
+  cvConfig?: CvAnalysisOptions;
+  calibration?: CameraCalibrationConfig;
+  includeGeminiSummary?: boolean;
   status:
     | 'Queued'
     | 'Preparing Video'
@@ -653,24 +1007,18 @@ interface ServerJob {
   warnings: string[];
   errorMessage?: string;
   resultPayload?: {
-    videoMetadata?: {
-      fps: number;
-      width: number;
-      height: number;
-      resolution: string;
-      duration: number;
-    };
+    annotatedVideoUrl?: string;
+    calibration?: CalibrationValidationResult;
+    cvConfig?: CvAnalysisOptions;
+    videoMetadata?: CvVideoMetadata;
     geminiAnalysis?: GeminiVideoAnalysis;
-    detectionsSummary?: {
-      total_detections: number;
-      by_class: Record<string, number>;
-    };
-    tracks: unknown[];
-    conflicts: unknown[];
-    thresholds?: Record<string, unknown>;
-    detections: unknown[];
-    trajectories: unknown[];
-    events: unknown[];
+    detectionsSummary?: CvDetectionsSummary;
+    tracks: CvTrackRecord[];
+    conflicts: CvConflictRecord[];
+    thresholds?: CvThresholds;
+    detections: FrameDetection[];
+    trajectories: TrackedTrajectory[];
+    events: ConflictEvent[];
   };
   createdAt: string;
   updatedAt: string;
@@ -694,9 +1042,9 @@ interface CachedVideoAnalysisEntry {
   cachedAt: string;
 }
 
-const JOBS_FILE = path.resolve(UPLOADS_DIR, 'jobs.json');
-const FILE_OWNERS_FILE = path.resolve(UPLOADS_DIR, 'file_owners.json');
-const ANALYSIS_CACHE_FILE = path.resolve(UPLOADS_DIR, 'analysis_cache.json');
+const JOBS_FILE = path.resolve(storageProvider.getDirs().database, 'jobs_snapshot.json');
+const FILE_OWNERS_FILE = path.resolve(storageProvider.getDirs().database, 'file_owners.json');
+const ANALYSIS_CACHE_FILE = path.resolve(storageProvider.getDirs().database, 'analysis_cache.json');
 const jobStore = new Map<string, ServerJob>();
 const fileOwnerMap = new Map<string, string>();
 const analysisCache = new Map<string, CachedVideoAnalysisEntry>();
@@ -761,7 +1109,7 @@ function loadPersistedState() {
   }
 }
 
-function persistJobsSnapshot() {
+function persistJobsSnapshot(specificJobId?: string) {
   try {
     const compact = Array.from(jobStore.values())
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -770,6 +1118,52 @@ function persistJobsSnapshot() {
     fs.writeFileSync(JOBS_FILE, JSON.stringify(compact, null, 2), 'utf8');
   } catch {
     // Non-fatal
+  }
+  if (specificJobId) {
+    const job = jobStore.get(specificJobId);
+    if (job) {
+      syncJobToSqlite(job);
+    }
+  }
+}
+
+function syncJobToSqlite(job: ServerJob) {
+  try {
+    // Only persist into SQLite processing_jobs when video & owner rows exist in SQLite (non-demo or saved demo)
+    const videoExists = sqliteDb.getVideoById(job.videoId);
+    if (!videoExists) return;
+    sqliteDb.upsertProcessingJob({
+      id: job.id,
+      videoId: job.videoId,
+      projectId: job.projectId,
+      locationId: job.locationId,
+      ownerId: job.ownerId,
+      fileUrl: job.fileUrl,
+      durationSec: job.durationSec,
+      occurredAtIso: job.occurredAtIso,
+      status: job.status,
+      progress: job.progress,
+      stageMessage: job.stageMessage,
+      engineMode: job.engineMode,
+      analysisQuality: job.analysisQuality,
+      modelVersion: job.modelVersion,
+      analyzedFrames: job.analyzedFrames,
+      processingTimeMs: job.processingTimeMs,
+      detectedObjectCount: job.detectedObjectCount,
+      trackingCount: job.trackingCount,
+      conflictCount: job.conflictCount,
+      warnings: job.warnings,
+      configJson: job.cvConfig,
+      calibrationJson: job.calibration,
+      timingsJson: job.timings,
+      includeGeminiSummary: job.includeGeminiSummary,
+      errorMessage: job.errorMessage,
+      createdAt: job.createdAt,
+      completedAt: ['Completed', 'Failed', 'Cancelled'].includes(job.status) ? job.updatedAt : undefined,
+      updatedAt: job.updatedAt,
+    });
+  } catch {
+    // Non-fatal if SQLite row constraints defer until video record creation
   }
 }
 
@@ -809,12 +1203,11 @@ loadPersistedState();
 function resolveUploadedFilePath(fileUrl: string): { fileName: string; fullPath: string } | null {
   const prefix = '/api/uploads/files/';
   if (!fileUrl.startsWith(prefix)) return null;
-  const rawName = decodeURIComponent(fileUrl.slice(prefix.length));
+  const rawName = decodeURIComponent(fileUrl.slice(prefix.length).split('?')[0]);
   const safeName = path.basename(rawName);
-  if (!/^rs_[a-zA-Z0-9_]+\.(mp4|mov|webm)$/.test(safeName)) return null;
-  const resolved = path.resolve(UPLOADS_DIR, safeName);
-  if (!resolved.startsWith(UPLOADS_DIR + path.sep)) return null;
-  if (!fs.existsSync(resolved)) return null;
+  if (!/^[a-zA-Z0-9._\-]+\.(mp4|mov|webm|avi)$/i.test(safeName)) return null;
+  const resolved = storageProvider.resolveOriginalVideo(safeName);
+  if (!resolved) return null;
   return { fileName: safeName, fullPath: resolved };
 }
 
@@ -1056,10 +1449,11 @@ async function extractSampledFrames(
   widthPx: number,
   jpegQuality: number
 ): Promise<SampledFramePayload[]> {
+  const ffmpegExe = resolveFfmpegExecutable() || 'ffmpeg';
   const rawFrames = await runWithBoundedConcurrency(timestampsSec, 4, async (ts) => {
     try {
       const { stdout } = await execFileAsync(
-        'ffmpeg',
+        ffmpegExe,
         [
           '-hide_banner',
           '-loglevel',
@@ -1157,9 +1551,549 @@ function buildFrameParts(frames: SampledFramePayload[], prompt: string) {
   return { parts };
 }
 
-function executeJobAsync(jobId: string) {
+async function generateGroundedGeminiSummaryFromCv(params: {
+  videoMetadata: CvVideoMetadata;
+  detectionsSummary: CvDetectionsSummary;
+  tracks: CvTrackRecord[];
+  conflicts: CvConflictRecord[];
+  calibration?: CalibrationValidationResult;
+}): Promise<GeminiVideoAnalysis | undefined> {
+  const ai = getGeminiClient();
+  if (!ai) return undefined;
+
+  const compactPayload = {
+    video_metadata: params.videoMetadata,
+    calibration: params.calibration
+      ? {
+          mode: params.calibration.mode,
+          quality: params.calibration.quality_label,
+          reprojection_error_m: params.calibration.reprojection_error_m,
+        }
+      : { mode: 'uncalibrated_pixel' },
+    detections_summary: params.detectionsSummary,
+    sample_tracks: params.tracks.slice(0, 25).map((t) => ({
+      id: t.id,
+      class: t.class,
+      avg_confidence: t.avg_confidence,
+      speed_px_per_s: t.speed_px_per_s,
+      speed_m_per_s: t.speed_m_per_s ?? null,
+      direction_label: t.direction_label,
+    })),
+    conflicts: params.conflicts.slice(0, 25).map((c) => ({
+      id: c.id,
+      track_a: c.track_a,
+      track_b: c.track_b,
+      types: c.types,
+      conflict_type: c.conflict_type,
+      timestamp_sec: c.timestamp,
+      ttc_s: c.ttc,
+      pet_s: c.pet,
+      severity: c.severity,
+      measurement_mode: c.measurement_mode,
+      explanation: c.evidence?.explanation,
+    })),
+  };
+
+  const prompt = [
+    'Interpret this verified YOLOv8 + ByteTrack computer vision analysis output for road-safety authorities.',
+    'STRICT RULES:',
+    '1. NEVER invent tracking IDs, bounding boxes, TTC, PET, or events not present in the JSON below.',
+    '2. NEVER alter any measured numeric value.',
+    '3. Clearly distinguish measured computer-vision observations from engineering recommendations and state uncertainty/calibration status.',
+    JSON.stringify(compactPayload, null, 2),
+  ].join('\n');
+
+  const response = await callGeminiWithBackoff(
+    'Gemini CV Explanation Summary',
+    30000,
+    async () =>
+      ai.models.generateContent({
+        model: GEMINI_DETAILED_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_VIDEO_RESPONSE_SCHEMA,
+        },
+      }),
+    1
+  );
+
+  return validateAndNormalizeGeminiAnalysis(response.text, {
+    durationSec: params.videoMetadata.duration,
+    modelVersion: `${GEMINI_DETAILED_MODEL} (CV Grounded)`,
+  });
+}
+
+async function executeCvServiceJobAsync(jobId: string): Promise<void> {
   const startedAt = Date.now();
-  setTimeout(async () => {
+  await (async () => {
+    const current = jobStore.get(jobId);
+    if (!current || current.status === 'Cancelled') return;
+
+    current.status = 'Preparing Video';
+    current.progress = 6;
+    current.stageMessage = 'Checking local video & Python YOLOv8+ByteTrack CV worker...';
+    current.errorMessage = undefined;
+    current.warnings = [];
+    current.updatedAt = new Date().toISOString();
+    persistJobsSnapshot(jobId);
+
+    const cvUrl = resolveConfiguredWorkerUrl(process.env.CV_SERVICE_URL);
+    try {
+      if (!cvUrl) {
+        throw new Error(
+          'Python CV Worker (CV_SERVICE_URL) is not configured on the Express server. Set CV_SERVICE_URL in .env and start cv_worker.'
+        );
+      }
+
+      const localFile = resolveUploadedFilePath(current.fileUrl);
+      if (!localFile) {
+        throw new Error('Uploaded video file could not be located on server storage.');
+      }
+
+      const stat = await fs.promises.stat(localFile.fullPath);
+      if (stat.size <= 0) {
+        throw new Error('Uploaded video file is empty.');
+      }
+
+      const spaceCheck = await storageProvider.hasSufficientSpace(
+        Math.max(stat.size * 2, 150 * 1024 * 1024)
+      );
+      if (!spaceCheck.ok) {
+        throw new Error(
+          spaceCheck.reason ||
+            'Insufficient free disk space to run video processing and save annotated output.'
+        );
+      }
+
+      const prepStart = Date.now();
+      const probe = await probeAndThumbnailVideo(localFile.fullPath, localFile.fileName);
+      if (!probe.valid) {
+        throw new Error(probe.error || 'Stored video file could not be decoded.');
+      }
+
+      const cfg = current.cvConfig || {
+        confThreshold: 0.3,
+        iouThreshold: 0.45,
+        minTrackLength: 10,
+        sampleStride: current.analysisQuality === 'fast' ? 2 : 1,
+        targetWidth: current.analysisQuality === 'detailed' ? 1280 : 960,
+        drawTrajectories: true,
+      };
+      const userAppCfg = sqliteDb.getAppSettings(current.ownerId);
+
+      const workerConfig = {
+        conf_threshold: cfg.confThreshold ?? 0.3,
+        iou_threshold: cfg.iouThreshold ?? 0.45,
+        min_track_length: cfg.minTrackLength ?? 10,
+        sample_stride: cfg.sampleStride ?? 1,
+        target_width: cfg.targetWidth ?? 1280,
+        draw_trajectories: cfg.drawTrajectories ?? true,
+        device: userAppCfg.processingDevice,
+        calibration: current.calibration || cfg.calibration || { mode: 'uncalibrated', point_pairs: [] },
+      };
+
+      const fileBytes = await fs.promises.readFile(localFile.fullPath);
+      const ext = path.extname(localFile.fileName).toLowerCase();
+      const mime =
+        ext === '.mov' ? 'video/quicktime' : ext === '.webm' ? 'video/webm' : 'video/mp4';
+
+      const form = new FormData();
+      form.append('video', new Blob([fileBytes], { type: mime }), localFile.fileName);
+      form.append('config_json', JSON.stringify(workerConfig));
+
+      current.status = 'Processing';
+      current.progress = 12;
+      current.stageMessage = 'Submitting video to Python YOLOv8 + ByteTrack CV worker...';
+      current.updatedAt = new Date().toISOString();
+      persistJobsSnapshot();
+
+      const submitResp = await fetch(`${cvUrl}/analyze`, {
+        method: 'POST',
+        headers: getCvWorkerHeaders(),
+        body: form,
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!submitResp.ok) {
+        const errText = await submitResp.text().catch(() => '');
+        throw new Error(
+          `CV worker rejected analysis request (HTTP ${submitResp.status}): ${errText.slice(0, 200)}`
+        );
+      }
+
+      const submitted = (await submitResp.json()) as { job_id: string };
+      current.pyJobId = submitted.job_id;
+      current.stageMessage = 'CV worker processing frames with YOLOv8 + ByteTrack...';
+      current.updatedAt = new Date().toISOString();
+      persistJobsSnapshot();
+
+      const deadline = Date.now() + CV_SERVICE_TIMEOUT_MS;
+      while (Date.now() < deadline) {
+        const live = jobStore.get(jobId);
+        if (!live || live.status === 'Cancelled') {
+          await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
+            method: 'POST',
+            headers: getCvWorkerHeaders(),
+            signal: AbortSignal.timeout(5000),
+          }).catch(() => {});
+          return;
+        }
+
+        await new Promise((r) => setTimeout(r, 750));
+
+        const statusResp = await fetch(
+          `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}`,
+          {
+            headers: getCvWorkerHeaders(),
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+        if (!statusResp.ok) {
+          throw new Error(`Lost connection to CV worker job status (HTTP ${statusResp.status}).`);
+        }
+        const pyJob = (await statusResp.json()) as {
+          status: string;
+          progress: number;
+          stage_message: string;
+          processed_frames: number;
+          error?: string;
+        };
+
+        live.progress = Math.min(88, Math.max(12, Math.round(pyJob.progress * 0.85)));
+        live.stageMessage = pyJob.stage_message || 'Running YOLOv8 + ByteTrack inference...';
+        live.analyzedFrames = pyJob.processed_frames || live.analyzedFrames;
+        live.updatedAt = new Date().toISOString();
+        persistJobsSnapshot();
+
+        if (pyJob.status === 'completed') break;
+        if (pyJob.status === 'failed') {
+          throw new Error(pyJob.error || 'Python CV worker failed while processing video.');
+        }
+        if (pyJob.status === 'cancelled') {
+          live.status = 'Cancelled';
+          live.stageMessage = 'Cancelled in CV worker.';
+          live.updatedAt = new Date().toISOString();
+          persistJobsSnapshot();
+          return;
+        }
+      }
+
+      const afterPoll = jobStore.get(jobId);
+      if (!afterPoll || afterPoll.status === 'Cancelled') return;
+      if (Date.now() >= deadline) {
+        throw new Error(`CV worker timed out after ${Math.round(CV_SERVICE_TIMEOUT_MS / 1000)}s.`);
+      }
+
+      afterPoll.status = 'Saving Results';
+      afterPoll.progress = 90;
+      afterPoll.stageMessage = 'Fetching tracks, conflicts, and annotated video from CV worker...';
+      afterPoll.updatedAt = new Date().toISOString();
+      persistJobsSnapshot();
+
+      const resResp = await fetch(
+        `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/result`,
+        {
+          headers: getCvWorkerHeaders(),
+          signal: AbortSignal.timeout(30000),
+        }
+      );
+      if (!resResp.ok) {
+        throw new Error(`Unable to fetch CV analysis result (HTTP ${resResp.status}).`);
+      }
+
+      const cvResult = (await resResp.json()) as {
+        model_version: string;
+        tracker: string;
+        video_metadata: CvVideoMetadata;
+        calibration: CalibrationValidationResult;
+        detections_summary: CvDetectionsSummary;
+        tracks: CvTrackRecord[];
+        detections: FrameDetection[];
+        trajectories: TrackedTrajectory[];
+        conflicts: CvConflictRecord[];
+        thresholds: CvThresholds;
+        processing_time_ms: number;
+        warnings: string[];
+        annotated_video_ready: boolean;
+      };
+
+      let annotatedVideoUrl: string | undefined;
+      let annotatedVideoPath: string | undefined;
+      if (cvResult.annotated_video_ready) {
+        try {
+          const vidResp = await fetch(
+            `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/annotated-video`,
+            {
+              headers: getCvWorkerHeaders(),
+              signal: AbortSignal.timeout(60000),
+            }
+          );
+          if (vidResp.ok) {
+            const buf = Buffer.from(await vidResp.arrayBuffer());
+            if (buf.length > 1024) {
+              const savedProc = await storageProvider.saveProcessedVideo(afterPoll.videoId, buf);
+              annotatedVideoPath = savedProc.fullPath;
+              annotatedVideoUrl = `/api/uploads/annotated/${encodeURIComponent(savedProc.fileName)}`;
+            }
+          }
+        } catch (annErr) {
+          structuredLog('WARN', 'cv_annotated_video_fetch_failed', {
+            jobId,
+            error: annErr instanceof Error ? annErr.message : String(annErr),
+          });
+        }
+      }
+
+      // Clean up temporary Python CV worker job artifacts after saving permanent annotated MP4
+      await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/files`, {
+        method: 'DELETE',
+        headers: getCvWorkerHeaders(),
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => {});
+
+      const effectiveFps = cvResult.video_metadata?.fps || probe.fps || 25;
+      const effectiveDuration = cvResult.video_metadata?.duration || probe.durationSec || 0;
+      afterPoll.durationSec = effectiveDuration;
+
+      const conflictEvents = mapCvConflictsToConflictEvents({
+        conflicts: cvResult.conflicts || [],
+        videoId: afterPoll.videoId,
+        projectId: afterPoll.projectId,
+        locationId: afterPoll.locationId,
+        ownerId: afterPoll.ownerId,
+        fps: effectiveFps,
+        occurredAtIso: afterPoll.occurredAtIso,
+      });
+
+      // Extract real incident screenshots into ROADSHADOW_DATA/evidence/screenshots/ linked to conflicts
+      const screenshotTargetPath =
+        annotatedVideoPath && fs.existsSync(annotatedVideoPath)
+          ? annotatedVideoPath
+          : localFile.fullPath;
+      for (let idx = 0; idx < Math.min(12, conflictEvents.length); idx += 1) {
+        const ev = conflictEvents[idx];
+        const shot = await extractIncidentScreenshot(
+          screenshotTargetPath,
+          ev.timestampSec,
+          `ev_${afterPoll.videoId}_${idx + 1}.jpg`
+        );
+        if (shot) {
+          const mutableEv = ev as unknown as Record<string, unknown>;
+          mutableEv.evidenceScreenshotPath = shot.fullPath;
+          mutableEv.evidenceScreenshotUrl = shot.url;
+        }
+      }
+
+      const warnings = [...(cvResult.warnings || [])];
+      let geminiSummary: GeminiVideoAnalysis | undefined;
+      if (afterPoll.includeGeminiSummary !== false && getGeminiClient()) {
+        try {
+          geminiSummary = await generateGroundedGeminiSummaryFromCv({
+            videoMetadata: cvResult.video_metadata,
+            detectionsSummary: cvResult.detections_summary,
+            tracks: cvResult.tracks || [],
+            conflicts: cvResult.conflicts || [],
+            calibration: cvResult.calibration,
+          });
+        } catch (gemErr) {
+          warnings.push(
+            `Gemini post-CV summary skipped (${gemErr instanceof Error ? gemErr.message.slice(0, 120) : 'unavailable'}); all CV tracks and TTC/PET metrics are preserved.`
+          );
+        }
+      }
+
+      const fullPayload = {
+        annotatedVideoUrl,
+        calibration: cvResult.calibration,
+        cvConfig: cfg,
+        videoMetadata: cvResult.video_metadata,
+        geminiAnalysis: geminiSummary,
+        detectionsSummary: cvResult.detections_summary,
+        tracks: cvResult.tracks || [],
+        conflicts: cvResult.conflicts || [],
+        thresholds: cvResult.thresholds,
+        detections: cvResult.detections || [],
+        trajectories: cvResult.trajectories || [],
+        events: conflictEvents,
+      };
+
+      // Persist complete un-truncated CV result on server disk for full reload without Firestore 1MB bloat
+      const safeVidKey = afterPoll.videoId.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const analysisJsonPath = path.resolve(ANALYSES_DIR, `${safeVidKey}.json`);
+      await fs.promises.writeFile(
+        analysisJsonPath,
+        JSON.stringify(
+          {
+            videoId: afterPoll.videoId,
+            projectId: afterPoll.projectId,
+            ownerId: afterPoll.ownerId,
+            jobId,
+            modelVersion: cvResult.model_version,
+            engineMode: 'CV_SERVICE',
+            ...fullPayload,
+            savedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
+
+      const totalMs = Date.now() - startedAt;
+      afterPoll.status = 'Completed';
+      afterPoll.progress = 100;
+      afterPoll.engineMode = 'CV_SERVICE';
+      afterPoll.modelVersion = cvResult.model_version || 'YOLOv8 + ByteTrack';
+      afterPoll.analyzedFrames = cvResult.video_metadata?.processed_frames ?? 0;
+      afterPoll.detectedObjectCount = cvResult.detections_summary?.total_detections ?? 0;
+      afterPoll.trackingCount = (cvResult.tracks || []).length;
+      afterPoll.conflictCount = conflictEvents.length;
+      afterPoll.processingTimeMs = totalMs;
+      afterPoll.warnings = warnings;
+      afterPoll.timings = {
+        preparationMs: Date.now() - prepStart,
+        fastScanMs: cvResult.processing_time_ms || totalMs,
+        detailedAnalysisMs: 0,
+        mergeMs: 0,
+        totalMs,
+        cacheHit: false,
+        framesAnalyzed: afterPoll.analyzedFrames,
+        segmentsTotal: 1,
+        segmentsCompleted: 1,
+        segmentsFailed: 0,
+        detailedMomentsRefined: 0,
+      };
+      afterPoll.resultPayload = fullPayload;
+      afterPoll.stageMessage = `Completed (${afterPoll.trackingCount} tracked road users · ${conflictEvents.length} conflict(s) · ${(totalMs / 1000).toFixed(1)}s).`;
+      afterPoll.updatedAt = new Date().toISOString();
+      persistJobsSnapshot(jobId);
+
+      // Persist directly to SQLite when video row exists (supports offline/headless queue completion & crash recovery)
+      if (sqliteDb.getVideoById(afterPoll.videoId)) {
+        sqliteDb.updateVideoStatusAndMedia(afterPoll.videoId, {
+          status: 'Completed',
+          annotatedVideoPath,
+          annotatedVideoUrl,
+          durationSec: effectiveDuration,
+          width: cvResult.video_metadata?.width ?? probe.width,
+          height: cvResult.video_metadata?.height ?? probe.height,
+          fps: effectiveFps,
+          errorMessage: null,
+        });
+        sqliteDb.saveVideoAnalysisAndConflicts({
+          videoId: afterPoll.videoId,
+          jobId,
+          projectId: afterPoll.projectId,
+          ownerId: afterPoll.ownerId,
+          modelVersion: afterPoll.modelVersion,
+          engineMode: 'CV_SERVICE',
+          calibration: cvResult.calibration,
+          cvConfig: cfg,
+          thresholds: cvResult.thresholds,
+          detectionsSummary: cvResult.detections_summary,
+          tracks: cvResult.tracks || [],
+          detections: cvResult.detections || [],
+          trajectories: cvResult.trajectories || [],
+          geminiAnalysis: geminiSummary,
+          events: conflictEvents as unknown as Array<Record<string, unknown>>,
+        });
+      }
+
+      structuredLog('INFO', 'cv_service_job_completed', {
+        jobId,
+        videoId: afterPoll.videoId,
+        pyJobId: submitted.job_id,
+        tracks: afterPoll.trackingCount,
+        detections: afterPoll.detectedObjectCount,
+        conflicts: afterPoll.conflictCount,
+        totalMs,
+      });
+    } catch (err) {
+      const target = jobStore.get(jobId);
+      if (!target || target.status === 'Cancelled') return;
+      target.status = 'Failed';
+      target.progress = 0;
+      target.stageMessage = 'Computer Vision processing failed.';
+      target.processingTimeMs = Date.now() - startedAt;
+      target.errorMessage =
+        err instanceof Error ? err.message : 'Unable to complete CV worker video analysis.';
+      target.updatedAt = new Date().toISOString();
+      persistJobsSnapshot(jobId);
+      if (sqliteDb.getVideoById(target.videoId)) {
+        sqliteDb.updateVideoStatusAndMedia(target.videoId, {
+          status: 'Failed',
+          errorMessage: target.errorMessage,
+        });
+      }
+      recordSystemError(`CV Job ${jobId}: ${target.errorMessage}`);
+      structuredLog('ERROR', 'cv_service_job_failed', {
+        jobId,
+        videoId: target.videoId,
+        error: target.errorMessage.slice(0, 300),
+      });
+    }
+  })();
+}
+
+// --- Sequential Local Processing Queue (1 active job by default to protect laptop CPU/RAM) ---
+const processingQueue: string[] = [];
+let activeQueueJobId: string | null = null;
+let queueDraining = false;
+
+function getQueueSummary() {
+  return {
+    mode: runtimeModes.processingMode,
+    maxConcurrent: 1,
+    activeJobId: activeQueueJobId,
+    queuedJobIds: processingQueue.filter((id) => {
+      const j = jobStore.get(id);
+      return j && j.status === 'Queued';
+    }),
+  };
+}
+
+async function drainProcessingQueue(): Promise<void> {
+  if (queueDraining || activeQueueJobId) return;
+  queueDraining = true;
+  try {
+    while (processingQueue.length > 0) {
+      const nextId = processingQueue.shift()!;
+      const job = jobStore.get(nextId);
+      if (!job || job.status !== 'Queued') continue;
+
+      activeQueueJobId = nextId;
+      syncJobToSqlite(job);
+      try {
+        if (job.engineMode === 'CV_SERVICE') {
+          await executeCvServiceJobAsync(nextId);
+        } else {
+          await executeJobAsync(nextId);
+        }
+      } finally {
+        activeQueueJobId = null;
+      }
+    }
+  } finally {
+    queueDraining = false;
+    if (processingQueue.length > 0 && !activeQueueJobId) {
+      setTimeout(() => void drainProcessingQueue(), 50);
+    }
+  }
+}
+
+function dispatchJobAsync(jobId: string) {
+  const job = jobStore.get(jobId);
+  if (!job) return;
+  if (!processingQueue.includes(jobId) && activeQueueJobId !== jobId) {
+    processingQueue.push(jobId);
+  }
+  syncJobToSqlite(job);
+  void drainProcessingQueue();
+}
+
+async function executeJobAsync(jobId: string): Promise<void> {
+  const startedAt = Date.now();
+  await (async () => {
     const current = jobStore.get(jobId);
     if (!current || current.status === 'Cancelled') return;
 
@@ -1778,7 +2712,32 @@ function executeJobAsync(jobId: string) {
         events: conflictEvents,
       };
       finalCheck.updatedAt = new Date().toISOString();
-      persistJobsSnapshot();
+      persistJobsSnapshot(jobId);
+
+      if (sqliteDb.getVideoById(finalCheck.videoId)) {
+        sqliteDb.updateVideoStatusAndMedia(finalCheck.videoId, {
+          status: 'Completed',
+          durationSec: effectiveDuration,
+          width: videoMetadata.width,
+          height: videoMetadata.height,
+          fps: videoMetadata.fps,
+          errorMessage: null,
+        });
+        sqliteDb.saveVideoAnalysisAndConflicts({
+          videoId: finalCheck.videoId,
+          jobId,
+          projectId: finalCheck.projectId,
+          ownerId: finalCheck.ownerId,
+          modelVersion: effectiveModelLabel,
+          engineMode: 'GEMINI_AI',
+          detectionsSummary,
+          tracks: [],
+          detections: [],
+          trajectories: [],
+          geminiAnalysis: mergedAnalysis,
+          events: conflictEvents as unknown as Array<Record<string, unknown>>,
+        });
+      }
 
       structuredLog('INFO', 'processing_job_completed', {
         jobId,
@@ -1800,37 +2759,161 @@ function executeJobAsync(jobId: string) {
       target.processingTimeMs = Date.now() - startedAt;
       target.errorMessage = classified.userMessage;
       target.updatedAt = new Date().toISOString();
-      persistJobsSnapshot();
+      persistJobsSnapshot(jobId);
+      if (sqliteDb.getVideoById(target.videoId)) {
+        sqliteDb.updateVideoStatusAndMedia(target.videoId, {
+          status: 'Failed',
+          errorMessage: target.errorMessage,
+        });
+      }
+      recordSystemError(`AI Job ${jobId}: ${target.errorMessage}`);
       structuredLog('ERROR', 'processing_job_failed', {
         jobId,
         videoId: target.videoId,
         error: err instanceof Error ? err.message.slice(0, 300) : 'gemini_analysis_failed',
       });
     }
-  }, 80);
+  })();
 }
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
-  app.use((req, _res, next) => {
+  // Clean up any leftover temporary staging files from prior interrupted uploads
+  await storageProvider.cleanupTemporaryFiles();
+  backupManager.startScheduledBackups();
+
+  // Recover any unfinished SQLite jobs from unexpected shutdown and resume sequential queue
+  const recoveredRows = sqliteDb.recoverInterruptedJobs();
+  for (const r of recoveredRows) {
+    const recoveredId = String(r.id);
+    const existing = jobStore.get(recoveredId);
+    const recoveredJob: ServerJob = existing
+      ? {
+          ...existing,
+          status: 'Queued',
+          progress: 5,
+          stageMessage: 'Recovered after unexpected restart; waiting in queue...',
+          updatedAt: new Date().toISOString(),
+        }
+      : {
+          id: recoveredId,
+          videoId: String(r.video_id),
+          projectId: String(r.project_id),
+          locationId: String(r.location_id || ''),
+          ownerId: String(r.owner_id),
+          fileUrl: String(r.file_url),
+          durationSec: Number(r.duration_sec || 0),
+          occurredAtIso: r.occurred_at_iso ? String(r.occurred_at_iso) : new Date().toISOString(),
+          analysisMode: 'REAL',
+          analysisQuality: normalizeQualityMode(r.analysis_quality),
+          engineMode: (String(r.engine_mode) === 'GEMINI_AI' ? 'GEMINI_AI' : 'CV_SERVICE') as
+            | 'CV_SERVICE'
+            | 'GEMINI_AI',
+          modelVersion: String(r.model_version || 'YOLOv8 + ByteTrack'),
+          includeGeminiSummary: Boolean(r.include_gemini_summary),
+          status: 'Queued',
+          progress: 5,
+          stageMessage: 'Recovered after unexpected restart; waiting in queue...',
+          analyzedFrames: Number(r.analyzed_frames || 0),
+          processingTimeMs: Number(r.processing_time_ms || 0),
+          detectedObjectCount: Number(r.detected_object_count || 0),
+          trackingCount: Number(r.tracking_count || 0),
+          conflictCount: Number(r.conflict_count || 0),
+          warnings: [],
+          createdAt: String(r.created_at),
+          updatedAt: new Date().toISOString(),
+        };
+    jobStore.set(recoveredId, recoveredJob);
+    dispatchJobAsync(recoveredId);
+  }
+
+  // Strict CORS origin validation (same-origin, local dev, and active Quick Tunnel only)
+  app.use(async (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      const tunnelState = await tunnelManager.getStatus();
+      const allowedOrigins = new Set<string>([
+        `http://localhost:${PORT}`,
+        `http://127.0.0.1:${PORT}`,
+      ]);
+      if (tunnelState.publicUrl) {
+        allowedOrigins.add(tunnelState.publicUrl);
+      }
+      if (process.env.APP_URL && /^https?:\/\//i.test(process.env.APP_URL)) {
+        allowedOrigins.add(process.env.APP_URL.replace(/\/$/, ''));
+      }
+      if (allowedOrigins.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization, X-Roadshadow-Demo-Mode, X-Roadshadow-Demo-Role'
+        );
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
       structuredLog('INFO', 'api_request', { method: req.method, path: req.path });
     }
     next();
   });
 
-  // --- Multer Video Upload Configuration ---
-  const ALLOWED_MIMES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
-  const ALLOWED_EXTS = new Set(['.mp4', '.mov', '.webm']);
+  // Block accidental HTTP exposure of database or internal backup files
+  app.use((req, res, next) => {
+    if (/\.(db|sqlite|db-wal|db-shm)$/i.test(req.path)) {
+      res.status(403).json({ error: 'Direct access to database files is forbidden.' });
+      return;
+    }
+    next();
+  });
+
+  app.use(
+    createWorkspaceRouter({
+      runtimeModes,
+      storageProvider,
+      sqliteDb,
+      backupManager,
+      tunnelManager,
+      requireAuth: requireAuth as any,
+      requireAuthOrMediaToken: requireAuthOrMediaToken as any,
+      createMediaToken,
+      getQueueSummary,
+      probeCvWorkerHealth: async (force?: boolean) =>
+        (await probeCvWorkerHealth(force)) as unknown as Record<string, unknown>,
+      recordSystemError,
+      getRecentSystemErrors: () => [...recentSystemErrors],
+    })
+  );
+
+  // --- Multer Video Upload Configuration (writes safely into ROADSHADOW_DATA/videos/temporary first) ---
+  const ALLOWED_MIMES = new Set([
+    'video/mp4',
+    'video/quicktime',
+    'video/webm',
+    'video/x-msvideo',
+    'video/avi',
+    'video/msvideo',
+    'application/octet-stream',
+  ]);
+  const ALLOWED_EXTS = new Set(['.mp4', '.mov', '.webm', '.avi']);
 
   const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+    destination: (_req, _file, cb) => {
+      const tempDir = storageProvider.getDirs().videosTemporary;
+      fs.mkdirSync(tempDir, { recursive: true });
+      cb(null, tempDir);
+    },
     filename: (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
       const safeExt = ALLOWED_EXTS.has(ext) ? ext : '.mp4';
-      const uniqueName = `rs_${Date.now()}_${crypto.randomBytes(8).toString('hex')}${safeExt}`;
+      const uniqueName = `tmp_${Date.now()}_${crypto.randomBytes(8).toString('hex')}${safeExt}`;
       cb(null, uniqueName);
     },
   });
@@ -1840,27 +2923,32 @@ async function startServer() {
     limits: { fileSize: MAX_UPLOAD_BYTES },
     fileFilter: (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
-      if (!ALLOWED_MIMES.has(file.mimetype) || !ALLOWED_EXTS.has(ext)) {
-        cb(new Error('Unsupported video format. Permitted formats: MP4, MOV, WebM.'));
+      if (!ALLOWED_EXTS.has(ext) || (file.mimetype && !ALLOWED_MIMES.has(file.mimetype))) {
+        cb(new Error('Unsupported video format. Permitted formats: MP4, MOV, WebM, AVI.'));
         return;
       }
       cb(null, true);
     },
   });
 
-  // --- System & Gemini AI Video Engine Health Check ---
+  // --- System, CV Worker & Gemini AI Video Engine Health Check ---
   app.get('/api/health', async (req, res) => {
     const force = req.query.refresh === '1';
-    const aiHealth = await probeGeminiVideoHealth(force);
-    const sumoConfigured = Boolean(resolveExternalServiceUrl(process.env.SUMO_SERVICE_URL));
+    const [cvHealth, aiHealth] = await Promise.all([
+      probeCvWorkerHealth(force),
+      probeGeminiVideoHealth(force),
+    ]);
+    const sumoConfigured = Boolean(resolveConfiguredWorkerUrl(process.env.SUMO_SERVICE_URL));
     const geminiConfigured = Boolean(
       process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
     );
+    const primaryAdapter = cvHealth.externalWorkerConfigured ? cvHealth : aiHealth;
     res.json({
       status: 'ok',
       service: 'ROADSHADOW 2.0 API',
       maxUploadMb: MAX_UPLOAD_MB,
-      cvAdapter: aiHealth,
+      cvAdapter: primaryAdapter,
+      cvWorker: cvHealth,
       aiVideoEngine: aiHealth,
       sumoAdapter: {
         configured: sumoConfigured,
@@ -1881,102 +2969,251 @@ async function startServer() {
     res.sendFile(samplePath);
   });
 
-  // --- Video Upload Endpoint with Real ffprobe Validation & Thumbnail Generation ---
+  // --- Video Upload Endpoint with Disk Space Check, Staging, ffprobe Validation, SHA-256 & Permanent Save ---
   app.post(
     '/api/uploads/video',
     requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    async (req, res, next) => {
+      const declaredLen = Number(req.headers['content-length'] || 0);
+      const check = await storageProvider.hasSufficientSpace(Math.max(declaredLen, 50 * 1024 * 1024));
+      if (!check.ok) {
+        res.status(507).json({ error: check.reason || 'Insufficient local disk space for upload.' });
+        return;
+      }
+      next();
+    },
     upload.single('video'),
     async (req, res) => {
       if (!req.file) {
         res.status(400).json({ error: 'No valid video file provided.' });
         return;
       }
+      const uploadHistoryId = `upl_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const caller = req.authContext!;
       if (req.file.size === 0) {
-        fs.unlink(req.file.path, () => {});
+        await fs.promises.unlink(req.file.path).catch(() => {});
+        sqliteDb.logUploadHistory({
+          id: uploadHistoryId,
+          ownerId: caller.uid,
+          originalFilename: req.file.originalname,
+          fileSizeBytes: 0,
+          status: 'Failed',
+          storageRoot: storageProvider.getRootDir(),
+          errorMessage: 'Uploaded video file is empty.',
+        });
         res.status(400).json({ error: 'Uploaded video file is empty.' });
         return;
       }
 
-      const probe = await probeAndThumbnailVideo(req.file.path, req.file.filename);
-      if (!probe.valid) {
-        fs.unlink(req.file.path, () => {});
-        res.status(400).json({
-          error: probe.error || 'Uploaded video file is corrupted or unreadable.',
-        });
+      const spaceAfter = await storageProvider.hasSufficientSpace(req.file.size);
+      if (!spaceAfter.ok) {
+        await fs.promises.unlink(req.file.path).catch(() => {});
+        res.status(507).json({ error: spaceAfter.reason || 'Insufficient local disk space after upload.' });
         return;
       }
 
-      fileOwnerMap.set(req.file.filename, req.authContext!.uid);
-      persistFileOwners();
+      const preVideoId = `vid_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+      let promoted: { storedFilename: string; originalPath: string; sha256: string; sizeBytes: number };
+      try {
+        // First validate readable video stream via ffmpeg/ffprobe in staging
+        const probePre = await probeAndThumbnailVideo(req.file.path, `${preVideoId}_thumb.mp4`);
+        if (!probePre.valid) {
+          await fs.promises.unlink(req.file.path).catch(() => {});
+          sqliteDb.logUploadHistory({
+            id: uploadHistoryId,
+            ownerId: caller.uid,
+            originalFilename: req.file.originalname,
+            fileSizeBytes: req.file.size,
+            status: 'Failed',
+            storageRoot: storageProvider.getRootDir(),
+            errorMessage: probePre.error || 'Corrupted or unreadable video stream.',
+          });
+          res.status(400).json({
+            error: probePre.error || 'Uploaded video file is corrupted or unreadable.',
+          });
+          return;
+        }
 
-      structuredLog('INFO', 'video_uploaded', {
-        fileName: req.file.filename,
-        ownerId: req.authContext!.uid,
-        sizeBytes: req.file.size,
-        durationSec: probe.durationSec,
-        resolution: `${probe.width}x${probe.height}`,
-      });
+        // Promote atomically to permanent ROADSHADOW_DATA/videos/originals/
+        promoted = await storageProvider.promoteTempVideoToOriginal(
+          req.file.path,
+          preVideoId,
+          req.file.originalname
+        );
 
-      res.status(201).json({
-        fileName: req.file.filename,
-        originalName: req.file.originalname,
-        mimeType: req.file.mimetype,
-        fileSizeBytes: req.file.size,
-        fileUrl: `/api/uploads/files/${encodeURIComponent(req.file.filename)}`,
-        posterUrl: probe.posterUrl,
-        durationSec: probe.durationSec,
-        width: probe.width,
-        height: probe.height,
-        fps: probe.fps,
-      });
+        const duplicateOf = !caller.isDemoSession
+          ? sqliteDb.findDuplicateBySha256(caller.uid, promoted.sha256)
+          : null;
+
+        fileOwnerMap.set(promoted.storedFilename, caller.uid);
+        persistFileOwners();
+        sqliteDb.logUploadHistory({
+          id: uploadHistoryId,
+          ownerId: caller.uid,
+          originalFilename: req.file.originalname,
+          storedFilename: promoted.storedFilename,
+          fileSizeBytes: promoted.sizeBytes,
+          sha256: promoted.sha256,
+          status: 'Completed',
+          storageRoot: storageProvider.getRootDir(),
+        });
+
+        structuredLog('INFO', 'video_uploaded', {
+          fileName: promoted.storedFilename,
+          storagePath: promoted.originalPath,
+          sha256: promoted.sha256,
+          ownerId: caller.uid,
+          sizeBytes: promoted.sizeBytes,
+          durationSec: probePre.durationSec,
+          resolution: `${probePre.width}x${probePre.height}`,
+        });
+
+        res.status(201).json({
+          suggestedVideoId: preVideoId,
+          fileName: promoted.storedFilename,
+          storedFileName: promoted.storedFilename,
+          storagePath: promoted.originalPath,
+          sha256: promoted.sha256,
+          duplicateOf,
+          originalName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          fileSizeBytes: promoted.sizeBytes,
+          fileUrl: `/api/uploads/files/${encodeURIComponent(promoted.storedFilename)}`,
+          posterUrl: probePre.posterUrl,
+          durationSec: probePre.durationSec,
+          width: probePre.width,
+          height: probePre.height,
+          fps: probePre.fps,
+        });
+      } catch (uploadErr) {
+        await fs.promises.unlink(req.file.path).catch(() => {});
+        const msg = uploadErr instanceof Error ? uploadErr.message : 'Unable to save video cleanly.';
+        recordSystemError(msg);
+        res.status(500).json({ error: msg });
+      }
     }
   );
 
-  // Serve uploaded videos safely with strict filename regex & directory confinement
-  app.get('/api/uploads/files/:fileName', (req, res) => {
+  // Serve original uploaded videos safely (authenticated + ownership verified + path confined)
+  app.get('/api/uploads/files/:fileName', requireAuthOrMediaToken, (req, res) => {
     const safeName = path.basename(req.params.fileName);
-    if (!/^rs_[a-zA-Z0-9_]+\.(mp4|mov|webm)$/.test(safeName)) {
+    if (!/^[a-zA-Z0-9._\-]+\.(mp4|mov|webm|avi)$/i.test(safeName)) {
       res.status(400).json({ error: 'Invalid file identifier.' });
       return;
     }
-    const resolved = path.resolve(UPLOADS_DIR, safeName);
-    if (!resolved.startsWith(UPLOADS_DIR + path.sep)) {
-      res.status(403).json({ error: 'Access denied.' });
+    const caller = req.authContext!;
+    const dbVid = sqliteDb.getVideoByStoredFilename(safeName);
+    const owner = fileOwnerMap.get(safeName) || (dbVid ? String(dbVid.owner_id) : undefined);
+    if (owner && owner !== caller.uid && !caller.isAdmin) {
+      res.status(403).json({ error: 'Access denied to this video file.' });
       return;
     }
-    if (!fs.existsSync(resolved)) {
+    const resolved = storageProvider.resolveOriginalVideo(safeName);
+    if (!resolved) {
       res.status(404).json({ error: 'Uploaded video file not found.' });
       return;
     }
     res.sendFile(resolved);
   });
 
-  // Serve extracted JPEG thumbnails safely
-  app.get('/api/uploads/thumbnails/:fileName', (req, res) => {
+  // Serve extracted JPEG thumbnails safely (authenticated)
+  app.get('/api/uploads/thumbnails/:fileName', requireAuthOrMediaToken, (req, res) => {
     const safeName = path.basename(req.params.fileName);
-    if (!/^rs_[a-zA-Z0-9_]+\.jpg$/.test(safeName)) {
+    if (!/^[a-zA-Z0-9._\-]+\.jpg$/i.test(safeName)) {
       res.status(400).json({ error: 'Invalid thumbnail identifier.' });
       return;
     }
-    const resolved = path.resolve(THUMBNAILS_DIR, safeName);
-    if (!resolved.startsWith(THUMBNAILS_DIR + path.sep)) {
-      res.status(403).json({ error: 'Access denied.' });
-      return;
-    }
-    if (!fs.existsSync(resolved)) {
+    const resolved = storageProvider.resolveScreenshotOrThumbnail(safeName);
+    if (!resolved) {
       res.status(404).json({ error: 'Thumbnail not found.' });
       return;
     }
     res.sendFile(resolved);
   });
 
-  // Delete an uploaded video file (authorized to owner or admin)
+  // Serve CV worker annotated MP4 videos safely (authenticated + ownership verified)
+  app.get('/api/uploads/annotated/:fileName', requireAuthOrMediaToken, (req, res) => {
+    const safeName = path.basename(req.params.fileName);
+    if (!/^ann_[a-zA-Z0-9_.\-]+\.mp4$/i.test(safeName)) {
+      res.status(400).json({ error: 'Invalid annotated video identifier.' });
+      return;
+    }
+    const caller = req.authContext!;
+    const vidIdGuess = safeName.replace(/^ann_/, '').replace(/\.mp4$/i, '');
+    const dbVid = sqliteDb.getVideoById(vidIdGuess);
+    if (dbVid && String(dbVid.owner_id) !== caller.uid && !caller.isAdmin) {
+      res.status(403).json({ error: 'Access denied to this annotated video.' });
+      return;
+    }
+    const resolved = storageProvider.resolveProcessedVideo(safeName);
+    if (!resolved) {
+      res.status(404).json({ error: 'Annotated video not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'video/mp4');
+    res.sendFile(resolved);
+  });
+
+  // Retrieve full disk-persisted CV analysis payload (prevents Firestore 1MB limit loss)
+  app.get('/api/analyses/:videoId', requireAuth(), async (req, res) => {
+    const safeId = path.basename(req.params.videoId).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const resolved = path.resolve(ANALYSES_DIR, `${safeId}.json`);
+    if (!resolved.startsWith(ANALYSES_DIR + path.sep) || !fs.existsSync(resolved)) {
+      res.status(404).json({ error: 'Full stored analysis payload not found.' });
+      return;
+    }
+    try {
+      const parsed = JSON.parse(await fs.promises.readFile(resolved, 'utf8')) as {
+        ownerId?: string;
+      };
+      const caller = req.authContext!;
+      if (parsed.ownerId && parsed.ownerId !== caller.uid && !caller.isAdmin) {
+        res.status(403).json({ error: 'Access denied to this video analysis.' });
+        return;
+      }
+      res.json(parsed);
+    } catch {
+      res.status(500).json({ error: 'Unable to read persisted analysis payload.' });
+    }
+  });
+
+  // Validate 4+ point camera ground-plane calibration via Python CV worker
+  app.post('/api/calibration/validate', requireAuth(), async (req, res) => {
+    const cvUrl = resolveConfiguredWorkerUrl(process.env.CV_SERVICE_URL);
+    if (!cvUrl) {
+      res.status(503).json({
+        error: 'Python CV worker (CV_SERVICE_URL) is not configured for homography calibration.',
+      });
+      return;
+    }
+    try {
+      const upstream = await fetch(`${cvUrl}/calibrate/validate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getCvWorkerHeaders(),
+        },
+        body: JSON.stringify(req.body || {}),
+        signal: AbortSignal.timeout(8000),
+      });
+      const body = await upstream.json();
+      if (!upstream.ok) {
+        res.status(upstream.status).json(body);
+        return;
+      }
+      res.json(body);
+    } catch {
+      res.status(502).json({ error: 'Unable to reach Python CV worker to validate calibration.' });
+    }
+  });
+
+  // Delete an uploaded video file (authorized to owner or admin, strictly requires confirmation)
   app.delete(
     '/api/uploads/files/:fileName',
     requireAuth(['ADMINISTRATOR', 'ANALYST']),
     (req, res) => {
       const safeName = path.basename(req.params.fileName);
-      if (!/^rs_[a-zA-Z0-9_]+\.(mp4|mov|webm)$/.test(safeName)) {
+      if (!/^[a-zA-Z0-9._\-]+\.(mp4|mov|webm|avi)$/i.test(safeName)) {
         res.status(400).json({ error: 'Invalid file identifier.' });
         return;
       }
@@ -1986,12 +3223,12 @@ async function startServer() {
         res.status(403).json({ error: 'You do not have permission to delete this video file.' });
         return;
       }
-      const resolved = path.resolve(UPLOADS_DIR, safeName);
-      if (resolved.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(resolved)) {
+      const resolved = storageProvider.resolveOriginalVideo(safeName);
+      if (resolved && fs.existsSync(resolved)) {
         fs.unlinkSync(resolved);
       }
-      const thumbPath = path.resolve(THUMBNAILS_DIR, `${path.parse(safeName).name}.jpg`);
-      if (thumbPath.startsWith(THUMBNAILS_DIR + path.sep) && fs.existsSync(thumbPath)) {
+      const thumbPath = storageProvider.resolveScreenshotOrThumbnail(`${path.parse(safeName).name}.jpg`);
+      if (thumbPath && fs.existsSync(thumbPath)) {
         fs.unlinkSync(thumbPath);
       }
       fileOwnerMap.delete(safeName);
@@ -2000,7 +3237,7 @@ async function startServer() {
     }
   );
 
-  // --- Asynchronous Optimized Gemini AI Processing Jobs ---
+  // --- Asynchronous Processing Jobs (YOLOv8+ByteTrack CV Worker & Gemini AI) ---
   const createJobSchema = z.object({
     videoId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_\-]+$/),
     projectId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_\-]+$/),
@@ -2009,6 +3246,34 @@ async function startServer() {
     durationSec: z.number().min(0).max(86400).default(0),
     occurredAtIso: z.string().max(64).optional(),
     analysisQuality: z.enum(['fast', 'balanced', 'detailed']).optional(),
+    engineMode: z.enum(['CV_SERVICE', 'GEMINI_AI']).optional(),
+    cvConfig: z
+      .object({
+        confThreshold: z.number().min(0.05).max(0.95).optional(),
+        iouThreshold: z.number().min(0.1).max(0.95).optional(),
+        minTrackLength: z.number().int().min(2).max(120).optional(),
+        sampleStride: z.number().int().min(1).max(10).optional(),
+        targetWidth: z.number().int().min(320).max(3840).optional(),
+        drawTrajectories: z.boolean().optional(),
+      })
+      .optional(),
+    calibration: z
+      .object({
+        mode: z.enum(['uncalibrated', 'calibrated']),
+        normalized_image_coords: z.boolean().optional(),
+        point_pairs: z
+          .array(
+            z.object({
+              image_xy: z.tuple([z.number(), z.number()]),
+              world_xy_m: z.tuple([z.number(), z.number()]),
+            })
+          )
+          .max(24)
+          .default([]),
+        notes: z.string().max(400).optional(),
+      })
+      .optional(),
+    includeGeminiSummary: z.boolean().optional(),
     forceRefresh: z.boolean().optional(),
   });
 
@@ -2047,14 +3312,14 @@ async function startServer() {
       const existingActive = findActiveJobForVideo(data.videoId);
       if (existingActive) {
         res.status(409).json({
-          error: 'An AI analysis job is already running for this video.',
+          error: 'An analysis job is already running for this video.',
           activeJobId: existingActive.id,
           job: existingActive,
         });
         return;
       }
 
-      // Per-user rate limit protecting Gemini API quota
+      // Per-user rate limit protecting backend compute & API quota
       const rl = checkAnalysisRateLimit(caller.uid);
       if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
@@ -2066,8 +3331,11 @@ async function startServer() {
 
       const jobId = `job_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
       const nowIso = new Date().toISOString();
+      const cvConfigured = Boolean(resolveConfiguredWorkerUrl(process.env.CV_SERVICE_URL));
       const geminiConfigured = Boolean(getGeminiClient());
       const analysisQuality = normalizeQualityMode(data.analysisQuality);
+      const selectedEngine: 'CV_SERVICE' | 'GEMINI_AI' =
+        data.engineMode ?? (cvConfigured ? 'CV_SERVICE' : 'GEMINI_AI');
 
       const job: ServerJob = {
         id: jobId,
@@ -2080,12 +3348,33 @@ async function startServer() {
         occurredAtIso: data.occurredAtIso || nowIso,
         analysisMode: 'REAL',
         analysisQuality,
+        cvConfig: data.cvConfig
+          ? {
+              confThreshold: data.cvConfig.confThreshold ?? 0.3,
+              iouThreshold: data.cvConfig.iouThreshold ?? 0.45,
+              minTrackLength: data.cvConfig.minTrackLength ?? 10,
+              sampleStride: data.cvConfig.sampleStride ?? 1,
+              targetWidth: data.cvConfig.targetWidth ?? 1280,
+              drawTrajectories: data.cvConfig.drawTrajectories ?? true,
+              calibration: data.calibration,
+            }
+          : undefined,
+        calibration: data.calibration,
+        includeGeminiSummary: data.includeGeminiSummary ?? true,
         forceRefresh: Boolean(data.forceRefresh),
         status: 'Queued',
         progress: 5,
-        stageMessage: `Queued for ${QUALITY_MODE_CONFIGS[analysisQuality].label} Gemini AI analysis...`,
-        engineMode: 'GEMINI_AI',
-        modelVersion: geminiConfigured ? GEMINI_FAST_SCAN_MODEL : 'Gemini API Not Configured',
+        stageMessage:
+          selectedEngine === 'CV_SERVICE'
+            ? 'Queued for YOLOv8 + ByteTrack CV analysis...'
+            : `Queued for ${QUALITY_MODE_CONFIGS[analysisQuality].label} Gemini AI analysis...`,
+        engineMode: selectedEngine,
+        modelVersion:
+          selectedEngine === 'CV_SERVICE'
+            ? 'YOLOv8 + ByteTrack'
+            : geminiConfigured
+              ? GEMINI_FAST_SCAN_MODEL
+              : 'Gemini API Not Configured',
         analyzedFrames: 0,
         processingTimeMs: 0,
         detectedObjectCount: 0,
@@ -2098,7 +3387,7 @@ async function startServer() {
 
       jobStore.set(jobId, job);
       persistJobsSnapshot();
-      executeJobAsync(jobId);
+      dispatchJobAsync(jobId);
 
       res.status(202).json({ job });
     }
@@ -2223,19 +3512,39 @@ async function startServer() {
         );
       }
 
+      const requestedEngine =
+        req.body &&
+        typeof req.body === 'object' &&
+        ((req.body as { engineMode?: unknown }).engineMode === 'CV_SERVICE' ||
+          (req.body as { engineMode?: unknown }).engineMode === 'GEMINI_AI')
+          ? ((req.body as { engineMode: 'CV_SERVICE' | 'GEMINI_AI' }).engineMode)
+          : job.engineMode === 'CV_SERVICE' || job.engineMode === 'GEMINI_AI'
+            ? job.engineMode
+            : resolveConfiguredWorkerUrl(process.env.CV_SERVICE_URL)
+              ? 'CV_SERVICE'
+              : 'GEMINI_AI';
+
       job.analysisQuality = requestedQuality;
       job.status = 'Queued';
       job.progress = 5;
-      job.stageMessage = hasFailedSegments && !isQualityChange
-        ? 'Re-queued to retry failed segments only...'
-        : `Re-queued for ${QUALITY_MODE_CONFIGS[requestedQuality].label} Gemini AI analysis...`;
-      job.engineMode = 'GEMINI_AI';
-      job.modelVersion = getGeminiClient() ? GEMINI_FAST_SCAN_MODEL : 'Gemini API Not Configured';
+      job.engineMode = requestedEngine;
+      job.stageMessage =
+        requestedEngine === 'CV_SERVICE'
+          ? 'Re-queued for YOLOv8 + ByteTrack CV analysis...'
+          : hasFailedSegments && !isQualityChange
+            ? 'Re-queued to retry failed segments only...'
+            : `Re-queued for ${QUALITY_MODE_CONFIGS[requestedQuality].label} Gemini AI analysis...`;
+      job.modelVersion =
+        requestedEngine === 'CV_SERVICE'
+          ? 'YOLOv8 + ByteTrack'
+          : getGeminiClient()
+            ? GEMINI_FAST_SCAN_MODEL
+            : 'Gemini API Not Configured';
       job.errorMessage = undefined;
       job.warnings = [];
       job.updatedAt = new Date().toISOString();
       persistJobsSnapshot();
-      executeJobAsync(job.id);
+      dispatchJobAsync(job.id);
 
       const { segmentResultsCache: _omitSegs, ...publicJob } = job;
       res.status(202).json({ job: publicJob });
@@ -2365,7 +3674,7 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid junction simulation request.' });
       return;
     }
-    const sumoUrl = resolveExternalServiceUrl(process.env.SUMO_SERVICE_URL);
+    const sumoUrl = resolveConfiguredWorkerUrl(process.env.SUMO_SERVICE_URL);
     if (!sumoUrl) {
       res.status(501).json({
         configured: false,
@@ -2679,6 +3988,82 @@ async function startServer() {
     }
   });
 
+  app.post('/api/ai/consultant', requireAuth(), async (req, res) => {
+    const body = req.body as {
+      question?: string;
+      deterministicAnswer?: {
+        answer?: string;
+        groundedFacts?: string[];
+        citations?: unknown[];
+        unsupportedNotice?: string;
+      };
+      evidenceSnapshot?: unknown;
+    };
+    const question = typeof body?.question === 'string' ? body.question.trim() : '';
+    if (question.length < 3) {
+      res.status(400).json({ error: 'Enter a question (at least 3 characters).' });
+      return;
+    }
+    const base = body?.deterministicAnswer ?? {
+      answer: 'No analysis records available.',
+      groundedFacts: [],
+      citations: [],
+    };
+    const ai = getGeminiClient();
+    if (!ai || base.unsupportedNotice) {
+      res.json({
+        question,
+        answer: base.answer,
+        groundedFacts: Array.isArray(base.groundedFacts) ? base.groundedFacts : [],
+        citations: Array.isArray(base.citations) ? base.citations : [],
+        unsupportedNotice: base.unsupportedNotice,
+        generatedBy: 'deterministic_retrieval',
+      });
+      return;
+    }
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Question: ${question}\nDeterministic Evidence Summary: ${base.answer}\nGrounded Facts: ${JSON.stringify(base.groundedFacts || [])}\nEvidence Snapshot: ${JSON.stringify(body.evidenceSnapshot || {}).slice(0, 6000)}`,
+        config: {
+          systemInstruction:
+            'You are the ROADSHADOW Road Safety Consultant. Rewrite and clarify the answer strictly from the provided deterministic facts, incident IDs, and timestamps. Never invent incident IDs, timestamps, or metrics, and never call a provisional risk score a crash probability.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              answer: { type: Type.STRING },
+              groundedFacts: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['answer', 'groundedFacts'],
+          },
+        },
+      });
+      const parsedAi = JSON.parse((response.text ?? '{}').trim()) as {
+        answer?: string;
+        groundedFacts?: string[];
+      };
+      res.json({
+        question,
+        answer: parsedAi.answer || base.answer,
+        groundedFacts:
+          Array.isArray(parsedAi.groundedFacts) && parsedAi.groundedFacts.length > 0
+            ? parsedAi.groundedFacts
+            : base.groundedFacts || [],
+        citations: Array.isArray(base.citations) ? base.citations : [],
+        generatedBy: 'gemini_grounded_retrieval',
+      });
+    } catch {
+      res.json({
+        question,
+        answer: base.answer,
+        groundedFacts: Array.isArray(base.groundedFacts) ? base.groundedFacts : [],
+        citations: Array.isArray(base.citations) ? base.citations : [],
+        generatedBy: 'deterministic_retrieval',
+      });
+    }
+  });
+
   // Centralized Express error handler (never leaks internal stack traces)
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof multer.MulterError) {
@@ -2716,10 +4101,23 @@ async function startServer() {
     });
   }
 
+  const shutdown = () => {
+    backupManager.stopScheduledBackups();
+    tunnelManager.stop();
+    sqliteDb.close();
+    process.exit(0);
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+
   app.listen(PORT, '0.0.0.0', () => {
     structuredLog('INFO', 'server_started', {
       port: PORT,
       mode: isProd ? 'production' : 'development',
+      storageMode: runtimeModes.storageMode,
+      databaseMode: runtimeModes.databaseMode,
+      processingMode: runtimeModes.processingMode,
+      dataRoot: storageProvider.getRootDir(),
       maxUploadMb: MAX_UPLOAD_MB,
     });
   });

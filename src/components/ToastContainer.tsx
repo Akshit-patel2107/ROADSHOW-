@@ -23,24 +23,24 @@ export function ToastContainer() {
                 : Info;
         const accent =
           toast.type === 'success'
-            ? 'text-[#22C55E]'
+            ? 'text-[#279B69]'
             : toast.type === 'error'
-              ? 'text-[#E5484D]'
+              ? 'text-[#DC5555]'
               : toast.type === 'warning'
-                ? 'text-[#EAB308]'
-                : 'text-[#45B5FF]';
+                ? 'text-[#E8A23B]'
+                : 'text-[#16A6B6]';
 
         return (
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto bg-[#122943] border border-[#233B56] rounded-lg p-3.5 shadow-lg flex items-start gap-3"
+            className="pointer-events-auto bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-3.5 shadow-lg flex items-start gap-3"
           >
             <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${accent}`} aria-hidden="true" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-[#F5F8FC]">{toast.title}</p>
+              <p className="text-sm font-semibold text-[#25364A]">{toast.title}</p>
               {toast.description && (
-                <p className="text-xs text-[#A9B8CA] mt-0.5 leading-relaxed">
+                <p className="text-xs text-[#5E7185] mt-0.5 leading-relaxed">
                   {toast.description}
                 </p>
               )}
@@ -49,7 +49,7 @@ export function ToastContainer() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label={`Dismiss ${toast.title}`}
-              className="text-[#A9B8CA] hover:text-[#F5F8FC] p-1 rounded"
+              className="text-[#5E7185] hover:text-[#25364A] p-1 rounded"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -83,18 +83,18 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#25364A]/45 backdrop-blur-xs p-4"
     >
-      <div className="bg-[#122943] border border-[#233B56] rounded-lg max-w-md w-full p-6 space-y-4">
-        <h2 id="confirm-dialog-title" className="text-base font-semibold text-[#F5F8FC]">
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+        <h2 id="confirm-dialog-title" className="text-base font-semibold text-[#25364A]">
           {title}
         </h2>
-        <p className="text-sm text-[#A9B8CA] leading-relaxed">{description}</p>
+        <p className="text-sm text-[#5E7185] leading-relaxed">{description}</p>
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium text-[#A9B8CA] hover:text-[#F5F8FC] bg-[#0D1F35] border border-[#233B56] rounded-md transition-colors"
+            className="px-4 py-2 text-sm font-medium text-[#25364A] hover:bg-[#E9EEF3] bg-[#F4F7FA] border border-[#D5DEE7] rounded-md transition-colors"
           >
             Cancel
           </button>

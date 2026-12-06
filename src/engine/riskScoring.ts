@@ -17,7 +17,9 @@ export interface RiskScoringInput {
   estimatedTtcSec: number | null;
   estimatedPetSec?: number | null;
   estimatedMinSeparationPx: number | null;
+  estimatedMinSeparationMeters?: number | null;
   relativeSpeedPxPerSec: number | null;
+  relativeSpeedMps?: number | null;
   trajectoryConvergenceDeg: number | null;
   roadUsers: DetectedObjectClass[];
   detectionConfidence: number;
@@ -31,7 +33,11 @@ export interface RiskScoringInput {
 export interface RiskScoringResult {
   riskScore: number;
   riskCategory: RiskCategory;
-  interactionTier: 'Potential conflict' | 'Near miss';
+  interactionTier:
+    | 'Observed collision candidate'
+    | 'Near miss'
+    | 'Elevated trajectory conflict'
+    | 'Potential conflict';
   /** Kept strictly separate from riskScore per methodology */
   detectionConfidence: number;
   contributingFactors: string[];
@@ -131,9 +137,28 @@ export function calculateProvisionalRiskScore(input: RiskScoringInput): RiskScor
     }
   }
 
-  // 3. Estimated Minimum Separation in image space (weight 0.22)
+  // 3. Estimated Minimum Separation (prefers calibrated meters when available, else image space)
   let separationComponent: number | null = null;
   if (
+    input.measurementQuality === 'calibrated' &&
+    input.estimatedMinSeparationMeters !== undefined &&
+    input.estimatedMinSeparationMeters !== null &&
+    Number.isFinite(input.estimatedMinSeparationMeters)
+  ) {
+    const meters = Math.max(0, input.estimatedMinSeparationMeters);
+    if (meters <= 1.2) separationComponent = 94;
+    else if (meters <= 2.2) separationComponent = 76;
+    else if (meters <= 3.5) separationComponent = 50;
+    else if (meters <= 5.5) separationComponent = 26;
+    else separationComponent = 10;
+
+    weightedComponents.push({ weight: 0.22, score: separationComponent });
+    if (meters <= 2.5) {
+      contributingFactors.push(
+        `Small calibrated spatial clearance (~${meters.toFixed(2)} m on ground plane)`
+      );
+    }
+  } else if (
     input.estimatedMinSeparationPx !== null &&
     Number.isFinite(input.estimatedMinSeparationPx)
   ) {
@@ -156,9 +181,27 @@ export function calculateProvisionalRiskScore(input: RiskScoringInput): RiskScor
     );
   }
 
-  // 4. Relative Pixel Velocity (weight 0.14)
+  // 4. Relative Velocity (prefers calibrated m/s when available, else pixel velocity)
   let relativeSpeedComponent: number | null = null;
   if (
+    input.measurementQuality === 'calibrated' &&
+    input.relativeSpeedMps !== undefined &&
+    input.relativeSpeedMps !== null &&
+    Number.isFinite(input.relativeSpeedMps)
+  ) {
+    const mps = Math.max(0, input.relativeSpeedMps);
+    if (mps >= 10) relativeSpeedComponent = 90;
+    else if (mps >= 6) relativeSpeedComponent = 70;
+    else if (mps >= 3) relativeSpeedComponent = 48;
+    else relativeSpeedComponent = 22;
+
+    weightedComponents.push({ weight: 0.14, score: relativeSpeedComponent });
+    if (mps >= 6) {
+      contributingFactors.push(
+        `High calibrated relative closing speed (~${mps.toFixed(1)} m/s / ${(mps * 3.6).toFixed(0)} km/h)`
+      );
+    }
+  } else if (
     input.relativeSpeedPxPerSec !== null &&
     Number.isFinite(input.relativeSpeedPxPerSec)
   ) {
@@ -262,14 +305,36 @@ export function calculateProvisionalRiskScore(input: RiskScoringInput): RiskScor
 
   const finalScore = Math.round(clamp(baseScore + modifier, 0, 100));
   const riskCategory = classifyRiskBand(finalScore, bands);
-  const interactionTier: 'Potential conflict' | 'Near miss' =
-    finalScore >= 65 ||
-    (input.estimatedTtcSec !== null && input.estimatedTtcSec <= 1.5) ||
-    (input.estimatedPetSec !== undefined &&
-      input.estimatedPetSec !== null &&
-      input.estimatedPetSec <= 1.2)
+  const hasCalibratedMeters =
+    input.measurementQuality === 'calibrated' &&
+    input.estimatedMinSeparationMeters !== null &&
+    input.estimatedMinSeparationMeters !== undefined &&
+    Number.isFinite(input.estimatedMinSeparationMeters);
+  const extremeContactProximity =
+    (hasCalibratedMeters &&
+      input.estimatedMinSeparationMeters !== null &&
+      input.estimatedMinSeparationMeters !== undefined &&
+      input.estimatedMinSeparationMeters <= 0.55) ||
+    (!hasCalibratedMeters &&
+      input.estimatedMinSeparationPx !== null &&
+      input.estimatedMinSeparationPx <= 14);
+  const isCollisionCandidate =
+    extremeContactProximity &&
+    Boolean(input.abruptDecelerationDetected) &&
+    input.estimatedTtcSec !== null &&
+    input.estimatedTtcSec <= 0.5;
+
+  const interactionTier: RiskScoringResult['interactionTier'] = isCollisionCandidate
+    ? 'Observed collision candidate'
+    : finalScore >= 65 ||
+        (input.estimatedTtcSec !== null && input.estimatedTtcSec <= 1.5) ||
+        (input.estimatedPetSec !== undefined &&
+          input.estimatedPetSec !== null &&
+          input.estimatedPetSec <= 1.2)
       ? 'Near miss'
-      : 'Potential conflict';
+      : finalScore >= 40
+        ? 'Elevated trajectory conflict'
+        : 'Potential conflict';
 
   // Explicit measurement quality disclosures
   if (input.measurementQuality === 'uncalibrated_pixel') {

@@ -77,6 +77,47 @@ function buildPatternFactors(conflictType: ConflictEvent['conflictType']): strin
   }
 }
 
+function resolveSpatialZoneLabel(
+  event: ConflictEvent,
+  location: RoadLocation | undefined,
+  clusterRadiusMeters = 8
+): { zoneLabel: string; mode: 'calibrated_meters' | 'image_space_zone' } {
+  if (
+    event.measurementQuality === 'calibrated' &&
+    Array.isArray(event.locationWorldM) &&
+    event.locationWorldM.length === 2 &&
+    Number.isFinite(event.locationWorldM[0]) &&
+    Number.isFinite(event.locationWorldM[1])
+  ) {
+    const cx = Math.round(event.locationWorldM[0] / clusterRadiusMeters) * clusterRadiusMeters;
+    const cy = Math.round(event.locationWorldM[1] / clusterRadiusMeters) * clusterRadiusMeters;
+    return {
+      zoneLabel: `Calibrated Zone (${cx}m, ${cy}m)`,
+      mode: 'calibrated_meters',
+    };
+  }
+  if (
+    Array.isArray(event.locationXy) &&
+    event.locationXy.length === 2 &&
+    Number.isFinite(event.locationXy[0]) &&
+    Number.isFinite(event.locationXy[1])
+  ) {
+    // Bin image-plane coordinates into a coarse 3x3 zone (assumes typical 1280x720 / normalized fallback)
+    const x = event.locationXy[0];
+    const y = event.locationXy[1];
+    const horiz = x < 420 ? 'Left' : x < 860 ? 'Center' : 'Right';
+    const vert = y < 240 ? 'Upper' : y < 480 ? 'Mid' : 'Lower';
+    return {
+      zoneLabel: `${vert}-${horiz} Image Zone (uncalibrated)`,
+      mode: 'image_space_zone',
+    };
+  }
+  return {
+    zoneLabel: `${location?.locationType || 'Road'} · ${event.movementDirection}`,
+    mode: 'image_space_zone',
+  };
+}
+
 /**
  * Generates ROADSHADOW Conflict Fingerprints purely from actual stored events.
  * Excludes false positives and requires at least MIN_FINGERPRINT_OBSERVATIONS events.
@@ -86,7 +127,7 @@ export function buildConflictFingerprints(
   events: ConflictEvent[],
   locations: RoadLocation[],
   existingStatuses: Record<string, ConflictFingerprint['investigationStatus']> = {},
-  options: { verifiedOnly?: boolean } = {}
+  options: { verifiedOnly?: boolean; clusterRadiusMeters?: number } = {}
 ): ConflictFingerprint[] {
   const locationMap = new Map(locations.map((loc) => [loc.id, loc]));
   const eligible = events.filter((e) => {
@@ -100,13 +141,15 @@ export function buildConflictFingerprints(
   for (const event of eligible) {
     const roadUserCombo = [...new Set(event.roadUsers)].sort().join(' + ') || 'unspecified';
     const timeWindow = getTimeWindowFromIso(event.occurredAt);
+    const loc = locationMap.get(event.locationId);
+    const { zoneLabel } = resolveSpatialZoneLabel(event, loc, options.clusterRadiusMeters ?? 8);
     const key = [
       event.projectId,
       event.locationId,
       event.conflictType,
       roadUserCombo,
       timeWindow,
-      event.movementDirection,
+      zoneLabel,
     ].join('::');
 
     const bucket = grouped.get(key) ?? [];
@@ -129,6 +172,11 @@ export function buildConflictFingerprints(
       .map((u) => u.replace('_', ' '))
       .join(' vs ');
     const timeWindow = getTimeWindowFromIso(first.occurredAt);
+    const { zoneLabel, mode: spatialClusterMode } = resolveSpatialZoneLabel(
+      first,
+      loc,
+      options.clusterRadiusMeters ?? 8
+    );
 
     const riskDistribution: Record<RiskCategory, number> = {
       Low: 0,
@@ -139,6 +187,21 @@ export function buildConflictFingerprints(
     for (const item of bucket) {
       riskDistribution[item.riskCategory] += 1;
     }
+
+    const ttcVals = bucket
+      .map((b) => b.estimatedTtcSec)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    const petVals = bucket
+      .map((b) => b.estimatedPetSec)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    const avgTtcSec =
+      ttcVals.length > 0
+        ? Number((ttcVals.reduce((a, b) => a + b, 0) / ttcVals.length).toFixed(2))
+        : null;
+    const avgPetSec =
+      petVals.length > 0
+        ? Number((petVals.reduce((a, b) => a + b, 0) / petVals.length).toFixed(2))
+        : null;
 
     // Group events into chronological week buckets for period comparison
     const weekBuckets = new Map<string, { count: number; totalRisk: number }>();
@@ -167,7 +230,7 @@ export function buildConflictFingerprints(
     const sortedDates = bucket.map((b) => b.occurredAt).sort();
     const isPreliminary = bucket.length < ESTABLISHED_FINGERPRINT_OBSERVATIONS;
     const supportingVideoIds = Array.from(new Set(bucket.map((b) => b.videoId)));
-    const conflictZone = `${loc?.locationType || 'Road'} · ${first.movementDirection}`;
+    const conflictZone = zoneLabel;
 
     fingerprints.push({
       id: deterministicId,
@@ -196,6 +259,11 @@ export function buildConflictFingerprints(
         existingStatuses[deterministicId] ??
         (riskDistribution.Critical > 0 ? 'Marked for investigation' : 'Monitoring'),
       periodTrend,
+      avgTtcSec,
+      avgPetSec,
+      firstObservedAt: sortedDates[0] ?? first.createdAt,
+      lastObservedAt: sortedDates[sortedDates.length - 1] ?? first.updatedAt,
+      spatialClusterMode,
       createdAt: sortedDates[0] ?? first.createdAt,
       updatedAt: sortedDates[sortedDates.length - 1] ?? first.updatedAt,
     });

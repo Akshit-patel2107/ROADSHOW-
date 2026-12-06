@@ -1,30 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-  Timestamp,
-} from 'firebase/firestore';
-import {
   auth,
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
-  db,
+  getRedirectResult,
   googleProvider,
-  handleFirestoreError,
-  OperationType,
+  reload,
   sendEmailVerification,
   sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from '../lib/firebase';
@@ -67,7 +55,12 @@ import {
   DEMO_VIDEOS,
 } from '../data/demoDataset';
 
-import { roadshadowFetch } from '../lib/apiClient';
+import {
+  getLocalAuthToken,
+  roadshadowFetch,
+  setLocalAuthToken,
+  setMediaToken,
+} from '../lib/apiClient';
 
 export interface ToastMessage {
   id: string;
@@ -95,6 +88,7 @@ export interface ServerHealthStatus {
     message?: string;
     checkedAt?: string;
   };
+  cvWorker?: ServerHealthStatus['cvAdapter'];
   sumoConfigured: boolean;
   geminiConfigured: boolean;
 }
@@ -119,7 +113,11 @@ interface RoadshadowContextValue {
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (displayName: string, email: string, password: string) => Promise<void>;
+  loginWithLocalEmail: (email: string, password: string) => Promise<void>;
+  registerWithLocalEmail: (displayName: string, email: string, password: string) => Promise<void>;
+  refreshWorkspaceFromServer: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
+  refreshVerificationStatus: () => Promise<boolean>;
   logout: () => Promise<void>;
   updateCurrentUserProfile: (updates: {
     displayName?: string;
@@ -177,12 +175,17 @@ interface RoadshadowContextValue {
     events: ConflictEvent[];
     mode?: 'create' | 'update';
   }) => Promise<void>;
-  deleteVideo: (videoId: string) => Promise<void>;
+  deleteVideo: (
+    videoId: string,
+    opts?: { analysisOnly?: boolean; confirmOriginalDelete?: boolean }
+  ) => Promise<void>;
   retryVideoAnalysis: (
     videoId: string,
     onProgress?: (job: ProcessingJob) => void,
-    analysisQuality?: AnalysisQualityMode
+    analysisQuality?: AnalysisQualityMode,
+    engineMode?: 'CV_SERVICE' | 'GEMINI_AI'
   ) => Promise<{ ok: boolean; status: string; error?: string; job?: ProcessingJob }>;
+  hydrateFullVideoAnalysis: (videoId: string) => Promise<void>;
 
   reviewConflictEvent: (
     eventId: string,
@@ -226,7 +229,9 @@ const RoadshadowContext = createContext<RoadshadowContextValue | null>(null);
 
 function tsToIso(val: unknown): string {
   if (!val) return new Date().toISOString();
-  if (val instanceof Timestamp) return val.toDate().toISOString();
+  if (typeof val === 'object' && val !== null && 'toDate' in val && typeof (val as { toDate?: () => Date }).toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
   if (typeof val === 'string') return val;
   if (typeof val === 'object' && val !== null && 'seconds' in val) {
     return new Date(Number((val as { seconds: number }).seconds) * 1000).toISOString();
@@ -362,6 +367,27 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
               message: data.cvAdapter.message,
               checkedAt: data.cvAdapter.checkedAt,
             },
+            cvWorker: data.cvWorker
+              ? {
+                  status: data.cvWorker.status || 'not_configured',
+                  mode: data.cvWorker.mode || 'UNAVAILABLE',
+                  externalWorkerConfigured: Boolean(data.cvWorker.externalWorkerConfigured),
+                  workerReachable: Boolean(data.cvWorker.workerReachable),
+                  rtspIngestionReady: Boolean(data.cvWorker.rtspIngestionReady),
+                  modelVersion: data.cvWorker.modelVersion ?? null,
+                  tracker: data.cvWorker.tracker ?? null,
+                  device: data.cvWorker.device ?? null,
+                  sampleFps: typeof data.cvWorker.sampleFps === 'number' ? data.cvWorker.sampleFps : null,
+                  classes: Array.isArray(data.cvWorker.classes) ? data.cvWorker.classes : null,
+                  asyncJobsSupported: Boolean(data.cvWorker.asyncJobsSupported),
+                  supportedFormats: Array.isArray(data.cvWorker.supportedFormats)
+                    ? data.cvWorker.supportedFormats
+                    : null,
+                  latencyMs: data.cvWorker.latencyMs ?? null,
+                  message: data.cvWorker.message,
+                  checkedAt: data.cvWorker.checkedAt,
+                }
+              : undefined,
             sumoConfigured: Boolean(data.sumoAdapter?.configured),
             geminiConfigured: Boolean(data.geminiConfigured),
           };
@@ -509,6 +535,9 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       if (saved) {
         return {
           ...v,
+          annotatedVideoUrl: v.annotatedVideoUrl ?? saved.annotatedVideoUrl,
+          calibration: v.calibration ?? saved.calibration,
+          cvConfig: v.cvConfig ?? saved.cvConfig,
           geminiAnalysis: v.geminiAnalysis ?? saved.geminiAnalysis,
           detectionsSummary: v.detectionsSummary ?? saved.detectionsSummary,
           tracks: v.tracks && v.tracks.length > 0 ? v.tracks : saved.tracks,
@@ -547,26 +576,42 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     [loadDemoDataset, pushToast]
   );
 
+  const clearDemoCollections = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEYS.demoMode);
+    setIsDemoMode(false);
+    setDemoHydrated(false);
+    setProjects([]);
+    setLocations([]);
+    setCameras([]);
+    setVideos([]);
+    setVideoAnalyses([]);
+    setProcessingJobs([]);
+    setConflictEvents([]);
+    setRecommendations([]);
+    setReports([]);
+    setNotifications([]);
+    setUsers([]);
+    setAuditLogs([]);
+    setSelectedProjectIdState((prev) => {
+      if (prev.startsWith('proj_anand')) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(STORAGE_KEYS.selectedProject, 'ALL');
+        }
+        return 'ALL';
+      }
+      return prev;
+    });
+  }, []);
+
   const exitDemoMode = useCallback(() => {
     localStorage.removeItem(STORAGE_KEYS.demoMode);
     setIsDemoMode(false);
     setDemoHydrated(false);
     if (!firebaseUser) {
       setCurrentUser(null);
-      setProjects([]);
-      setLocations([]);
-      setCameras([]);
-      setVideos([]);
-      setVideoAnalyses([]);
-      setProcessingJobs([]);
-      setConflictEvents([]);
-      setRecommendations([]);
-      setReports([]);
-      setNotifications([]);
-      setUsers([]);
-      setAuditLogs([]);
+      clearDemoCollections();
     }
-  }, [firebaseUser]);
+  }, [firebaseUser, clearDemoCollections]);
 
   const switchDemoRole = useCallback(
     (role: UserRole) => {
@@ -594,273 +639,152 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     });
   }, [isDemoMode, currentUser?.role, loadDemoDataset, pushToast]);
 
-  // Listen to Firebase Auth state
+  // Handle Google redirect completion (when browser popup was blocked and redirected)
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      setFirebaseUser(fbUser);
-      if (fbUser && !isDemoMode) {
-        try {
-          const isBootAdmin =
-            fbUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL &&
-            fbUser.emailVerified;
-          const userRef = doc(db, 'users', fbUser.uid);
-          const privRef = doc(db, 'users', fbUser.uid, 'private', 'profile');
-
-          let role: UserRole = isBootAdmin ? 'ADMINISTRATOR' : 'ANALYST';
-          let displayName = fbUser.displayName || fbUser.email?.split('@')[0] || 'Road Safety Analyst';
-          let photoURL = fbUser.photoURL || undefined;
-          let notifyCriticalEvents = true;
-          let notifyJobCompletion = true;
-          let notifyWeeklySummary = false;
-
-          if (fbUser.emailVerified) {
-            const snap = await getDoc(userRef);
-            if (!snap.exists()) {
-              await setDoc(userRef, {
-                uid: fbUser.uid,
-                displayName: displayName.slice(0, 120),
-                photoURL: photoURL ?? '',
-                role,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              const d = snap.data();
-              role = (d.role as UserRole) || role;
-              displayName = (d.displayName as string) || displayName;
-              photoURL = (d.photoURL as string) || photoURL;
-            }
-
-            const privSnap = await getDoc(privRef);
-            if (!privSnap.exists()) {
-              await setDoc(privRef, {
-                uid: fbUser.uid,
-                email: fbUser.email || 'unknown@roadshadow.app',
-                notifyCriticalEvents: true,
-                notifyJobCompletion: true,
-                notifyWeeklySummary: false,
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              const pd = privSnap.data();
-              notifyCriticalEvents = Boolean(pd.notifyCriticalEvents);
-              notifyJobCompletion = Boolean(pd.notifyJobCompletion);
-              notifyWeeklySummary = Boolean(pd.notifyWeeklySummary);
-            }
-          }
-
-          const nowIso = new Date().toISOString();
-          setCurrentUser({
-            uid: fbUser.uid,
-            displayName,
-            email: fbUser.email || '',
-            photoURL,
-            role,
-            notifyCriticalEvents,
-            notifyJobCompletion,
-            notifyWeeklySummary,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          });
-        } catch (err) {
-          console.error('Failed to initialize Firebase user profile:', err);
-        }
-      } else if (!fbUser && isDemoMode) {
-        loadDemoDataset('ADMINISTRATOR');
-      } else if (!fbUser && !isDemoMode) {
-        setCurrentUser(null);
+    void getRedirectResult(auth).catch((err) => {
+      const code = (err as { code?: string })?.code || '';
+      if (code && code !== 'auth/no-current-user') {
+        console.warn('Google redirect sign-in notice:', code);
       }
-      setAuthLoading(false);
     });
-    return () => unsub();
-  }, [isDemoMode, loadDemoDataset]);
+  }, []);
 
-  // Attach Live Firestore Listeners ONLY when authenticated & verified (and not in Demo Mode)
+  const hydrateWorkspaceFromServer = useCallback(async () => {
+    try {
+      const resp = await roadshadowFetch('/api/workspace/bootstrap', { isDemoMode: false });
+      if (!resp.ok) return false;
+      const data = (await resp.json()) as {
+        mediaToken?: string;
+        projects?: Project[];
+        locations?: RoadLocation[];
+        cameras?: Camera[];
+        videos?: VideoRecord[];
+        processingJobs?: ProcessingJob[];
+        conflictEvents?: ConflictEvent[];
+        reports?: SafetyReport[];
+        recommendations?: SafetyRecommendation[];
+        notifications?: AppNotification[];
+        users?: UserProfile[];
+        auditLogs?: AuditLogEntry[];
+        settings?: WorkspaceSettings | null;
+      };
+      if (data.mediaToken) setMediaToken(data.mediaToken);
+      if (Array.isArray(data.projects)) setProjects(data.projects);
+      if (Array.isArray(data.locations)) setLocations(data.locations);
+      if (Array.isArray(data.cameras)) setCameras(data.cameras);
+      if (Array.isArray(data.videos)) setVideos(data.videos);
+      if (Array.isArray(data.processingJobs)) setProcessingJobs(data.processingJobs);
+      if (Array.isArray(data.conflictEvents)) setConflictEvents(data.conflictEvents);
+      if (Array.isArray(data.reports)) setReports(data.reports);
+      if (Array.isArray(data.recommendations)) setRecommendations(data.recommendations);
+      if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+      if (Array.isArray(data.users)) setUsers(data.users);
+      if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
+      if (data.settings) setSettings(data.settings);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const refreshWorkspaceFromServer = useCallback(async () => {
+    if (isDemoMode) return;
+    await hydrateWorkspaceFromServer();
+  }, [isDemoMode, hydrateWorkspaceFromServer]);
+
+  // Boot session restoration: Demo Mode -> Local SQLite session -> Firebase Auth (optional when online)
   useEffect(() => {
-    if (isDemoMode || !firebaseUser || !firebaseUser.emailVerified) {
+    let settled = false;
+    let unsub: (() => void) | undefined;
+
+    if (isDemoMode) {
+      loadDemoDataset('ADMINISTRATOR');
+      settled = true;
+      setAuthLoading(false);
+      void roadshadowFetch('/api/auth/session', { isDemoMode: true, demoRole: 'ADMINISTRATOR' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.mediaToken) setMediaToken(d.mediaToken);
+        })
+        .catch(() => {});
       return;
     }
 
-    const uid = firebaseUser.uid;
-    const unsubs: Array<() => void> = [];
-
-    const bindOwnerCollection = <T extends { id: string }>(
-      colName: string,
-      setter: React.Dispatch<React.SetStateAction<T[]>>,
-      ownerField = 'ownerId'
-    ) => {
-      const q = query(collection(db, colName), where(ownerField, '==', uid));
-      const unsub = onSnapshot(
-        q,
-        (snapshot) => {
-          const rows = snapshot.docs.map((d) => {
-            const raw = d.data();
-            return {
-              ...raw,
-              id: d.id,
-              createdAt: tsToIso(raw.createdAt),
-              updatedAt: tsToIso(raw.updatedAt),
-            } as unknown as T;
-          });
-          setter(rows);
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, colName);
-        }
-      );
-      unsubs.push(unsub);
-    };
-
-    bindOwnerCollection<Project>('projects', setProjects);
-    bindOwnerCollection<RoadLocation>('locations', setLocations);
-    bindOwnerCollection<Camera>('cameras', setCameras);
-    bindOwnerCollection<VideoRecord>('videos', setVideos);
-    bindOwnerCollection<VideoAnalysisRecord>('videoAnalyses', setVideoAnalyses);
-    bindOwnerCollection<ProcessingJob>('processingJobs', setProcessingJobs);
-    // Normalize optional event fields on Firestore load
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'conflictEvents'), where('ownerId', '==', uid)),
-        (snapshot) => {
-          setConflictEvents(
-            snapshot.docs.map((d) => {
-              const raw = d.data();
-              const createdAt = tsToIso(raw.createdAt);
-              return {
-                ...raw,
-                id: d.id,
-                occurredAt: typeof raw.occurredAt === 'string' && raw.occurredAt ? raw.occurredAt : createdAt,
-                movementDirection: typeof raw.movementDirection === 'string' ? raw.movementDirection : 'Intersecting movement',
-                involvedTrackIds: Array.isArray(raw.involvedTrackIds) ? raw.involvedTrackIds : [],
-                createdAt,
-                updatedAt: tsToIso(raw.updatedAt),
-              } as unknown as ConflictEvent;
-            })
-          );
-        },
-        (error) => handleFirestoreError(error, OperationType.LIST, 'conflictEvents')
-      )
-    );
-    bindOwnerCollection<SafetyRecommendation>('recommendations', setRecommendations);
-    // Normalize reports with safe metricsSnapshot fallback so legacy docs never crash ReportsPage
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'reports'), where('ownerId', '==', uid)),
-        (snapshot) => {
-          setReports(
-            snapshot.docs.map((d) => {
-              const raw = d.data();
-              const snap = (raw.metricsSnapshot || {}) as Partial<SafetyReport['metricsSnapshot']>;
-              return {
-                ...raw,
-                id: d.id,
-                includedLocationIds: Array.isArray(raw.includedLocationIds) ? raw.includedLocationIds : [],
-                metricsSnapshot: {
-                  videosAnalyzed: Number(snap.videosAnalyzed ?? 0),
-                  totalEvents: Number(snap.totalEvents ?? 0),
-                  criticalEvents: Number(snap.criticalEvents ?? 0),
-                  highEvents: Number(snap.highEvents ?? 0),
-                  verifiedEvents: Number(snap.verifiedEvents ?? 0),
-                  fingerprintsIdentified: Number(snap.fingerprintsIdentified ?? 0),
-                },
-                createdAt: tsToIso(raw.createdAt),
-                updatedAt: tsToIso(raw.updatedAt),
-              } as unknown as SafetyReport;
-            })
-          );
-        },
-        (error) => handleFirestoreError(error, OperationType.LIST, 'reports')
-      )
-    );
-    bindOwnerCollection<AppNotification>('notifications', setNotifications, 'userId');
-
-    // Load saved workspace settings from Firestore
-    const settingId = sanitizeFirestoreId(`cfg_${uid}`);
-    unsubs.push(
-      onSnapshot(
-        doc(db, 'settings', settingId),
-        (snap) => {
-          if (!snap.exists()) return;
-          const d = snap.data();
-          if (typeof d.lowMax === 'number' && typeof d.mediumMax === 'number' && typeof d.highMax === 'number') {
-            setSettings({
-              riskBands: {
-                lowMax: d.lowMax,
-                mediumMax: d.mediumMax,
-                highMax: d.highMax,
-              },
-              maxUploadMb: typeof d.maxUploadMb === 'number' ? d.maxUploadMb : 250,
-            });
+    const restoreLocalFirst = async () => {
+      const localToken = getLocalAuthToken();
+      if (localToken) {
+        try {
+          const resp = await roadshadowFetch('/api/auth/session', { isDemoMode: false });
+          if (resp.ok) {
+            const sessionData = await resp.json();
+            if (sessionData.mediaToken) setMediaToken(sessionData.mediaToken);
+            if (sessionData.user) {
+              setCurrentUser(sessionData.user);
+              await hydrateWorkspaceFromServer();
+              settled = true;
+              setAuthLoading(false);
+              return;
+            }
+          } else {
+            setLocalAuthToken(null);
           }
-        },
-        () => {
-          // Ignore if no custom settings saved yet
+        } catch {
+          // Fallback to Firebase Auth check below if local API unreachable
         }
-      )
-    );
+      }
 
-    // Users list (owner or admin)
-    const usersQuery =
-      firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
-        ? query(collection(db, 'users'))
-        : query(collection(db, 'users'), where('uid', '==', uid));
-    unsubs.push(
-      onSnapshot(
-        usersQuery,
-        (snap) => {
-          setUsers(
-            snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                uid: d.id,
-                displayName: String(raw.displayName || 'User'),
-                email: d.id === uid ? firebaseUser.email || '' : 'Protected (PII Isolated)',
-                photoURL: raw.photoURL ? String(raw.photoURL) : undefined,
-                role: (raw.role as UserRole) || 'VIEWER',
+      const fallbackTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          setAuthLoading(false);
+        }
+      }, 2500);
+
+      unsub = onAuthStateChanged(auth, async (fbUser) => {
+        setFirebaseUser(fbUser);
+        if (fbUser && !isDemoMode && !getLocalAuthToken()) {
+          try {
+            const sessResp = await roadshadowFetch('/api/auth/session', { isDemoMode: false });
+            if (sessResp.ok) {
+              const sessJson = await sessResp.json();
+              if (sessJson.mediaToken) setMediaToken(sessJson.mediaToken);
+              if (sessJson.user) {
+                setCurrentUser(sessJson.user);
+              }
+              await hydrateWorkspaceFromServer();
+            } else {
+              const nowIso = new Date().toISOString();
+              setCurrentUser({
+                uid: fbUser.uid,
+                displayName:
+                  fbUser.displayName || fbUser.email?.split('@')[0] || 'Road Safety Analyst',
+                email: fbUser.email || '',
+                photoURL: fbUser.photoURL || undefined,
+                role: 'ANALYST',
                 notifyCriticalEvents: true,
                 notifyJobCompletion: true,
                 notifyWeeklySummary: false,
-                createdAt: tsToIso(raw.createdAt),
-                updatedAt: tsToIso(raw.updatedAt),
-              };
-            })
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'users')
-      )
-    );
-
-    if (firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'auditLogs'),
-          (snap) => {
-            setAuditLogs(
-              snap.docs.map((d) => {
-                const raw = d.data();
-                return {
-                  id: d.id,
-                  actorId: String(raw.actorId || ''),
-                  actorName: String(raw.actorId || 'System'),
-                  actorRole: (raw.actorRole as UserRole) || 'ANALYST',
-                  action: String(raw.action || ''),
-                  targetType: String(raw.targetType || ''),
-                  targetId: String(raw.targetId || ''),
-                  details: String(raw.details || ''),
-                  createdAt: tsToIso(raw.createdAt),
-                };
-              })
-            );
-          },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'auditLogs')
-        )
-      );
-    }
-
-    return () => {
-      for (const u of unsubs) u();
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              });
+            }
+          } catch (err) {
+            console.error('Failed to sync authenticated user with SQLite workspace:', err);
+          }
+        } else if (!fbUser && !getLocalAuthToken() && !isDemoMode) {
+          setCurrentUser(null);
+        }
+        settled = true;
+        clearTimeout(fallbackTimer);
+        setAuthLoading(false);
+      });
     };
-  }, [firebaseUser, isDemoMode]);
+
+    void restoreLocalFirst();
+    return () => {
+      unsub?.();
+    };
+  }, [isDemoMode, loadDemoDataset, hydrateWorkspaceFromServer]);
 
   // Derived Conflict Fingerprints calculated dynamically from actual stored conflict events
   const conflictFingerprints = useMemo(
@@ -889,37 +813,94 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         setAuditLogs((prev) => [entry, ...prev]);
         return;
       }
-      if (!firebaseUser?.emailVerified) return;
+      setAuditLogs((prev) => [entry, ...prev]);
       try {
-        await setDoc(doc(db, 'auditLogs', id), {
-          actorId: currentUser.uid,
-          actorRole: currentUser.role,
-          action: action.slice(0, 120),
-          targetType: targetType.slice(0, 80),
-          targetId: targetId.slice(0, 128),
-          details: details.slice(0, 500),
-          createdAt: serverTimestamp(),
+        await roadshadowFetch('/api/workspace/audit', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry),
         });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `auditLogs/${id}`);
+      } catch {
+        // Non-blocking audit log write
       }
     },
-    [currentUser, isDemoMode, firebaseUser]
+    [currentUser, isDemoMode]
+  );
+
+  const loginWithLocalEmail = useCallback(
+    async (email: string, password: string) => {
+      clearDemoCollections();
+      const resp = await fetch('/api/auth/local/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(body.error || 'Invalid local email or password.');
+      }
+      setLocalAuthToken(body.token);
+      if (body.mediaToken) setMediaToken(body.mediaToken);
+      setCurrentUser(body.user);
+      await hydrateWorkspaceFromServer();
+      pushToast({ type: 'success', title: 'Signed in locally (Offline-Ready)' });
+    },
+    [clearDemoCollections, hydrateWorkspaceFromServer, pushToast]
+  );
+
+  const registerWithLocalEmail = useCallback(
+    async (displayName: string, email: string, password: string) => {
+      clearDemoCollections();
+      const resp = await fetch('/api/auth/local/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(body.error || 'Unable to register local account.');
+      }
+      setLocalAuthToken(body.token);
+      if (body.mediaToken) setMediaToken(body.mediaToken);
+      setCurrentUser(body.user);
+      await hydrateWorkspaceFromServer();
+      pushToast({
+        type: 'success',
+        title: 'Local Workspace Account Created',
+        description: `Role assigned: ${body.user?.role || 'ANALYST'}`,
+      });
+    },
+    [clearDemoCollections, hydrateWorkspaceFromServer, pushToast]
   );
 
   // --- Auth Workflows ---
   const loginWithGoogle = useCallback(async () => {
-    localStorage.removeItem('roadshadow_demo_mode');
-    setIsDemoMode(false);
-    await signInWithPopup(auth, googleProvider);
-    pushToast({ type: 'success', title: 'Signed in with Google' });
-  }, [pushToast]);
+    clearDemoCollections();
+    await setPersistence(auth, browserLocalPersistence);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      pushToast({ type: 'success', title: 'Signed in with Google' });
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      throw err;
+    }
+  }, [clearDemoCollections, pushToast]);
 
   const loginWithEmail = useCallback(
     async (email: string, password: string) => {
-      localStorage.removeItem('roadshadow_demo_mode');
-      setIsDemoMode(false);
-      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const normalizedEmail = email.trim().toLowerCase();
+      clearDemoCollections();
+      await setPersistence(auth, browserLocalPersistence);
+      const cred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
       if (!cred.user.emailVerified) {
         pushToast({
           type: 'warning',
@@ -930,20 +911,44 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         pushToast({ type: 'success', title: 'Signed in successfully' });
       }
     },
-    [pushToast]
+    [clearDemoCollections, pushToast]
   );
 
   const registerWithEmail = useCallback(
     async (displayName: string, email: string, password: string) => {
-      localStorage.removeItem('roadshadow_demo_mode');
-      setIsDemoMode(false);
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(cred.user, { displayName });
-      await sendEmailVerification(cred.user);
+      const trimmedName = displayName.trim();
+      const normalizedEmail = email.trim().toLowerCase();
+      clearDemoCollections();
+      await setPersistence(auth, browserLocalPersistence);
+      const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+      await updateProfile(cred.user, { displayName: trimmedName });
+      await reload(cred.user);
+      setFirebaseUser(auth.currentUser);
+      setCurrentUser((prev) =>
+        prev
+          ? { ...prev, displayName: trimmedName, email: normalizedEmail }
+          : {
+              uid: cred.user.uid,
+              displayName: trimmedName,
+              email: normalizedEmail,
+              photoURL: cred.user.photoURL || undefined,
+              role: 'ANALYST',
+              notifyCriticalEvents: true,
+              notifyJobCompletion: true,
+              notifyWeeklySummary: false,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            }
+      );
+      try {
+        await sendEmailVerification(cred.user);
+      } catch (verifyErr) {
+        console.warn('Verification email dispatch notice:', verifyErr);
+      }
       pushToast({
         type: 'info',
         title: 'Account Created — Verify Email',
-        description: 'A verification link has been sent to your email address.',
+        description: `A verification link has been sent to ${normalizedEmail}.`,
       });
     },
     [pushToast]
@@ -951,26 +956,63 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   const requestPasswordReset = useCallback(
     async (email: string) => {
-      await sendPasswordResetEmail(auth, email);
+      const normalizedEmail = email.trim().toLowerCase();
+      await sendPasswordResetEmail(auth, normalizedEmail);
       pushToast({
         type: 'success',
         title: 'Password Reset Email Sent',
-        description: `Check ${email} for secure password reset instructions.`,
+        description: `Check ${normalizedEmail} for secure password reset instructions.`,
       });
     },
     [pushToast]
   );
 
+  const refreshVerificationStatus = useCallback(async () => {
+    const active = auth.currentUser;
+    if (!active) return false;
+    await reload(active);
+    if (active.emailVerified) {
+      await active.getIdToken(true);
+      setFirebaseUser(auth.currentUser);
+      pushToast({
+        type: 'success',
+        title: 'Email Verified',
+        description: 'Cloud Firestore workspace access is now enabled.',
+      });
+      return true;
+    }
+    pushToast({
+      type: 'warning',
+      title: 'Still Unverified',
+      description: 'Click the link in your inbox first, then press Refresh Verification.',
+    });
+    return false;
+  }, [pushToast]);
+
   const logout = useCallback(async () => {
     if (isDemoMode) {
       exitDemoMode();
+      setMediaToken(null);
       pushToast({ type: 'info', title: 'Exited Demonstration Mode' });
       return;
     }
-    await signOut(auth);
+    const localToken = getLocalAuthToken();
+    if (localToken) {
+      await fetch('/api/auth/local/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localToken}` },
+      }).catch(() => {});
+      setLocalAuthToken(null);
+    }
+    setMediaToken(null);
+    if (auth.currentUser) {
+      await signOut(auth).catch(() => {});
+    }
+    clearDemoCollections();
     setCurrentUser(null);
+    setFirebaseUser(null);
     pushToast({ type: 'info', title: 'Signed out of ROADSHADOW' });
-  }, [isDemoMode, exitDemoMode, pushToast]);
+  }, [isDemoMode, exitDemoMode, clearDemoCollections, pushToast]);
 
   const updateCurrentUserProfile = useCallback(
     async (updates: {
@@ -989,32 +1031,23 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       setCurrentUser(updatedUser);
       setUsers((prev) => prev.map((u) => (u.uid === currentUser.uid ? updatedUser : u)));
 
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        try {
-          if (updates.displayName !== undefined || updates.photoURL !== undefined) {
-            await updateDoc(doc(db, 'users', currentUser.uid), {
-              displayName: (updates.displayName ?? currentUser.displayName).slice(0, 120),
-              photoURL: (updates.photoURL ?? currentUser.photoURL ?? '').slice(0, 512),
-              updatedAt: serverTimestamp(),
-            });
-          }
-          await updateDoc(doc(db, 'users', currentUser.uid, 'private', 'profile'), {
-            email: currentUser.email,
-            notifyCriticalEvents: updatedUser.notifyCriticalEvents,
-            notifyJobCompletion: updatedUser.notifyJobCompletion,
-            notifyWeeklySummary: updatedUser.notifyWeeklySummary,
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `users/${currentUser.uid}`);
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/profile', {
+          method: 'PATCH',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates),
+        });
+        if (!resp.ok) {
+          throw new Error('Unable to persist profile preferences to SQLite.');
         }
       }
       pushToast({ type: 'success', title: 'Profile & Preferences Saved' });
     },
-    [currentUser, isDemoMode, firebaseUser, pushToast]
+    [currentUser, isDemoMode, pushToast]
   );
 
-  // --- Project CRUD (BUG 1 Fix: atomic creation, immediate selection, never fake success on DB error) ---
+  // --- Project CRUD (SQLite-backed) ---
   const createProject = useCallback(
     async (input: Omit<Project, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => {
       if (!currentUser) throw new Error('Authentication required.');
@@ -1030,25 +1063,14 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       if (isDemoMode) {
         setProjects((prev) => [record, ...prev]);
       } else {
-        try {
-          await setDoc(doc(db, 'projects', id), {
-            ownerId: currentUser.uid,
-            name: input.name.slice(0, 120),
-            ...(input.locationSummary ? { locationSummary: input.locationSummary.slice(0, 200) } : {}),
-            ...(input.selectedCameraId ? { selectedCameraId: input.selectedCameraId.slice(0, 128) } : {}),
-            description: input.description.slice(0, 1000),
-            startDate: input.startDate.slice(0, 32),
-            ...(input.endDate ? { endDate: input.endDate.slice(0, 32) } : {}),
-            status: input.status,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          // Optimistically add immediately so selection works without waiting for snapshot latency
-          setProjects((prev) => [record, ...prev.filter((p) => p.id !== id)]);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `projects/${id}`);
-          throw err;
-        }
+        const resp = await roadshadowFetch('/api/workspace/projects', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+        if (!resp.ok) throw new Error('Failed to save project to SQLite database.');
+        setProjects((prev) => [record, ...prev.filter((p) => p.id !== id)]);
       }
       setSelectedProjectId(record.id);
       await recordAudit('PROJECT_CREATED', 'Project', id, `Created project "${input.name}".`);
@@ -1068,44 +1090,24 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         >
       >
     ) => {
-      if (isDemoMode) {
-        setProjects((prev) =>
-          prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p))
-        );
-      } else {
-        try {
-          const allowed: Record<string, unknown> = { updatedAt: serverTimestamp() };
-          if (updates.name !== undefined && updates.name.trim().length >= 2) {
-            allowed.name = updates.name.trim().slice(0, 120);
-          }
-          if (updates.locationSummary !== undefined) {
-            allowed.locationSummary = updates.locationSummary.trim().slice(0, 200);
-          }
-          if (updates.selectedCameraId !== undefined) {
-            allowed.selectedCameraId = updates.selectedCameraId.slice(0, 128);
-          }
-          if (updates.description !== undefined) {
-            allowed.description = updates.description.slice(0, 1000);
-          }
-          if (updates.startDate !== undefined && updates.startDate.trim().length >= 4) {
-            allowed.startDate = updates.startDate.trim().slice(0, 32);
-          }
-          if (updates.endDate !== undefined) {
-            allowed.endDate = updates.endDate.trim().slice(0, 32);
-          }
-          if (updates.status === 'active' || updates.status === 'archived') {
-            allowed.status = updates.status;
-          }
-          await updateDoc(doc(db, 'projects', id), allowed);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `projects/${id}`);
-          throw err;
-        }
+      const existing = projects.find((p) => p.id === id);
+      const updated = existing ? { ...existing, ...updates, updatedAt: new Date().toISOString() } : null;
+      if (updated) {
+        setProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      }
+      if (!isDemoMode && updated) {
+        const resp = await roadshadowFetch('/api/workspace/projects', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated),
+        });
+        if (!resp.ok) throw new Error('Failed to update project in SQLite database.');
       }
       await recordAudit('PROJECT_UPDATED', 'Project', id, `Updated project fields: ${Object.keys(updates).join(', ')}.`);
       pushToast({ type: 'success', title: 'Project Updated' });
     },
-    [isDemoMode, recordAudit, pushToast]
+    [projects, isDemoMode, recordAudit, pushToast]
   );
 
   // --- Per-Project Road Camera / Footage Source Selection (BUG 2 Fix) ---
@@ -1128,19 +1130,20 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
               : p
           )
         );
-        if (!isDemoMode && firebaseUser?.emailVerified) {
-          try {
-            await updateDoc(doc(db, 'projects', key), {
-              selectedCameraId: source.cameraId.slice(0, 128),
-              updatedAt: serverTimestamp(),
-            });
-          } catch {
-            // Non-blocking sync; local selection already saved
+        if (!isDemoMode) {
+          const targetProj = projects.find((p) => p.id === key);
+          if (targetProj) {
+            void roadshadowFetch('/api/workspace/projects', {
+              method: 'POST',
+              isDemoMode: false,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...targetProj, selectedCameraId: source.cameraId }),
+            }).catch(() => {});
           }
         }
       }
     },
-    [isDemoMode, firebaseUser]
+    [isDemoMode, projects]
   );
 
   const clearSourceForProject = useCallback((projectId: string) => {
@@ -1157,66 +1160,27 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   const deleteProject = useCallback(
     async (id: string) => {
-      // Documented Cascade Policy: delete only child locations, cameras, videos, events, recommendations, reports belonging strictly to this projectId
-      if (isDemoMode) {
-        setProjects((prev) => prev.filter((p) => p.id !== id));
-        setLocations((prev) => prev.filter((l) => l.projectId !== id));
-        setCameras((prev) => prev.filter((c) => c.projectId !== id));
-        setVideos((prev) => prev.filter((v) => v.projectId !== id));
-        setVideoAnalyses((prev) => prev.filter((a) => a.projectId !== id));
-        setProcessingJobs((prev) => prev.filter((j) => j.projectId !== id));
-        setConflictEvents((prev) => prev.filter((e) => e.projectId !== id));
-        setRecommendations((prev) => prev.filter((r) => r.projectId !== id));
-        setReports((prev) => prev.filter((r) => r.projectId !== id));
-      } else {
-        try {
-          const batch = writeBatch(db);
-          batch.delete(doc(db, 'projects', id));
-          for (const l of locations.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'locations', l.id));
-          }
-          for (const c of cameras.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'cameras', c.id));
-          }
-          for (const v of videos.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'videos', v.id));
-            batch.delete(doc(db, 'videoAnalyses', v.id));
-          }
-          for (const j of processingJobs.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'processingJobs', j.id));
-          }
-          for (const ev of conflictEvents.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'conflictEvents', ev.id));
-          }
-          for (const r of recommendations.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'recommendations', r.id));
-          }
-          for (const rep of reports.filter((item) => item.projectId === id)) {
-            batch.delete(doc(db, 'reports', rep.id));
-          }
-          await batch.commit();
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `projects/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch(`/api/workspace/projects/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          isDemoMode: false,
+        });
+        if (!resp.ok) throw new Error('Failed to delete project from SQLite.');
       }
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+      setLocations((prev) => prev.filter((l) => l.projectId !== id));
+      setCameras((prev) => prev.filter((c) => c.projectId !== id));
+      setVideos((prev) => prev.filter((v) => v.projectId !== id));
+      setVideoAnalyses((prev) => prev.filter((a) => a.projectId !== id));
+      setProcessingJobs((prev) => prev.filter((j) => j.projectId !== id));
+      setConflictEvents((prev) => prev.filter((e) => e.projectId !== id));
+      setRecommendations((prev) => prev.filter((r) => r.projectId !== id));
+      setReports((prev) => prev.filter((r) => r.projectId !== id));
       if (selectedProjectId === id) setSelectedProjectId('ALL');
       await recordAudit('PROJECT_DELETED', 'Project', id, 'Deleted project and strictly scoped child entities.');
       pushToast({ type: 'info', title: 'Project Deleted' });
     },
-    [
-      isDemoMode,
-      locations,
-      cameras,
-      videos,
-      processingJobs,
-      conflictEvents,
-      recommendations,
-      reports,
-      selectedProjectId,
-      setSelectedProjectId,
-      recordAudit,
-      pushToast,
-    ]
+    [isDemoMode, selectedProjectId, setSelectedProjectId, recordAudit, pushToast]
   );
 
   // --- Locations CRUD ---
@@ -1232,29 +1196,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      if (isDemoMode) {
-        setLocations((prev) => [record, ...prev]);
-      } else {
-        try {
-          await setDoc(doc(db, 'locations', id), {
-            projectId: input.projectId,
-            ownerId: currentUser.uid,
-            name: input.name.slice(0, 140),
-            address: input.address.slice(0, 260),
-            city: input.city.slice(0, 100),
-            state: input.state.slice(0, 100),
-            country: input.country.slice(0, 100),
-            latitude: Number(input.latitude),
-            longitude: Number(input.longitude),
-            locationType: input.locationType,
-            description: input.description.slice(0, 1000),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `locations/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/locations', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+        if (!resp.ok) throw new Error('Failed to save location to SQLite.');
       }
+      setLocations((prev) => [record, ...prev]);
       await recordAudit('LOCATION_CREATED', 'Location', id, `Registered location "${input.name}".`);
       pushToast({ type: 'success', title: 'Location Added', description: input.name });
       return record;
@@ -1264,37 +1215,35 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   const updateLocation = useCallback(
     async (id: string, updates: Partial<RoadLocation>) => {
-      if (isDemoMode) {
-        setLocations((prev) =>
-          prev.map((l) => (l.id === id ? { ...l, ...updates, updatedAt: new Date().toISOString() } : l))
-        );
-      } else {
-        try {
-          const allowed: Record<string, unknown> = { updatedAt: serverTimestamp() };
-          for (const key of ['name', 'address', 'city', 'state', 'country', 'latitude', 'longitude', 'locationType', 'description'] as const) {
-            if (updates[key] !== undefined) allowed[key] = updates[key];
-          }
-          await updateDoc(doc(db, 'locations', id), allowed);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `locations/${id}`);
-        }
+      const existing = locations.find((l) => l.id === id);
+      const updated = existing ? { ...existing, ...updates, updatedAt: new Date().toISOString() } : null;
+      if (updated) {
+        setLocations((prev) => prev.map((l) => (l.id === id ? updated : l)));
+      }
+      if (!isDemoMode && updated) {
+        const resp = await roadshadowFetch('/api/workspace/locations', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated),
+        });
+        if (!resp.ok) throw new Error('Failed to update location in SQLite.');
       }
       pushToast({ type: 'success', title: 'Location Updated' });
     },
-    [isDemoMode, pushToast]
+    [locations, isDemoMode, pushToast]
   );
 
   const deleteLocation = useCallback(
     async (id: string) => {
-      if (isDemoMode) {
-        setLocations((prev) => prev.filter((l) => l.id !== id));
-      } else {
-        try {
-          await deleteDoc(doc(db, 'locations', id));
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `locations/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch(`/api/workspace/locations/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          isDemoMode: false,
+        });
+        if (!resp.ok) throw new Error('Failed to delete location from SQLite.');
       }
+      setLocations((prev) => prev.filter((l) => l.id !== id));
       await recordAudit('LOCATION_DELETED', 'Location', id, 'Removed location record.');
       pushToast({ type: 'info', title: 'Location Removed' });
     },
@@ -1314,30 +1263,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      if (isDemoMode) {
-        setCameras((prev) => [record, ...prev]);
-      } else {
-        try {
-          await setDoc(doc(db, 'cameras', id), {
-            projectId: input.projectId,
-            locationId: input.locationId,
-            ownerId: currentUser.uid,
-            name: input.name.slice(0, 120),
-            cameraType: input.cameraType.slice(0, 80),
-            direction: input.direction.slice(0, 80),
-            resolution: input.resolution.slice(0, 40),
-            ...(input.frameRate ? { frameRate: Number(input.frameRate) } : {}),
-            ...(input.installationDate ? { installationDate: input.installationDate.slice(0, 32) } : {}),
-            status: input.status,
-            description: input.description.slice(0, 800),
-            rtspAdapterEnabled: Boolean(input.rtspAdapterEnabled),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `cameras/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/cameras', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+        if (!resp.ok) throw new Error('Failed to save camera to SQLite.');
       }
+      setCameras((prev) => [record, ...prev]);
       await recordAudit('CAMERA_CREATED', 'Camera', id, `Added camera "${input.name}".`);
       pushToast({ type: 'success', title: 'Camera Registered', description: input.name });
       return record;
@@ -1347,37 +1282,35 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   const updateCamera = useCallback(
     async (id: string, updates: Partial<Camera>) => {
-      if (isDemoMode) {
-        setCameras((prev) =>
-          prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c))
-        );
-      } else {
-        try {
-          const allowed: Record<string, unknown> = { updatedAt: serverTimestamp() };
-          for (const key of ['locationId', 'name', 'cameraType', 'direction', 'resolution', 'frameRate', 'installationDate', 'status', 'description', 'rtspAdapterEnabled'] as const) {
-            if (updates[key] !== undefined) allowed[key] = updates[key];
-          }
-          await updateDoc(doc(db, 'cameras', id), allowed);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `cameras/${id}`);
-        }
+      const existing = cameras.find((c) => c.id === id);
+      const updated = existing ? { ...existing, ...updates, updatedAt: new Date().toISOString() } : null;
+      if (updated) {
+        setCameras((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      }
+      if (!isDemoMode && updated) {
+        const resp = await roadshadowFetch('/api/workspace/cameras', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated),
+        });
+        if (!resp.ok) throw new Error('Failed to update camera in SQLite.');
       }
       pushToast({ type: 'success', title: 'Camera Updated' });
     },
-    [isDemoMode, pushToast]
+    [cameras, isDemoMode, pushToast]
   );
 
   const deleteCamera = useCallback(
     async (id: string) => {
-      if (isDemoMode) {
-        setCameras((prev) => prev.filter((c) => c.id !== id));
-      } else {
-        try {
-          await deleteDoc(doc(db, 'cameras', id));
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `cameras/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch(`/api/workspace/cameras/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          isDemoMode: false,
+        });
+        if (!resp.ok) throw new Error('Failed to delete camera from SQLite.');
       }
+      setCameras((prev) => prev.filter((c) => c.id !== id));
       await recordAudit('CAMERA_DELETED', 'Camera', id, 'Removed camera record.');
       pushToast({ type: 'info', title: 'Camera Removed' });
     },
@@ -1392,9 +1325,11 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       events: ConflictEvent[];
       mode?: 'create' | 'update';
     }) => {
-      const { video, job, events, mode = 'create' } = payload;
+      const { video, job, events } = payload;
       setVideos((prev) => [video, ...prev.filter((v) => v.id !== video.id)]);
-      setProcessingJobs((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
+      if (job.id) {
+        setProcessingJobs((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
+      }
       if (events.length > 0) {
         setConflictEvents((prev) => {
           const newIds = new Set(events.map((e) => e.id));
@@ -1430,435 +1365,179 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         linkPath: `/video-analysis/${video.id}`,
         createdAt: new Date().toISOString(),
       };
-      setNotifications((prev) => [notif, ...prev]);
-
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        const safeOwnerId = firebaseUser.uid;
-        const safeVideoId = sanitizeFirestoreId(video.id);
-        const safeProjectId = sanitizeFirestoreId(video.projectId);
-        const safeLocationId = sanitizeFirestoreId(video.locationId);
-        const safeCameraId = sanitizeFirestoreId(video.cameraId);
-        const rawTitle = (video.title || video.fileName || 'Traffic Footage').trim();
-        const safeTitle = (rawTitle.length >= 2 ? rawTitle : `Clip ${rawTitle || 'Video'}`).slice(0, 160);
-        const safeFileName = (video.fileName || 'traffic_video.mp4').trim().slice(0, 200);
-        const allowedMimes: Array<VideoRecord['mimeType']> = ['video/mp4', 'video/quicktime', 'video/webm'];
-        const safeMimeType = allowedMimes.includes(video.mimeType) ? video.mimeType : 'video/mp4';
-        const safeFileSize = Number.isFinite(video.fileSizeBytes)
-          ? Math.min(1073741824, Math.max(0, Math.round(video.fileSizeBytes)))
-          : 0;
-        const safeDuration = Number.isFinite(video.durationSec)
-          ? Math.min(86400, Math.max(0, Number(video.durationSec)))
-          : 0;
-        const allowedStatuses: Array<VideoRecord['status']> = [
-          'Draft',
-          'Uploading',
-          'Uploaded',
-          'Queued',
-          'Preparing Video',
-          'Fast Scan',
-          'Detailed Analysis',
-          'Analyzing',
-          'Processing',
-          'AI Analysis',
-          'Saving Results',
-          'Completed',
-          'Failed',
-          'Cancelled',
-        ];
-        const safeStatus = allowedStatuses.includes(video.status) ? video.status : 'Uploaded';
-        const safeRecordingDate =
-          video.recordingDate && video.recordingDate.trim().length >= 4
-            ? video.recordingDate.trim().slice(0, 32)
-            : new Date().toISOString().slice(0, 10);
-        const safeRecordingTime =
-          video.recordingTime && video.recordingTime.trim().length >= 4
-            ? video.recordingTime.trim().slice(0, 32)
-            : '08:45';
-        const safeRoadType =
-          video.roadType && video.roadType.trim().length >= 2
-            ? video.roadType.trim().slice(0, 80)
-            : 'Intersection';
-        const safeWidth =
-          typeof video.width === 'number' && Number.isFinite(video.width)
-            ? Math.min(16384, Math.max(0, Math.round(video.width)))
-            : undefined;
-        const safeHeight =
-          typeof video.height === 'number' && Number.isFinite(video.height)
-            ? Math.min(16384, Math.max(0, Math.round(video.height)))
-            : undefined;
-        const safeFps =
-          typeof video.fps === 'number' && Number.isFinite(video.fps)
-            ? Math.min(240, Math.max(0, Number(video.fps)))
-            : undefined;
-        const safeLat =
-          typeof video.latitude === 'number' &&
-          Number.isFinite(video.latitude) &&
-          video.latitude >= -90 &&
-          video.latitude <= 90
-            ? video.latitude
-            : undefined;
-        const safeLng =
-          typeof video.longitude === 'number' &&
-          Number.isFinite(video.longitude) &&
-          video.longitude >= -180 &&
-          video.longitude <= 180
-            ? video.longitude
-            : undefined;
-
-        try {
-          if (mode === 'update') {
-            await updateDoc(doc(db, 'videos', safeVideoId), {
-              status: safeStatus,
-              durationSec: safeDuration,
-              ...(video.posterUrl ? { posterUrl: video.posterUrl.slice(0, 512) } : {}),
-              ...(safeWidth !== undefined ? { width: safeWidth } : {}),
-              ...(safeHeight !== undefined ? { height: safeHeight } : {}),
-              ...(safeFps !== undefined ? { fps: safeFps } : {}),
-              errorMessage: video.errorMessage ? video.errorMessage.slice(0, 600) : '',
-              updatedAt: serverTimestamp(),
-            });
-          } else {
-            await setDoc(doc(db, 'videos', safeVideoId), {
-              projectId: safeProjectId,
-              locationId: safeLocationId,
-              cameraId: safeCameraId,
-              ownerId: safeOwnerId,
-              title: safeTitle,
-              fileName: safeFileName,
-              mimeType: safeMimeType,
-              fileSizeBytes: safeFileSize,
-              fileUrl: (video.fileUrl || '/api/uploads/files/unknown.mp4').slice(0, 512),
-              ...(video.posterUrl ? { posterUrl: video.posterUrl.slice(0, 512) } : {}),
-              ...(safeWidth !== undefined ? { width: safeWidth } : {}),
-              ...(safeHeight !== undefined ? { height: safeHeight } : {}),
-              ...(safeFps !== undefined ? { fps: safeFps } : {}),
-              ...(video.errorMessage ? { errorMessage: video.errorMessage.slice(0, 600) } : {}),
-              recordingDate: safeRecordingDate,
-              recordingTime: safeRecordingTime,
-              ...(safeLat !== undefined ? { latitude: safeLat } : {}),
-              ...(safeLng !== undefined ? { longitude: safeLng } : {}),
-              roadType: safeRoadType,
-              description: (video.description || '').slice(0, 1000),
-              durationSec: safeDuration,
-              status: safeStatus,
-              isDemonstration: Boolean(video.isDemonstration),
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-        } catch (err) {
-          handleFirestoreError(
-            err,
-            mode === 'update' ? OperationType.UPDATE : OperationType.CREATE,
-            `videos/${safeVideoId}`
-          );
-          throw err;
-        }
-
-        const safeJobId = sanitizeFirestoreId(job.id);
-        const allowedJobStatuses: Array<ProcessingJob['status']> = [
-          'Queued',
-          'Preparing Video',
-          'Fast Scan',
-          'Detailed Analysis',
-          'Analyzing',
-          'Processing',
-          'AI Analysis',
-          'Saving Results',
-          'Completed',
-          'Failed',
-          'Cancelled',
-        ];
-        const safeJobStatus = allowedJobStatuses.includes(job.status) ? job.status : 'Failed';
-        const allowedEngineModes: Array<ProcessingJob['engineMode']> = [
-          'GEMINI_AI',
-          'CV_SERVICE',
-          'DEVELOPMENT_FALLBACK',
-          'DEMONSTRATION',
-        ];
-        const safeEngineMode = allowedEngineModes.includes(job.engineMode)
-          ? job.engineMode
-          : 'GEMINI_AI';
-        const rawModelVer = (job.modelVersion || 'gemini-3.1-flash-lite').trim();
-        const safeModelVer = (rawModelVer.length >= 2 ? rawModelVer : 'gemini-3.1-flash-lite').slice(0, 120);
-        const safeAnalysisQuality =
-          job.analysisQuality === 'fast' ||
-          job.analysisQuality === 'balanced' ||
-          job.analysisQuality === 'detailed'
-            ? job.analysisQuality
-            : undefined;
-        const safeWarnings = Array.isArray(job.warnings)
-          ? job.warnings
-              .filter((w): w is string => typeof w === 'string' && w.length > 0)
-              .slice(0, 20)
-          : [];
-
-        try {
-          await setDoc(doc(db, 'processingJobs', safeJobId), {
-            videoId: safeVideoId,
-            projectId: safeProjectId,
-            ownerId: safeOwnerId,
-            status: safeJobStatus,
-            progress: Number.isFinite(job.progress)
-              ? Math.min(100, Math.max(0, Number(job.progress)))
-              : 0,
-            ...(job.stageMessage ? { stageMessage: job.stageMessage.slice(0, 300) } : {}),
-            ...(safeAnalysisQuality ? { analysisQuality: safeAnalysisQuality } : {}),
-            engineMode: safeEngineMode,
-            modelVersion: safeModelVer,
-            analyzedFrames: Number.isFinite(job.analyzedFrames)
-              ? Math.max(0, Math.round(job.analyzedFrames))
-              : 0,
-            processingTimeMs: Number.isFinite(job.processingTimeMs)
-              ? Math.max(0, Math.round(job.processingTimeMs))
-              : 0,
-            detectedObjectCount: Number.isFinite(job.detectedObjectCount)
-              ? Math.max(0, Math.round(job.detectedObjectCount))
-              : 0,
-            trackingCount: Number.isFinite(job.trackingCount)
-              ? Math.max(0, Math.round(job.trackingCount))
-              : 0,
-            conflictCount: Number.isFinite(job.conflictCount)
-              ? Math.max(0, Math.round(job.conflictCount))
-              : 0,
-            warnings: safeWarnings,
-            ...(job.errorMessage ? { errorMessage: job.errorMessage.slice(0, 600) } : {}),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `processingJobs/${safeJobId}`);
-          throw err;
-        }
-
-        // Persist real tracks, detections, detectionsSummary, conflicts, and thresholds under videoAnalyses/{videoId}
-        if (safeJobStatus === 'Completed') {
-          const downsample = <T,>(arr: T[], maxItems: number): T[] => {
-            if (arr.length <= maxItems) return arr;
-            const stride = Math.ceil(arr.length / maxItems);
-            return arr.filter((_, idx) => idx % stride === 0).slice(0, maxItems);
-          };
-
-          const boundedTracks = (video.tracks || []).slice(0, 150).map((tr) => ({
-            id: String(tr.id),
-            class: String(tr.class),
-            avg_confidence: Number(tr.avg_confidence ?? 0),
-            speed_px_per_s:
-              typeof tr.speed_px_per_s === 'number' && Number.isFinite(tr.speed_px_per_s)
-                ? tr.speed_px_per_s
-                : null,
-            ...(tr.direction_label ? { direction_label: String(tr.direction_label).slice(0, 80) } : {}),
-            trajectory: downsample(Array.isArray(tr.trajectory) ? tr.trajectory : [], 60),
-          }));
-
-          const boundedDetections = downsample(video.detections || [], 600);
-          const boundedTrajectories = (video.trajectories || []).slice(0, 150).map((t) => ({
-            ...t,
-            positions: downsample(Array.isArray(t.positions) ? t.positions : [], 60),
-          }));
-          const boundedConflicts = (video.conflicts || []).slice(0, 100);
-          const detectionsSummary = video.detectionsSummary || {
-            total_detections: boundedDetections.length,
-            by_class: {},
-          };
-          const videoMetadata =
-            safeWidth && safeHeight
-              ? {
-                  fps: safeFps ?? 0,
-                  width: safeWidth,
-                  height: safeHeight,
-                  resolution: `${safeWidth}x${safeHeight}`,
-                  duration: safeDuration,
-                }
-              : undefined;
-
-          const analysisRef = doc(db, 'videoAnalyses', safeVideoId);
-          const safeGeminiAnalysis = video.geminiAnalysis
-            ? {
-                video_summary: String(video.geminiAnalysis.video_summary || '').slice(0, 1950),
-                duration_seconds: Number.isFinite(video.geminiAnalysis.duration_seconds)
-                  ? Math.max(0, Math.min(86400, Number(video.geminiAnalysis.duration_seconds)))
-                  : safeDuration,
-                events: Array.isArray(video.geminiAnalysis.events)
-                  ? video.geminiAnalysis.events.slice(0, 60)
-                  : [],
-                detected_objects: Array.isArray(video.geminiAnalysis.detected_objects)
-                  ? video.geminiAnalysis.detected_objects.slice(0, 40)
-                  : [],
-                important_moments: Array.isArray(video.geminiAnalysis.important_moments)
-                  ? video.geminiAnalysis.important_moments.slice(0, 40)
-                  : [],
-                safety_observations: Array.isArray(video.geminiAnalysis.safety_observations)
-                  ? video.geminiAnalysis.safety_observations.slice(0, 30)
-                  : [],
-                overall_assessment: String(video.geminiAnalysis.overall_assessment || '').slice(0, 1950),
-                model_version: String(video.geminiAnalysis.model_version || safeModelVer).slice(0, 120),
-                analyzed_at: String(video.geminiAnalysis.analyzed_at || new Date().toISOString()).slice(0, 64),
-              }
-            : undefined;
-          try {
-            const existingSnap = await getDoc(analysisRef);
-            if (existingSnap.exists()) {
-              await updateDoc(analysisRef, {
-                jobId: safeJobId,
-                modelVersion: safeModelVer,
-                engineMode: safeEngineMode,
-                ...(videoMetadata ? { videoMetadata } : {}),
-                detectionsSummary,
-                ...(safeGeminiAnalysis ? { geminiAnalysis: safeGeminiAnalysis } : {}),
-                tracks: boundedTracks,
-                detections: boundedDetections,
-                trajectories: boundedTrajectories,
-                conflicts: boundedConflicts,
-                ...(video.thresholds ? { thresholds: video.thresholds } : {}),
-                updatedAt: serverTimestamp(),
-              });
-            } else {
-              await setDoc(analysisRef, {
-                videoId: safeVideoId,
-                projectId: safeProjectId,
-                ownerId: safeOwnerId,
-                jobId: safeJobId,
-                modelVersion: safeModelVer,
-                engineMode: safeEngineMode,
-                ...(videoMetadata ? { videoMetadata } : {}),
-                detectionsSummary,
-                ...(safeGeminiAnalysis ? { geminiAnalysis: safeGeminiAnalysis } : {}),
-                tracks: boundedTracks,
-                detections: boundedDetections,
-                trajectories: boundedTrajectories,
-                conflicts: boundedConflicts,
-                ...(video.thresholds ? { thresholds: video.thresholds } : {}),
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-            }
-          } catch (err) {
-            handleFirestoreError(err, OperationType.WRITE, `videoAnalyses/${safeVideoId}`);
-            throw err;
-          }
-        }
-
-        for (const ev of events) {
-          const safeEventId = sanitizeFirestoreId(ev.id);
-          const validSeverity =
-            ev.severity === 'low' || ev.severity === 'medium' || ev.severity === 'high'
-              ? ev.severity
-              : undefined;
-          try {
-            await setDoc(doc(db, 'conflictEvents', safeEventId), {
-              videoId: safeVideoId,
-              projectId: safeProjectId,
-              locationId: safeLocationId,
-              ownerId: safeOwnerId,
-              timestampSec: Number.isFinite(ev.timestampSec) ? Math.max(0, ev.timestampSec) : 0,
-              frameNumber: Number.isFinite(ev.frameNumber) ? Math.max(0, Math.round(ev.frameNumber)) : 0,
-              occurredAt: (ev.occurredAt || new Date().toISOString()).slice(0, 64),
-              conflictType: ev.conflictType,
-              originalConflictType: ev.originalConflictType,
-              ...(validSeverity ? { severity: validSeverity } : {}),
-              ...(ev.locationXy !== undefined ? { locationXy: ev.locationXy } : {}),
-              ...(ev.detectionMethod ? { detectionMethod: ev.detectionMethod.slice(0, 80) } : {}),
-              riskScore: Number.isFinite(ev.riskScore)
-                ? Math.min(100, Math.max(0, Number(ev.riskScore)))
-                : 0,
-              riskCategory: ev.riskCategory,
-              ...(ev.interactionTier ? { interactionTier: ev.interactionTier } : {}),
-              detectionConfidence: Number.isFinite(ev.detectionConfidence)
-                ? Math.min(1, Math.max(0, Number(ev.detectionConfidence)))
-                : 0,
-              measurementQuality: ev.measurementQuality,
-              estimatedTtcSec: ev.estimatedTtcSec ?? null,
-              ...(ev.estimatedPetSec !== undefined ? { estimatedPetSec: ev.estimatedPetSec } : {}),
-              ...(ev.evasiveManeuverDetected !== undefined
-                ? { evasiveManeuverDetected: ev.evasiveManeuverDetected }
-                : {}),
-              estimatedMinSeparationPx: ev.estimatedMinSeparationPx ?? null,
-              relativeSpeedPxPerSec: ev.relativeSpeedPxPerSec ?? null,
-              trajectoryConvergenceDeg: ev.trajectoryConvergenceDeg ?? null,
-              ...(ev.movementDirection ? { movementDirection: ev.movementDirection.slice(0, 120) } : {}),
-              roadUsers: (ev.roadUsers || []).slice(0, 10),
-              involvedTrackIds: (ev.involvedTrackIds || []).slice(0, 10),
-              contributingFactors: (ev.contributingFactors || []).slice(0, 12),
-              measurementLimitations: (ev.measurementLimitations || []).slice(0, 12),
-              evidenceSummary: (ev.evidenceSummary || 'Detected road-user conflict').slice(0, 1000),
-              validationStatus: ev.validationStatus,
-              isDemonstration: Boolean(ev.isDemonstration),
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, `conflictEvents/${safeEventId}`);
-            throw err;
-          }
-        }
+      if (job.id) {
+        setNotifications((prev) => [notif, ...prev]);
       }
 
-      await recordAudit(
-        'VIDEO_PROCESSED',
-        'Video',
-        video.id,
-        `Job ${job.id} finished with status ${job.status} (${job.engineMode}, ${events.length} conflict events).`
-      );
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/videos', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video, job: job.id ? job : undefined, events }),
+        });
+        if (!resp.ok) {
+          const errBody = await resp.json().catch(() => ({}));
+          throw new Error(errBody.error || 'Failed to save video analysis to SQLite.');
+        }
+        if (job.id) {
+          await roadshadowFetch('/api/workspace/notifications', {
+            method: 'POST',
+            isDemoMode: false,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(notif),
+          }).catch(() => {});
+        }
+        await hydrateWorkspaceFromServer();
+      }
+
+      if (job.id) {
+        await recordAudit(
+          'VIDEO_PROCESSED',
+          'Video',
+          video.id,
+          `Job ${job.id} finished with status ${job.status} (${job.engineMode}, ${events.length} conflict events).`
+        );
+      }
     },
-    [isDemoMode, firebaseUser, recordAudit]
+    [isDemoMode, hydrateWorkspaceFromServer, recordAudit]
   );
 
-  // --- Remove Video + Scoped Jobs + Scoped Events + Server File ---
+  // --- Remove Analysis Only (preserves original!) OR Explicitly Confirmed Original Video Delete ---
   const deleteVideo = useCallback(
-    async (videoId: string) => {
+    async (
+      videoId: string,
+      opts: { analysisOnly?: boolean; confirmOriginalDelete?: boolean } = {}
+    ) => {
       const target = videos.find((v) => v.id === videoId);
       if (!target) return;
 
-      // Best-effort remove physical uploaded file on server if stored in /api/uploads/files/
-      if (target.fileUrl.startsWith('/api/uploads/files/')) {
-        const encodedName = target.fileUrl.slice('/api/uploads/files/'.length);
-        try {
-          await roadshadowFetch(`/api/uploads/files/${encodedName}`, {
-            method: 'DELETE',
-            isDemoMode,
-            demoRole: currentUser?.role,
-          });
-        } catch {
-          // Non-fatal if file already cleaned up
+      if (opts.analysisOnly) {
+        if (!isDemoMode) {
+          const resp = await roadshadowFetch(
+            `/api/workspace/videos/${encodeURIComponent(videoId)}/analysis`,
+            { method: 'DELETE', isDemoMode: false }
+          );
+          if (!resp.ok) throw new Error('Failed to remove analysis data from SQLite.');
         }
+        setVideos((prev) =>
+          prev.map((v) =>
+            v.id === videoId
+              ? {
+                  ...v,
+                  status: 'Uploaded',
+                  annotatedVideoUrl: undefined,
+                  tracks: [],
+                  detections: [],
+                  trajectories: [],
+                }
+              : v
+          )
+        );
+        setVideoAnalyses((prev) => prev.filter((a) => a.videoId !== videoId && a.id !== videoId));
+        setConflictEvents((prev) => prev.filter((e) => e.videoId !== videoId));
+        await recordAudit(
+          'ANALYSIS_DELETED',
+          'Video',
+          videoId,
+          `Removed analysis/annotated output for "${target.title}"; original video preserved.`
+        );
+        pushToast({
+          type: 'info',
+          title: 'Analysis Cleared (Original Preserved)',
+          description: `${target.fileName} remains stored in ROADSHADOW_DATA/videos/originals/.`,
+        });
+        return;
       }
 
-      if (isDemoMode) {
-        setVideos((prev) => prev.filter((v) => v.id !== videoId));
-        setVideoAnalyses((prev) => prev.filter((a) => a.videoId !== videoId && a.id !== videoId));
-        setProcessingJobs((prev) => prev.filter((j) => j.videoId !== videoId));
-        setConflictEvents((prev) => prev.filter((e) => e.videoId !== videoId));
-      } else if (firebaseUser?.emailVerified) {
-        try {
-          const batch = writeBatch(db);
-          batch.delete(doc(db, 'videos', videoId));
-          batch.delete(doc(db, 'videoAnalyses', videoId));
-          for (const j of processingJobs.filter((item) => item.videoId === videoId)) {
-            batch.delete(doc(db, 'processingJobs', j.id));
-          }
-          for (const ev of conflictEvents.filter((item) => item.videoId === videoId)) {
-            batch.delete(doc(db, 'conflictEvents', ev.id));
-          }
-          await batch.commit();
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `videos/${videoId}`);
-          throw err;
+      if (!isDemoMode) {
+        if (!opts.confirmOriginalDelete) {
+          throw new Error('Explicit user confirmation is required to delete an original video.');
         }
+        const resp = await roadshadowFetch(
+          `/api/workspace/videos/${encodeURIComponent(videoId)}?confirmOriginalDelete=true`,
+          { method: 'DELETE', isDemoMode: false }
+        );
+        if (!resp.ok) throw new Error('Failed to delete original video from local storage and SQLite.');
+      } else if (target.fileUrl.startsWith('/api/uploads/files/')) {
+        const encodedName = target.fileUrl.slice('/api/uploads/files/'.length).split('?')[0];
+        await roadshadowFetch(`/api/uploads/files/${encodedName}`, {
+          method: 'DELETE',
+          isDemoMode,
+          demoRole: currentUser?.role,
+        }).catch(() => {});
       }
+
+      setVideos((prev) => prev.filter((v) => v.id !== videoId));
+      setVideoAnalyses((prev) => prev.filter((a) => a.videoId !== videoId && a.id !== videoId));
+      setProcessingJobs((prev) => prev.filter((j) => j.videoId !== videoId));
+      setConflictEvents((prev) => prev.filter((e) => e.videoId !== videoId));
 
       await recordAudit('VIDEO_DELETED', 'Video', videoId, `Removed video "${target.title}" and scoped jobs/events.`);
       pushToast({ type: 'info', title: 'Video Removed', description: target.title });
     },
-    [videos, processingJobs, conflictEvents, isDemoMode, currentUser?.role, firebaseUser, recordAudit, pushToast]
+    [videos, isDemoMode, currentUser?.role, recordAudit, pushToast]
   );
 
-  // --- Retry Gemini AI Analysis on an Existing Uploaded Video Without Re-Uploading ---
+  const hydrateFullVideoAnalysis = useCallback(
+    async (videoId: string) => {
+      if (!videoId || isDemoMode) return;
+      try {
+        const resp = await roadshadowFetch(`/api/analyses/${encodeURIComponent(videoId)}`, {
+          isDemoMode,
+          demoRole: currentUser?.role,
+        });
+        if (!resp.ok) return;
+        const data = (await resp.json()) as {
+          annotatedVideoUrl?: string;
+          calibration?: VideoRecord['calibration'];
+          cvConfig?: VideoRecord['cvConfig'];
+          geminiAnalysis?: VideoRecord['geminiAnalysis'];
+          detectionsSummary?: VideoRecord['detectionsSummary'];
+          tracks?: VideoRecord['tracks'];
+          detections?: VideoRecord['detections'];
+          trajectories?: VideoRecord['trajectories'];
+          conflicts?: VideoRecord['conflicts'];
+          thresholds?: VideoRecord['thresholds'];
+        };
+        setVideos((prev) =>
+          prev.map((v) =>
+            v.id === videoId
+              ? {
+                  ...v,
+                  annotatedVideoUrl: data.annotatedVideoUrl ?? v.annotatedVideoUrl,
+                  calibration: data.calibration ?? v.calibration,
+                  cvConfig: data.cvConfig ?? v.cvConfig,
+                  geminiAnalysis: data.geminiAnalysis ?? v.geminiAnalysis,
+                  detectionsSummary: data.detectionsSummary ?? v.detectionsSummary,
+                  tracks: data.tracks && data.tracks.length > 0 ? data.tracks : v.tracks,
+                  detections:
+                    data.detections && data.detections.length > 0 ? data.detections : v.detections,
+                  trajectories:
+                    data.trajectories && data.trajectories.length > 0
+                      ? data.trajectories
+                      : v.trajectories,
+                  conflicts:
+                    data.conflicts && data.conflicts.length > 0 ? data.conflicts : v.conflicts,
+                  thresholds: data.thresholds ?? v.thresholds,
+                }
+              : v
+          )
+        );
+      } catch {
+        // Ignore if full analysis JSON is not stored locally
+      }
+    },
+    [isDemoMode, currentUser?.role]
+  );
+
+  // --- Retry CV / Gemini Analysis on an Existing Uploaded Video Without Re-Uploading ---
   const retryVideoAnalysis = useCallback(
     async (
       videoId: string,
       onProgress?: (job: ProcessingJob) => void,
-      analysisQuality?: AnalysisQualityMode
+      analysisQuality?: AnalysisQualityMode,
+      engineMode?: 'CV_SERVICE' | 'GEMINI_AI'
     ): Promise<{ ok: boolean; status: string; error?: string; job?: ProcessingJob }> => {
       if (retryingVideoIdsRef.current.has(videoId)) {
         return {
@@ -1886,6 +1565,13 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
           .sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''))[0];
         const requestedQuality: AnalysisQualityMode =
           analysisQuality || existingJob?.analysisQuality || 'balanced';
+        const requestedEngine: 'CV_SERVICE' | 'GEMINI_AI' =
+          engineMode ||
+          (existingJob?.engineMode === 'CV_SERVICE' || existingJob?.engineMode === 'GEMINI_AI'
+            ? existingJob.engineMode
+            : serverHealth.cvWorker?.workerReachable
+              ? 'CV_SERVICE'
+              : 'GEMINI_AI');
 
         // Prefer targeted server /retry endpoint so completed segments are preserved and only failed segments re-run
         let res: Response | null = null;
@@ -1895,7 +1581,10 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
             headers: { 'Content-Type': 'application/json' },
             isDemoMode,
             demoRole: currentUser.role,
-            body: JSON.stringify({ analysisQuality: requestedQuality }),
+            body: JSON.stringify({
+              analysisQuality: requestedQuality,
+              engineMode: requestedEngine,
+            }),
           });
           if (retryResp.status !== 404) {
             res = retryResp;
@@ -1916,6 +1605,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
               durationSec: target.durationSec || 0,
               occurredAtIso: `${target.recordingDate}T${target.recordingTime}:00.000Z`,
               analysisQuality: requestedQuality,
+              engineMode: requestedEngine,
               forceRefresh: target.status === 'Completed',
             }),
           });
@@ -1960,6 +1650,9 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
           ...(rp?.videoMetadata?.height ? { height: rp.videoMetadata.height } : {}),
           ...(rp?.videoMetadata?.fps ? { fps: rp.videoMetadata.fps } : {}),
           ...(rp?.videoMetadata?.duration ? { durationSec: rp.videoMetadata.duration } : {}),
+          annotatedVideoUrl: rp?.annotatedVideoUrl ?? target.annotatedVideoUrl,
+          calibration: rp?.calibration ?? target.calibration,
+          cvConfig: rp?.cvConfig ?? target.cvConfig,
           geminiAnalysis: rp?.geminiAnalysis ?? target.geminiAnalysis,
           detectionsSummary: rp?.detectionsSummary ?? target.detectionsSummary,
           tracks: rp?.tracks ?? target.tracks,
@@ -2052,18 +1745,18 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         )
       );
 
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        try {
-          await updateDoc(doc(db, 'conflictEvents', eventId), {
+      if (!isDemoMode) {
+        await roadshadowFetch(`/api/workspace/events/${encodeURIComponent(eventId)}`, {
+          method: 'PATCH',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             validationStatus: updates.validationStatus,
             conflictType: updates.conflictType,
-            analystNotes: (updates.analystNotes || '').slice(0, 1000),
-            reviewedBy: currentUser.displayName.slice(0, 128),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `conflictEvents/${eventId}`);
-        }
+            analystNotes: updates.analystNotes,
+            reviewedBy: currentUser.displayName,
+          }),
+        });
       }
 
       await recordAudit(
@@ -2078,7 +1771,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         description: `Status set to ${updates.validationStatus}. Original AI output preserved.`,
       });
     },
-    [currentUser, isDemoMode, firebaseUser, recordAudit, pushToast]
+    [currentUser, isDemoMode, recordAudit, pushToast]
   );
 
   const saveEventAiExplanation = useCallback(
@@ -2086,16 +1779,8 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       setConflictEvents((prev) =>
         prev.map((ev) => (ev.id === eventId ? { ...ev, aiExplanation: explanationText } : ev))
       );
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        updateDoc(doc(db, 'conflictEvents', eventId), {
-          aiExplanation: explanationText.slice(0, 3000),
-          updatedAt: serverTimestamp(),
-        }).catch(() => {
-          // Non-fatal persistence warning
-        });
-      }
     },
-    [isDemoMode, firebaseUser]
+    []
   );
 
   // --- Conflict Fingerprint Investigation Status ---
@@ -2139,30 +1824,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      if (isDemoMode) {
-        setRecommendations((prev) => [record, ...prev]);
-      } else {
-        try {
-          await setDoc(doc(db, 'recommendations', id), {
-            projectId: input.projectId,
-            locationId: input.locationId,
-            ...(input.fingerprintId ? { fingerprintId: input.fingerprintId } : {}),
-            ownerId: currentUser.uid,
-            title: input.title.slice(0, 180),
-            category: input.category,
-            priority: input.priority,
-            rationale: input.rationale.slice(0, 1500),
-            evidenceSummary: input.evidenceSummary.slice(0, 1000),
-            implementationSteps: input.implementationSteps.slice(0, 12),
-            status: input.status,
-            generatedByAi: Boolean(input.generatedByAi),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `recommendations/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/recommendations', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+        if (!resp.ok) throw new Error('Failed to save recommendation to SQLite.');
       }
+      setRecommendations((prev) => [record, ...prev]);
       await recordAudit('RECOMMENDATION_CREATED', 'SafetyRecommendation', id, input.title);
       pushToast({ type: 'success', title: 'Recommendation Saved', description: input.title });
       return record;
@@ -2172,23 +1843,23 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
 
   const updateRecommendationStatus = useCallback(
     async (id: string, status: SafetyRecommendation['status']) => {
-      setRecommendations((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, status, updatedAt: new Date().toISOString() } : r))
-      );
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        try {
-          await updateDoc(doc(db, 'recommendations', id), {
-            status,
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `recommendations/${id}`);
-        }
+      const existing = recommendations.find((r) => r.id === id);
+      const updated = existing ? { ...existing, status, updatedAt: new Date().toISOString() } : null;
+      if (updated) {
+        setRecommendations((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      }
+      if (!isDemoMode && updated) {
+        await roadshadowFetch('/api/workspace/recommendations', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated),
+        });
       }
       await recordAudit('RECOMMENDATION_UPDATED', 'SafetyRecommendation', id, `Status -> ${status}`);
       pushToast({ type: 'success', title: 'Recommendation Updated', description: `Status: ${status}` });
     },
-    [isDemoMode, firebaseUser, recordAudit, pushToast]
+    [recommendations, isDemoMode, recordAudit, pushToast]
   );
 
   // --- Reports ---
@@ -2204,28 +1875,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      if (isDemoMode) {
-        setReports((prev) => [record, ...prev]);
-      } else {
-        try {
-          await setDoc(doc(db, 'reports', id), {
-            projectId: input.projectId,
-            ownerId: currentUser.uid,
-            title: input.title.slice(0, 180),
-            reportType: input.reportType,
-            dateRangeStart: input.dateRangeStart,
-            dateRangeEnd: input.dateRangeEnd,
-            summary: input.summary.slice(0, 4000),
-            ...(input.aiExecutiveSummary ? { aiExecutiveSummary: input.aiExecutiveSummary.slice(0, 4000) } : {}),
-            includedLocationIds: input.includedLocationIds.slice(0, 50),
-            metricsSnapshot: input.metricsSnapshot,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `reports/${id}`);
-        }
+      if (!isDemoMode) {
+        const resp = await roadshadowFetch('/api/workspace/reports', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...record, createdByName: currentUser.displayName }),
+        });
+        if (!resp.ok) throw new Error('Failed to save report to SQLite.');
       }
+      setReports((prev) => [record, ...prev]);
       await recordAudit('REPORT_CREATED', 'SafetyReport', id, input.title);
       pushToast({ type: 'success', title: 'Report Generated', description: input.title });
       return record;
@@ -2237,32 +1896,28 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
   const markNotificationRead = useCallback(
     async (id: string) => {
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        try {
-          await updateDoc(doc(db, 'notifications', id), { read: true });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `notifications/${id}`);
-        }
+      if (!isDemoMode) {
+        await roadshadowFetch(`/api/workspace/notifications/${encodeURIComponent(id)}/read`, {
+          method: 'POST',
+          isDemoMode: false,
+        }).catch(() => {});
       }
     },
-    [isDemoMode, firebaseUser]
+    [isDemoMode]
   );
 
   const markAllNotificationsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    if (!isDemoMode && firebaseUser?.emailVerified) {
-      const batch = writeBatch(db);
+    if (!isDemoMode) {
       for (const n of notifications.filter((item) => !item.read)) {
-        batch.update(doc(db, 'notifications', n.id), { read: true });
-      }
-      try {
-        await batch.commit();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, 'notifications');
+        await roadshadowFetch(`/api/workspace/notifications/${encodeURIComponent(n.id)}/read`, {
+          method: 'POST',
+          isDemoMode: false,
+        }).catch(() => {});
       }
     }
     pushToast({ type: 'info', title: 'All Notifications Marked Read' });
-  }, [isDemoMode, firebaseUser, notifications, pushToast]);
+  }, [isDemoMode, notifications, pushToast]);
 
   // --- User Management (RBAC) ---
   const updateUserRole = useCallback(
@@ -2272,45 +1927,36 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         return;
       }
       setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role } : u)));
-      if (!isDemoMode && firebaseUser?.emailVerified) {
-        try {
-          await updateDoc(doc(db, 'users', uid), {
-            role,
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
-        }
+      if (!isDemoMode) {
+        await roadshadowFetch(`/api/workspace/users/${encodeURIComponent(uid)}/role`, {
+          method: 'PATCH',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role }),
+        });
       }
       await recordAudit('USER_ROLE_CHANGED', 'User', uid, `Updated role to ${role}.`);
       pushToast({ type: 'success', title: 'User Role Updated', description: `Role changed to ${role}.` });
     },
-    [currentUser?.role, isDemoMode, firebaseUser, recordAudit, pushToast]
+    [currentUser?.role, isDemoMode, recordAudit, pushToast]
   );
 
   // --- Workspace Settings ---
   const updateWorkspaceSettings = useCallback(
     async (next: { riskBands: RiskBandConfig; maxUploadMb: number }) => {
       setSettings(next);
-      if (!isDemoMode && currentUser && firebaseUser?.emailVerified) {
-        const settingId = sanitizeFirestoreId(`cfg_${currentUser.uid}`);
-        try {
-          await setDoc(doc(db, 'settings', settingId), {
-            ownerId: currentUser.uid,
-            lowMax: next.riskBands.lowMax,
-            mediumMax: next.riskBands.mediumMax,
-            highMax: next.riskBands.highMax,
-            maxUploadMb: next.maxUploadMb,
-            updatedAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, `settings/${settingId}`);
-        }
+      if (!isDemoMode && currentUser) {
+        await roadshadowFetch('/api/workspace/settings', {
+          method: 'PUT',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(next),
+        });
       }
       await recordAudit('SETTINGS_UPDATED', 'WorkspaceSetting', 'workspace', 'Updated provisional risk bands and upload limits.');
       pushToast({ type: 'success', title: 'Workspace Settings Saved' });
     },
-    [isDemoMode, currentUser, firebaseUser, recordAudit, pushToast]
+    [isDemoMode, currentUser, recordAudit, pushToast]
   );
 
   const value: RoadshadowContextValue = {
@@ -2325,7 +1971,11 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,
+    loginWithLocalEmail,
+    registerWithLocalEmail,
+    refreshWorkspaceFromServer,
     requestPasswordReset,
+    refreshVerificationStatus,
     logout,
     updateCurrentUserProfile,
     selectedProjectId,
@@ -2362,6 +2012,7 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     registerUploadedVideoAndResults,
     deleteVideo,
     retryVideoAnalysis,
+    hydrateFullVideoAnalysis,
     reviewConflictEvent,
     saveEventAiExplanation,
     updateFingerprintStatus,
