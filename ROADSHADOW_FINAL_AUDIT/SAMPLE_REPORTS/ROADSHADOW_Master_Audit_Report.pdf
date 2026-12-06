@@ -1,0 +1,387 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 3473
+>>
+stream
+0.200025 w
+0 G
+BT
+/F2 16 Tf
+18.3999999999999986 TL
+0 g
+40. 791.8899999999999864 Td
+(ROADSHADOW 2.0 — Sample Intersection Safety Audit Report) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 771.8899999999999864 Td
+(Generated: 2026-12-06T11:46:43.310Z | Workspace: Local SQLite \(WAL\) | User: final_audit_2026@roadshadow.local) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 753.8899999999999864 Td
+(Videos Analyzed: 25/25 Completed | Unique Tracks: 390 | Flagged Conflict Events: 89) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0 g
+40. 721.8899999999999864 Td
+(Top Sampled Conflict Events \(Real CV Output\):) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 705.8899999999999864 Td
+(vid_aud_pub_21_mxbpnqd4 | t=0.0s | Pedestrian versus vehicle | High \(66\) | TTC=1.22s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 691.8899999999999864 Td
+(vid_aud_pub_20_mxbpn33o | t=0.2s | Crossing conflict | Critical \(75\) | TTC=0.39s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 677.8899999999999864 Td
+(vid_aud_pub_22_mxbpoeqv | t=0.2s | Pedestrian versus vehicle | Critical \(94\) | TTC=0.17s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 663.8899999999999864 Td
+(vid_aud_pub_23_mxbpoxfk | t=0.2s | Pedestrian versus vehicle | Critical \(80\) | TTC=0.77s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 649.8899999999999864 Td
+(vid_aud_pub_05_mxbope73 | t=0.8s | Sudden braking | Critical \(79\) | TTC=0.29s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 635.8899999999999864 Td
+(vid_aud_pub_21_mxbpnqd4 | t=0.8s | Pedestrian versus vehicle | Critical \(93\) | TTC=0.14s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 621.8899999999999864 Td
+(vid_aud_pub_08_mxbpaxfg | t=1.0s | Wrong-direction movement | High \(71\) | TTC=1.08s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 607.8899999999999864 Td
+(vid_aud_pub_22_mxbpoeqv | t=1.0s | Pedestrian versus vehicle | Critical \(80\) | TTC=0.69s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 593.8899999999999864 Td
+(vid_aud_pub_19_mxbpmdlk | t=1.2s | Crossing conflict | High \(67\) | TTC=1.29s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 579.8899999999999864 Td
+(vid_aud_pub_08_mxbpaxfg | t=1.3s | Wrong-direction movement | Critical \(81\) | TTC=1.26s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 565.8899999999999864 Td
+(vid_aud_pub_20_mxbpn33o | t=1.5s | Pedestrian versus vehicle | Critical \(100\) | TTC=0.16s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 551.8899999999999864 Td
+(vid_aud_pub_12_mxbpfdsa | t=1.7s | Crossing conflict | High \(73\) | TTC=0.74s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 537.8899999999999864 Td
+(vid_aud_pub_19_mxbpmdlk | t=1.7s | Sudden braking | High \(64\) | TTC=1.3s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 523.8899999999999864 Td
+(vid_aud_pub_08_mxbpaxfg | t=1.8s | Wrong-direction movement | Critical \(83\) | TTC=0.98s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 509.8899999999999864 Td
+(vid_aud_pub_22_mxbpoeqv | t=1.9s | Pedestrian versus vehicle | Critical \(85\) | TTC=1.16s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 495.8899999999999864 Td
+(vid_aud_pub_21_mxbpnqd4 | t=2.0s | Possible collision | Critical \(100\) | TTC=0.09s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 481.8899999999999864 Td
+(vid_aud_pub_12_mxbpfdsa | t=2.0s | Unsafe merging | High \(70\) | TTC=0.66s) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 467.8899999999999864 Td
+(vid_aud_pub_20_mxbpn33o | t=2.0s | Pedestrian versus vehicle | Critical \(100\) | TTC=0.14s) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R ]
+/Count 1
+>>
+endobj
+5 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 5 0 R
+/F2 6 0 R
+/F3 7 0 R
+/F4 8 0 R
+/F5 9 0 R
+/F6 10 0 R
+/F7 11 0 R
+/F8 12 0 R
+/F9 13 0 R
+/F10 14 0 R
+/F11 15 0 R
+/F12 16 0 R
+/F13 17 0 R
+/F14 18 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+19 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261206171643+05'30')
+>>
+endobj
+20 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000003677 00000 n 
+0000005494 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000003734 00000 n 
+0000003859 00000 n 
+0000003989 00000 n 
+0000004122 00000 n 
+0000004259 00000 n 
+0000004382 00000 n 
+0000004511 00000 n 
+0000004643 00000 n 
+0000004779 00000 n 
+0000004907 00000 n 
+0000005034 00000 n 
+0000005163 00000 n 
+0000005296 00000 n 
+0000005398 00000 n 
+0000005742 00000 n 
+0000005828 00000 n 
+trailer
+<<
+/Size 21
+/Root 20 0 R
+/Info 19 0 R
+/ID [ <9D661A7CE8F8B31B4BD743B840099A3E> <9D661A7CE8F8B31B4BD743B840099A3E> ]
+>>
+startxref
+5932
+%%EOF

@@ -1,0 +1,26 @@
+video_id,category,pre_fix_conflicts,post_fix_conflicts,pre_fix_possible_collisions,post_fix_possible_collisions,valid_ttc_events,valid_pet_events,unusual_activities,visual_review_status,honest_validation_finding
+PUB-01,Heavy traffic,0,0,0,0,0,0,0,Calm traffic (no frame screenshot needed),TN (0 flagged; normal intersection flow)
+PUB-02,Pedestrian crossings,2,0,0,0,0,0,0,Inspected pre-fix screenshot + post-fix re-run,FIXED FP->TN (2 sidewalk person-vs-person false positives eliminated -> 0)
+PUB-03,Normal traffic,0,0,0,0,0,0,0,Calm sparse road sample,TN (0 flagged)
+PUB-04,Normal traffic,0,0,0,0,0,0,0,Short 5s clip (<10-frame persistence floor),Exploratory / Low track density (0 tracks >=10 frames)
+PUB-05,Heavy traffic,3,2,1,0,2,2,0,Inspected refreshed PUB-05_evidence.jpg,"PARTIAL FIX (False ""Possible collision"" removed 1->0; 2 adjacent-lane pixel proximity conflicts remain FP due to uncalibrated 4K telephoto foreshortening)"
+PUB-06,Normal traffic,1,0,0,0,0,0,0,Verified post-fix drop 1->0,FIXED FP->TN (1 false highway lane proximity eliminated -> 0)
+PUB-07,Dashcam / Near-miss situations,26,21,3,0,21,19,2,Inspected refreshed PUB-07_evidence.jpg,PARTIAL FIX (3 false Possible collisions eliminated 3->0; 21 conflicts remain noisy due to moving dashcam ego-motion parallax)
+PUB-08,Actual accident / collision footage,27,21,0,0,21,16,0,Inspected refreshed PUB-08_evidence.jpg,MIXED TP/FP (Reduced 27->21; captures dense rear-end queue interactions around curve alongside distant small-box noise)
+PUB-09,Actual accident / collision footage,3,0,0,0,0,0,2,Verified post-fix drop 3->0; 2 unusual activities flagged,Exploratory (3 low-confidence intersection conflicts suppressed -> 0; post-crash scene still lacks real-time impact recall at distance)
+PUB-10,Challenging conditions (rain/low-light),0,0,0,0,0,0,0,Heavy rain / portrait frame,Low recall / Exploratory (2 tracks detected in heavy rain; missed distant small vehicles)
+PUB-11,Pedestrian crossings,7,2,0,0,2,1,1,Inspected refreshed PUB-11_evidence.jpg,IMPROVED (Reduced 7->2; flagged night right-side vehicle merge TRK-0238/TRK-024x)
+PUB-12,Actual accident / collision footage,4,4,0,0,4,0,1,Inspected refreshed PUB-12_evidence.jpg,MIXED / FP present (Night speeding black sedan vs curb; includes parked-car bbox-shift FP TRK-0275/TRK-0271)
+PUB-13,Actual accident / collision footage,0,0,0,0,0,0,0,Night hit-and-run short clip,FN (6 tracks; fast dark hit-and-run missed as conflict)
+PUB-14,Actual accident / collision footage,0,0,0,0,0,0,0,Dark corridor hit-and-run,FN (Only 1 car track detected at night; missed dark pedestrian interaction)
+PUB-15,Pedestrian crossings,44,0,0,0,0,0,1,Inspected pre-fix PUB-15_evidence.jpg + post-fix re-run,FIXED FP->TN (44/44 sidewalk pedestrian-vs-pedestrian false conflicts eliminated -> 0)
+PUB-16,Heavy traffic,0,0,0,0,0,0,0,Mixed traffic steady flow,TN (0 conflicts)
+PUB-17,Heavy traffic,1,1,0,0,1,1,0,Inspected refreshed PUB-17_evidence.jpg,TP (Genuine close motorcycle-car cut-in interaction bottom-right TRK-0506/TRK-0467)
+PUB-18,Heavy traffic,0,0,0,0,0,0,0,Overhead / wide traffic clip,Exploratory (8 tracks; sparse persistence on small distant bikes)
+PUB-19,Challenging conditions (day/night dashcam),10,8,0,0,8,6,1,Inspected refreshed PUB-19_evidence.jpg,MIXED TP/FP (Dense twilight queue TRK-0610/0615/0617/0628; dashcam ego-motion inflates closing rate -> 8 conflicts)
+PUB-20,Challenging conditions (day/night dashcam),8,6,0,0,6,5,1,Inspected post-fix metrics (8->6),"Exploratory (Dense mixed dashcam; 20 tracks, 6 conflicts)"
+PUB-21,Challenging conditions (day/night dashcam),9,6,1,1,6,5,1,Inspected refreshed PUB-21_evidence.jpg,MIXED (Reduced 9->6; tight twilight queue + far-right pedestrian-vehicle interaction; retains 1 unverified Possible collision candidate)
+PUB-22,Challenging conditions (day/night dashcam),5,4,0,0,4,3,0,Inspected post-fix metrics (5->4),"Exploratory (Moving dashcam queue, 4 conflicts)"
+PUB-23,Challenging conditions (day/night dashcam),3,2,0,0,2,1,0,Inspected post-fix metrics (3->2),"Exploratory (Moving dashcam queue, 2 conflicts)"
+PUB-24,Actual accident / collision footage,16,12,1,0,12,9,0,Inspected refreshed PUB-24_evidence.jpg,"MIXED TP+MISCLASS (Reduced 16->12, poss_coll 1->0; caught close bike/intersection conflict TTC=0.38s but misclassified red WagonR as motorcycle & bollard as person at 352p)"
+PUB-25,Actual accident / collision footage,0,0,0,0,0,0,0,Pre-overlayed upstream crash demo,Exploratory (5 cars tracked; upstream bounding-box graphics interfere with edge features)

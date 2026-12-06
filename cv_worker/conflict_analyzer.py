@@ -340,11 +340,20 @@ def analyze_conflicts(
                 if tr_a.track_id == tr_b.track_id:
                     continue
 
-                # Skip stationary-stationary pairs
+                # Pedestrians passing each other on sidewalks/plazas are not vehicle traffic conflicts
+                if tr_a.object_class == "person" and tr_b.object_class == "person":
+                    continue
+
+                # Skip stationary-stationary pairs (accounting for small uncalibrated bbox jitter)
                 spd_a_px = pa.speed_px_s or 0.0
                 spd_b_px = pb.speed_px_s or 0.0
-                if spd_a_px < 10.0 and spd_b_px < 10.0:
+                jitter_floor = 16.0 * max(0.65, frame_scale)
+                if spd_a_px < jitter_floor and spd_b_px < jitter_floor:
                     continue
+
+                box_a = max(pa.w_norm * frame_width, pa.h_norm * frame_height)
+                box_b = max(pb.w_norm * frame_width, pb.h_norm * frame_height)
+                min_horizon_px = max(24.0, 0.022 * float(max(frame_width, frame_height)))
 
                 dx_px = pb.smooth_gx_px - pa.smooth_gx_px
                 dy_px = pb.smooth_gy_px - pa.smooth_gy_px
@@ -370,7 +379,13 @@ def analyze_conflicts(
                     if sep_m > settings.proximity_m * 1.4:
                         continue
                 else:
-                    if sep_px > proximity_px:
+                    if box_a < min_horizon_px and box_b < min_horizon_px:
+                        continue
+                    scale_prox_px = min(
+                        proximity_px,
+                        max(42.0 * max(0.65, frame_scale), 1.45 * min(box_a, box_b)),
+                    )
+                    if sep_px > scale_prox_px:
                         continue
 
                 rvx_px = pb.vx_px_s - pa.vx_px_s
@@ -485,9 +500,12 @@ def analyze_conflicts(
                 )
                 near_contact = (
                     (cal_ready_pair and sep_m is not None and sep_m <= 1.15)
-                    or (sep_px <= 24.0 * frame_scale)
+                    or (
+                        not cal_ready_pair
+                        and sep_px <= min(20.0 * frame_scale, 0.38 * max(1.0, min(box_a, box_b)))
+                    )
                 )
-                if near_contact and (abrupt_decel or evasive) and conv_deg >= 28.0:
+                if near_contact and abrupt_decel and (evasive or conv_deg >= 45.0) and effective_ttc <= 1.5:
                     interaction_tier = "Suspected accident" if abrupt_decel and evasive else "Possible collision"
                     conflict_type = "Possible collision"
                     severity = "critical"

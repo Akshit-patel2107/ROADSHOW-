@@ -30,6 +30,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
+import { withMediaToken } from '../lib/apiClient';
 import { getRiskColorHex, RiskIndicator } from '../components/RiskBadge';
 import { buildConflictFingerprints } from '../engine/conflictFingerprint';
 import { computeRoadSafetyPriorityIndex } from '../engine/safetyPriorityIndex';
@@ -444,7 +445,7 @@ export function DashboardPage() {
           <p className="text-sm text-[#5E7185] mt-1">
             {activeProjectName}
             <span aria-hidden="true"> · </span>
-            <span>{isDemoMode ? 'Demonstration Dataset (Anand Pilot)' : 'Live Cloud Firestore Records'}</span>
+            <span>{isDemoMode ? 'Demonstration Dataset (Anand Pilot)' : 'Local SQLite (WAL) Persistent Workspace'}</span>
           </p>
         </div>
 
@@ -1108,9 +1109,9 @@ export function DashboardPage() {
                   className="text-left rounded-md overflow-hidden bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] transition-colors group"
                 >
                   <div className="relative aspect-[16/9] bg-[#F4F7FA] overflow-hidden">
-                    {vid.posterUrl ? (
+                    {withMediaToken(vid.posterUrl) ? (
                       <img
-                        src={vid.posterUrl}
+                        src={withMediaToken(vid.posterUrl)}
                         alt={vid.title}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform"

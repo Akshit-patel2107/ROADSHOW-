@@ -76,7 +76,11 @@ const GEMINI_SEGMENT_TIMEOUT_MS = Math.max(
 );
 const CV_SERVICE_TIMEOUT_MS = Math.max(
   30000,
-  Math.min(3600000, Number(process.env.CV_SERVICE_TIMEOUT_MS || 300000))
+  Math.min(3600000, Number(process.env.CV_SERVICE_TIMEOUT_MS || 1800000))
+);
+const CV_SERVICE_STALL_TIMEOUT_MS = Math.max(
+  60000,
+  Math.min(600000, Number(process.env.CV_SERVICE_STALL_TIMEOUT_MS || 180000))
 );
 const ANALYSIS_RATE_LIMIT_MAX = 120;
 const ANALYSIS_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -1709,7 +1713,13 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       const fileBytes = await fs.promises.readFile(localFile.fullPath);
       const ext = path.extname(localFile.fileName).toLowerCase();
       const mime =
-        ext === '.mov' ? 'video/quicktime' : ext === '.webm' ? 'video/webm' : 'video/mp4';
+        ext === '.mov'
+          ? 'video/quicktime'
+          : ext === '.webm'
+            ? 'video/webm'
+            : ext === '.avi'
+              ? 'video/x-msvideo'
+              : 'video/mp4';
 
       const form = new FormData();
       form.append('video', new Blob([fileBytes], { type: mime }), localFile.fileName);
@@ -1741,6 +1751,9 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       persistJobsSnapshot();
 
       const deadline = Date.now() + CV_SERVICE_TIMEOUT_MS;
+      let lastProgressAt = Date.now();
+      let lastProgressKey = '';
+      let timedOutReason: string | null = null;
       while (Date.now() < deadline) {
         const live = jobStore.get(jobId);
         if (!live || live.status === 'Cancelled') {
@@ -1772,6 +1785,15 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           error?: string;
         };
 
+        const progressKey = `${pyJob.status}|${pyJob.progress}|${pyJob.processed_frames}|${pyJob.stage_message}`;
+        if (progressKey !== lastProgressKey) {
+          lastProgressKey = progressKey;
+          lastProgressAt = Date.now();
+        } else if (Date.now() - lastProgressAt >= CV_SERVICE_STALL_TIMEOUT_MS) {
+          timedOutReason = `CV worker stalled with no progress for ${Math.round(CV_SERVICE_STALL_TIMEOUT_MS / 1000)}s.`;
+          break;
+        }
+
         live.progress = Math.min(88, Math.max(12, Math.round(pyJob.progress * 0.85)));
         live.stageMessage = pyJob.stage_message || 'Running YOLOv8 + ByteTrack inference...';
         live.analyzedFrames = pyJob.processed_frames || live.analyzedFrames;
@@ -1793,8 +1815,15 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
 
       const afterPoll = jobStore.get(jobId);
       if (!afterPoll || afterPoll.status === 'Cancelled') return;
-      if (Date.now() >= deadline) {
-        throw new Error(`CV worker timed out after ${Math.round(CV_SERVICE_TIMEOUT_MS / 1000)}s.`);
+      if (timedOutReason || Date.now() >= deadline) {
+        await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
+          method: 'POST',
+          headers: getCvWorkerHeaders(),
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => {});
+        throw new Error(
+          timedOutReason || `CV worker timed out after ${Math.round(CV_SERVICE_TIMEOUT_MS / 1000)}s.`
+        );
       }
 
       afterPoll.status = 'Saving Results';
@@ -3237,11 +3266,17 @@ async function startServer() {
 
   // Serve original uploaded videos safely (authenticated + ownership verified + path confined)
   app.get('/api/uploads/files/:fileName', requireAuthOrMediaToken, (req, res) => {
-    const safeName = path.basename(req.params.fileName);
-    if (!/^[a-zA-Z0-9._\-]+\.(mp4|mov|webm|avi)$/i.test(safeName)) {
+    const rawName = String(req.params.fileName || '');
+    if (
+      rawName.includes('..') ||
+      rawName.includes('/') ||
+      rawName.includes('\\') ||
+      !/^[a-zA-Z0-9._\-]+\.(mp4|mov|webm|avi)$/i.test(rawName)
+    ) {
       res.status(400).json({ error: 'Invalid file identifier.' });
       return;
     }
+    const safeName = path.basename(rawName);
     const caller = req.authContext!;
     const dbVid = sqliteDb.getVideoByStoredFilename(safeName);
     const owner = fileOwnerMap.get(safeName) || (dbVid ? String(dbVid.owner_id) : undefined);
@@ -3259,11 +3294,17 @@ async function startServer() {
 
   // Serve extracted JPEG thumbnails safely (authenticated + owner verified when associated with a video)
   app.get('/api/uploads/thumbnails/:fileName', requireAuthOrMediaToken, (req, res) => {
-    const safeName = path.basename(req.params.fileName);
-    if (!/^[a-zA-Z0-9._\-]+\.jpg$/i.test(safeName)) {
+    const rawName = String(req.params.fileName || '');
+    if (
+      rawName.includes('..') ||
+      rawName.includes('/') ||
+      rawName.includes('\\') ||
+      !/^[a-zA-Z0-9._\-]+\.jpg$/i.test(rawName)
+    ) {
       res.status(400).json({ error: 'Invalid thumbnail identifier.' });
       return;
     }
+    const safeName = path.basename(rawName);
     const caller = req.authContext!;
     const vidGuess = safeName
       .replace(/^thumb_/, '')
@@ -3285,11 +3326,17 @@ async function startServer() {
 
   // Serve CV worker annotated MP4 videos safely (authenticated + ownership verified)
   app.get('/api/uploads/annotated/:fileName', requireAuthOrMediaToken, (req, res) => {
-    const safeName = path.basename(req.params.fileName);
-    if (!/^ann_[a-zA-Z0-9_.\-]+\.mp4$/i.test(safeName)) {
+    const rawName = String(req.params.fileName || '');
+    if (
+      rawName.includes('..') ||
+      rawName.includes('/') ||
+      rawName.includes('\\') ||
+      !/^ann_[a-zA-Z0-9_.\-]+\.mp4$/i.test(rawName)
+    ) {
       res.status(400).json({ error: 'Invalid annotated video identifier.' });
       return;
     }
+    const safeName = path.basename(rawName);
     const caller = req.authContext!;
     const vidIdGuess = safeName.replace(/^ann_/, '').replace(/\.mp4$/i, '');
     const dbVid = sqliteDb.getVideoById(vidIdGuess);
@@ -4235,6 +4282,11 @@ async function startServer() {
     }
     structuredLog('ERROR', 'unhandled_express_error', { error: msg });
     res.status(500).json({ error: 'An unexpected server error occurred. Please try again.' });
+  });
+
+  // Ensure unmatched /api/* routes return HTTP 404 JSON instead of falling through to SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   // --- Serve Frontend via Vite (dev) or dist/ (prod) ---

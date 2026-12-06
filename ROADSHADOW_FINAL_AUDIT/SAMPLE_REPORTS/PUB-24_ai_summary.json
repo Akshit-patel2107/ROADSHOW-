@@ -1,0 +1,1302 @@
+{
+  "videoId": "vid_aud_pub_24_mxbqj12j",
+  "pubId": "PUB-24",
+  "category": "Actual accident / collision footage",
+  "aiSummary": {
+    "generatedAt": "2026-12-06T11:06:04.674Z",
+    "generatorMode": "local_deterministic_cv",
+    "coverageComplete": true,
+    "coverageNote": "Complete video coverage verified: analyzed 529 decoded frames across 00:00–00:21.",
+    "executiveSummary": "During the analysed 00:21 footage (vid_1796555108898_cc9351_pub_24_test_video.mp4), ROADSHADOW tracked 25 unique road user(s) including 2 cars, 8 motorcycles, 1 truck, 14 pedestrians. 12 traffic conflict interaction(s) were flagged (11 critical, 1 high-risk). No visually supported collision was identified.",
+    "videoOverview": {
+      "fileName": "vid_1796555108898_cc9351_pub_24_test_video.mp4",
+      "durationSec": 21.16,
+      "resolution": "640x352",
+      "fps": 25,
+      "cameraIdentifier": "camera",
+      "analysisStartedAt": "2026-12-06T11:05:13.008Z",
+      "analysisCompletedAt": "2026-12-06T11:06:04.673Z",
+      "totalTrackedVehicles": 11,
+      "totalPedestrians": 14,
+      "totalDetectedEvents": 12
+    },
+    "majorIncidents": [
+      {
+        "id": "cnf_TRK-1013_TRK-1029_145",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 5.8,
+        "timestampLabel": "00:06",
+        "durationSec": 0.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.39,
+        "objectsInvolved": [
+          "person",
+          "motorcycle"
+        ],
+        "trackIds": [
+          "TRK-1013",
+          "TRK-1029"
+        ],
+        "description": "Tracked person (TRK-1013) and motorcycle (TRK-1029) converged at 129° with 11 px (image space) clearance, TTC 0.38s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_1.jpg",
+        "ttcSec": 0.38,
+        "petSec": 0.08,
+        "minSeparationText": "10.9 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1002_TRK-1040_165",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 6.6,
+        "timestampLabel": "00:07",
+        "durationSec": 0.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.54,
+        "objectsInvolved": [
+          "motorcycle",
+          "person"
+        ],
+        "trackIds": [
+          "TRK-1002",
+          "TRK-1040"
+        ],
+        "description": "Tracked motorcycle (TRK-1002) and person (TRK-1040) converged at 10° with 52 px (image space) clearance, TTC 0.21s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_2.jpg",
+        "ttcSec": 0.21,
+        "petSec": 0.08,
+        "minSeparationText": "51.7 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1029_TRK-1042_168",
+        "category": "Wrong-direction movement",
+        "timestampSec": 6.72,
+        "timestampLabel": "00:07",
+        "durationSec": 0.88,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.58,
+        "objectsInvolved": [
+          "motorcycle",
+          "motorcycle"
+        ],
+        "trackIds": [
+          "TRK-1029",
+          "TRK-1042"
+        ],
+        "description": "Tracked motorcycle (TRK-1029) and motorcycle (TRK-1042) converged at 153° with 52 px (image space) clearance, TTC 1.79s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_3.jpg",
+        "ttcSec": 1.79,
+        "petSec": null,
+        "minSeparationText": "51.8 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1002_TRK-1018_170",
+        "category": "Sudden braking",
+        "timestampSec": 6.8,
+        "timestampLabel": "00:07",
+        "durationSec": 0.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.73,
+        "objectsInvolved": [
+          "motorcycle",
+          "motorcycle"
+        ],
+        "trackIds": [
+          "TRK-1002",
+          "TRK-1018"
+        ],
+        "description": "Tracked motorcycle (TRK-1002) and motorcycle (TRK-1018) converged at 6° with 27 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_4.jpg",
+        "ttcSec": 0.05,
+        "petSec": 0.08,
+        "minSeparationText": "27.5 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1029_TRK-1058_172",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 6.88,
+        "timestampLabel": "00:07",
+        "durationSec": 0.72,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.5,
+        "objectsInvolved": [
+          "motorcycle",
+          "person"
+        ],
+        "trackIds": [
+          "TRK-1029",
+          "TRK-1058"
+        ],
+        "description": "Tracked motorcycle (TRK-1029) and person (TRK-1058) converged at 178° with 50 px (image space) clearance, TTC 0.52s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_5.jpg",
+        "ttcSec": 0.52,
+        "petSec": null,
+        "minSeparationText": "50.4 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1042_TRK-1058_172",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 6.88,
+        "timestampLabel": "00:07",
+        "durationSec": 0.52,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.48,
+        "objectsInvolved": [
+          "motorcycle",
+          "person"
+        ],
+        "trackIds": [
+          "TRK-1042",
+          "TRK-1058"
+        ],
+        "description": "Tracked motorcycle (TRK-1042) and person (TRK-1058) converged at 1° with 3 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_6.jpg",
+        "ttcSec": 0.05,
+        "petSec": 0.08,
+        "minSeparationText": "3.2 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1056_TRK-1064_176",
+        "category": "Wrong-direction movement",
+        "timestampSec": 7.04,
+        "timestampLabel": "00:07",
+        "durationSec": 1.12,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.51,
+        "objectsInvolved": [
+          "motorcycle",
+          "car"
+        ],
+        "trackIds": [
+          "TRK-1056",
+          "TRK-1064"
+        ],
+        "description": "Tracked motorcycle (TRK-1056) and car (TRK-1064) converged at 169° with 32 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_7.jpg",
+        "ttcSec": 0.05,
+        "petSec": 0.08,
+        "minSeparationText": "32.3 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1042_TRK-1064_181",
+        "category": "Wrong-direction movement",
+        "timestampSec": 7.24,
+        "timestampLabel": "00:07",
+        "durationSec": 0.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.71,
+        "objectsInvolved": [
+          "motorcycle",
+          "car"
+        ],
+        "trackIds": [
+          "TRK-1042",
+          "TRK-1064"
+        ],
+        "description": "Tracked motorcycle (TRK-1042) and car (TRK-1064) converged at 178° with 53 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_8.jpg",
+        "ttcSec": 0.34,
+        "petSec": 0.08,
+        "minSeparationText": "52.8 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1058_TRK-1064_182",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 7.28,
+        "timestampLabel": "00:07",
+        "durationSec": 0.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.65,
+        "objectsInvolved": [
+          "person",
+          "car"
+        ],
+        "trackIds": [
+          "TRK-1058",
+          "TRK-1064"
+        ],
+        "description": "Tracked person (TRK-1058) and car (TRK-1064) converged at 157° with 44 px (image space) clearance, TTC 0.26s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_9.jpg",
+        "ttcSec": 0.26,
+        "petSec": 0.08,
+        "minSeparationText": "43.5 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1099_TRK-1144_482",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 19.28,
+        "timestampLabel": "00:19",
+        "durationSec": 1.84,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.58,
+        "objectsInvolved": [
+          "person",
+          "motorcycle"
+        ],
+        "trackIds": [
+          "TRK-1099",
+          "TRK-1144"
+        ],
+        "description": "Tracked person (TRK-1099) and motorcycle (TRK-1144) converged at 176° with 51 px (image space) clearance, TTC 0.36s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_11.jpg",
+        "ttcSec": 0.36,
+        "petSec": 0.08,
+        "minSeparationText": "51.1 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1127_TRK-1144_498",
+        "category": "Pedestrian versus vehicle",
+        "timestampSec": 19.92,
+        "timestampLabel": "00:20",
+        "durationSec": 1.2,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.53,
+        "objectsInvolved": [
+          "person",
+          "motorcycle"
+        ],
+        "trackIds": [
+          "TRK-1127",
+          "TRK-1144"
+        ],
+        "description": "Tracked person (TRK-1127) and motorcycle (TRK-1144) converged at 163° with 36 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_12.jpg",
+        "ttcSec": 0.05,
+        "petSec": 0.08,
+        "minSeparationText": "36 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-1029_TRK-1064_190",
+        "category": "Vehicle intersection conflict",
+        "timestampSec": 7.6,
+        "timestampLabel": "00:08",
+        "durationSec": 0.4,
+        "severity": "HIGH",
+        "confidenceScore": 0.58,
+        "objectsInvolved": [
+          "motorcycle",
+          "car"
+        ],
+        "trackIds": [
+          "TRK-1029",
+          "TRK-1064"
+        ],
+        "description": "Tracked motorcycle (TRK-1029) and car (TRK-1064) converged at 19° with 56 px (image space) clearance, TTC 1.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_10.jpg",
+        "ttcSec": 1.08,
+        "petSec": null,
+        "minSeparationText": "56.3 px (image space)",
+        "verificationStatus": "Pending review"
+      }
+    ],
+    "chronologicalTimeline": [
+      {
+        "id": "tl_cnf_cnf_TRK-1013_TRK-1029_145",
+        "timestampSec": 5.8,
+        "timestampLabel": "00:06",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (person + motorcycle)",
+        "description": "Tracked person (TRK-1013) and motorcycle (TRK-1029) converged at 129° with 11 px (image space) clearance, TTC 0.38s, PET 0.08s [uncalibrated_pixel]. TTC 0.38s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_1.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1002_TRK-1040_165",
+        "timestampSec": 6.6,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (motorcycle + person)",
+        "description": "Tracked motorcycle (TRK-1002) and person (TRK-1040) converged at 10° with 52 px (image space) clearance, TTC 0.21s, PET 0.08s [uncalibrated_pixel]. TTC 0.21s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_2.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1029_TRK-1042_168",
+        "timestampSec": 6.72,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Wrong-direction movement (motorcycle + motorcycle)",
+        "description": "Tracked motorcycle (TRK-1029) and motorcycle (TRK-1042) converged at 153° with 52 px (image space) clearance, TTC 1.79s [uncalibrated_pixel]. TTC 1.79s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_3.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1002_TRK-1018_170",
+        "timestampSec": 6.8,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Sudden braking (motorcycle + motorcycle)",
+        "description": "Tracked motorcycle (TRK-1002) and motorcycle (TRK-1018) converged at 6° with 27 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel]. TTC 0.05s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_4.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1029_TRK-1058_172",
+        "timestampSec": 6.88,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (motorcycle + person)",
+        "description": "Tracked motorcycle (TRK-1029) and person (TRK-1058) converged at 178° with 50 px (image space) clearance, TTC 0.52s [uncalibrated_pixel]. TTC 0.52s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_5.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1042_TRK-1058_172",
+        "timestampSec": 6.88,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (motorcycle + person)",
+        "description": "Tracked motorcycle (TRK-1042) and person (TRK-1058) converged at 1° with 3 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel]. TTC 0.05s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_6.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1056_TRK-1064_176",
+        "timestampSec": 7.04,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Wrong-direction movement (motorcycle + car)",
+        "description": "Tracked motorcycle (TRK-1056) and car (TRK-1064) converged at 169° with 32 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel]. TTC 0.05s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_7.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1042_TRK-1064_181",
+        "timestampSec": 7.24,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Wrong-direction movement (motorcycle + car)",
+        "description": "Tracked motorcycle (TRK-1042) and car (TRK-1064) converged at 178° with 53 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel]. TTC 0.34s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_8.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1058_TRK-1064_182",
+        "timestampSec": 7.28,
+        "timestampLabel": "00:07",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (person + car)",
+        "description": "Tracked person (TRK-1058) and car (TRK-1064) converged at 157° with 44 px (image space) clearance, TTC 0.26s, PET 0.08s [uncalibrated_pixel]. TTC 0.26s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_9.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1029_TRK-1064_190",
+        "timestampSec": 7.6,
+        "timestampLabel": "00:08",
+        "kind": "conflict_incident",
+        "severity": "HIGH",
+        "title": "Vehicle intersection conflict (motorcycle + car)",
+        "description": "Tracked motorcycle (TRK-1029) and car (TRK-1064) converged at 19° with 56 px (image space) clearance, TTC 1.08s [uncalibrated_pixel]. TTC 1.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_10.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1099_TRK-1144_482",
+        "timestampSec": 19.28,
+        "timestampLabel": "00:19",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (person + motorcycle)",
+        "description": "Tracked person (TRK-1099) and motorcycle (TRK-1144) converged at 176° with 51 px (image space) clearance, TTC 0.36s, PET 0.08s [uncalibrated_pixel]. TTC 0.36s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_11.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-1127_TRK-1144_498",
+        "timestampSec": 19.92,
+        "timestampLabel": "00:20",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Pedestrian versus vehicle (person + motorcycle)",
+        "description": "Tracked person (TRK-1127) and motorcycle (TRK-1144) converged at 163° with 36 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel]. TTC 0.05s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_12.jpg"
+      }
+    ],
+    "safetyAnalysis": {
+      "mostConcerningEventId": "cnf_TRK-1013_TRK-1029_145",
+      "mostConcerningTitle": "Pedestrian versus vehicle @ 00:06 (CRITICAL)",
+      "whyFlagged": "Tracked person (TRK-1013) and motorcycle (TRK-1029) converged at 129° with 11 px (image space) clearance, TTC 0.38s, PET 0.08s [uncalibrated_pixel].",
+      "roadUsersInvolved": [
+        "person",
+        "motorcycle"
+      ],
+      "collisionRiskIndicatorsAvailable": true,
+      "supportingEvidence": [
+        "Tracks involved: TRK-1013 ↔ TRK-1029",
+        "Separation: 10.9 px (image space)",
+        "TTC: 0.38s · PET: 0.08s",
+        "Low estimated time-to-collision (~0.4s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (11 px in image plane)",
+        "Intersecting trajectory convergence (129° crossing angle)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed"
+      ],
+      "humanVerificationRequired": true
+    },
+    "unusualActivityReport": [],
+    "trafficStatistics": {
+      "cars": 2,
+      "motorcycles": 8,
+      "buses": 0,
+      "trucks": 1,
+      "bicycles": 0,
+      "pedestrians": 14,
+      "otherVehicles": 0,
+      "totalTrackedObjects": 25,
+      "totalFlaggedEvents": 12,
+      "totalUnusualActivities": 0,
+      "intervals": [
+        {
+          "interval_start_sec": 0,
+          "interval_end_sec": 15,
+          "label": "00:00–00:15",
+          "active_vehicles": 10,
+          "active_pedestrians": 7,
+          "by_class": {
+            "person": 7,
+            "motorcycle": 7,
+            "truck": 1,
+            "car": 2
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 10
+        },
+        {
+          "interval_start_sec": 15,
+          "interval_end_sec": 21.16,
+          "label": "00:15–00:21",
+          "active_vehicles": 2,
+          "active_pedestrians": 8,
+          "by_class": {
+            "person": 8,
+            "motorcycle": 2
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 2
+        }
+      ],
+      "hourlySummaries": []
+    },
+    "recommendations": [
+      {
+        "title": "Review pedestrian crossing visibility and signal timing",
+        "rationale": "Automated detection flagged close vehicle-pedestrian interactions. Verify crosswalk markings, sightlines, and pedestrian clearance intervals on site.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      },
+      {
+        "title": "Evaluate one-way signage and lane channelization clarity",
+        "rationale": "Automated tracking observed counter-flow vehicle trajectory against dominant traffic direction. Confirm median barriers and entry signage visibility.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "cnf_TRK-1013_TRK-1029_145",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 5.8,
+      "frameNumber": 145,
+      "occurredAt": "2026-12-06T11:05:18.808Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        484,
+        159
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 92,
+      "riskCategory": "Critical",
+      "interactionTier": "Observed collision candidate",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.39,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.38,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 10.9,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 26.6,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 128.7,
+      "movementDirection": "Westbound to Eastbound vs Stationary",
+      "roadUsers": [
+        "person",
+        "motorcycle"
+      ],
+      "involvedTrackIds": [
+        "TRK-1013",
+        "TRK-1029"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.4s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (11 px in image plane)",
+        "Intersecting trajectory convergence (129° crossing angle)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (39%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked person (TRK-1013) and motorcycle (TRK-1029) converged at 129° with 11 px (image space) clearance, TTC 0.38s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_1.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_1.jpg"
+    },
+    {
+      "id": "cnf_TRK-1002_TRK-1040_165",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 6.6,
+      "frameNumber": 165,
+      "occurredAt": "2026-12-06T11:05:19.608Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        90,
+        206
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 96,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.54,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.21,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": true,
+      "estimatedMinSeparationPx": 51.7,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 246.3,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 10.5,
+      "movementDirection": "Eastbound to Westbound vs Eastbound to Westbound",
+      "roadUsers": [
+        "motorcycle",
+        "person"
+      ],
+      "involvedTrackIds": [
+        "TRK-1002",
+        "TRK-1040"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.2s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (52 px in image plane)",
+        "High relative pixel-plane closing motion (~246 px/s)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed",
+        "Sudden evasive lateral movement or swerve vector detected"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (54%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1002) and person (TRK-1040) converged at 10° with 52 px (image space) clearance, TTC 0.21s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_2.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_2.jpg"
+    },
+    {
+      "id": "cnf_TRK-1029_TRK-1042_168",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 6.72,
+      "frameNumber": 168,
+      "occurredAt": "2026-12-06T11:05:19.728Z",
+      "conflictType": "Wrong-direction movement",
+      "originalConflictType": "Wrong-direction movement",
+      "severity": "critical",
+      "locationXy": [
+        523,
+        170
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 91,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.88,
+      "detectionConfidence": 0.58,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 1.79,
+      "estimatedPetSec": null,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 51.8,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 28.7,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 153.2,
+      "movementDirection": "Stationary vs Eastbound to Westbound",
+      "roadUsers": [
+        "motorcycle",
+        "motorcycle"
+      ],
+      "involvedTrackIds": [
+        "TRK-1029",
+        "TRK-1042"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~1.8s projected path intersection)",
+        "Small estimated spatial clearance (52 px in image plane)",
+        "Opposing movement vector (153° head-on/wrong-direction vector)",
+        "Vulnerable two-wheeler, scooter, or cyclist exposed in conflict zone",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (58%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1029) and motorcycle (TRK-1042) converged at 153° with 52 px (image space) clearance, TTC 1.79s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_3.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_3.jpg"
+    },
+    {
+      "id": "cnf_TRK-1002_TRK-1018_170",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 6.8,
+      "frameNumber": 170,
+      "occurredAt": "2026-12-06T11:05:19.808Z",
+      "conflictType": "Sudden braking",
+      "originalConflictType": "Sudden braking",
+      "severity": "critical",
+      "locationXy": [
+        43,
+        215
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 98,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.73,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.05,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": true,
+      "estimatedMinSeparationPx": 27.5,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 275.7,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 5.5,
+      "movementDirection": "Eastbound to Westbound vs Eastbound to Westbound",
+      "roadUsers": [
+        "motorcycle",
+        "motorcycle"
+      ],
+      "involvedTrackIds": [
+        "TRK-1002",
+        "TRK-1018"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.1s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (28 px in image plane)",
+        "High relative pixel-plane closing motion (~276 px/s)",
+        "Vulnerable two-wheeler, scooter, or cyclist exposed in conflict zone",
+        "Abrupt braking or sudden velocity drop observed",
+        "Sudden evasive lateral movement or swerve vector detected"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1002) and motorcycle (TRK-1018) converged at 6° with 27 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_4.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_4.jpg"
+    },
+    {
+      "id": "cnf_TRK-1029_TRK-1058_172",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 6.88,
+      "frameNumber": 172,
+      "occurredAt": "2026-12-06T11:05:19.888Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        523,
+        168
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 98,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.72,
+      "detectionConfidence": 0.5,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.52,
+      "estimatedPetSec": null,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 50.4,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 88.5,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 178.5,
+      "movementDirection": "Stationary vs Stationary",
+      "roadUsers": [
+        "motorcycle",
+        "person"
+      ],
+      "involvedTrackIds": [
+        "TRK-1029",
+        "TRK-1058"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.5s projected path intersection)",
+        "Small estimated spatial clearance (50 px in image plane)",
+        "Opposing movement vector (179° head-on/wrong-direction vector)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (50%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1029) and person (TRK-1058) converged at 178° with 50 px (image space) clearance, TTC 0.52s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_5.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_5.jpg"
+    },
+    {
+      "id": "cnf_TRK-1042_TRK-1058_172",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 6.88,
+      "frameNumber": 172,
+      "occurredAt": "2026-12-06T11:05:19.888Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        546,
+        178
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 85,
+      "riskCategory": "Critical",
+      "interactionTier": "Observed collision candidate",
+      "durationSec": 0.52,
+      "detectionConfidence": 0.48,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.05,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 3.2,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 77.2,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 0.7,
+      "movementDirection": "Eastbound to Westbound vs Stationary",
+      "roadUsers": [
+        "motorcycle",
+        "person"
+      ],
+      "involvedTrackIds": [
+        "TRK-1042",
+        "TRK-1058"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.1s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (3 px in image plane)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (48%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1042) and person (TRK-1058) converged at 1° with 3 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_6.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_6.jpg"
+    },
+    {
+      "id": "cnf_TRK-1056_TRK-1064_176",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 7.04,
+      "frameNumber": 176,
+      "occurredAt": "2026-12-06T11:05:20.048Z",
+      "conflictType": "Wrong-direction movement",
+      "originalConflictType": "Wrong-direction movement",
+      "severity": "critical",
+      "locationXy": [
+        621,
+        189
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 98,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 1.12,
+      "detectionConfidence": 0.51,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.05,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 32.3,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 78.2,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 169.2,
+      "movementDirection": "Stationary vs Northbound to Southbound",
+      "roadUsers": [
+        "motorcycle",
+        "car"
+      ],
+      "involvedTrackIds": [
+        "TRK-1056",
+        "TRK-1064"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.1s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (32 px in image plane)",
+        "Opposing movement vector (169° head-on/wrong-direction vector)",
+        "Vulnerable two-wheeler, scooter, or cyclist exposed in conflict zone",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (51%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1056) and car (TRK-1064) converged at 169° with 32 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_7.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_7.jpg"
+    },
+    {
+      "id": "cnf_TRK-1042_TRK-1064_181",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 7.24,
+      "frameNumber": 181,
+      "occurredAt": "2026-12-06T11:05:20.248Z",
+      "conflictType": "Wrong-direction movement",
+      "originalConflictType": "Wrong-direction movement",
+      "severity": "critical",
+      "locationXy": [
+        571,
+        179
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 100,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.71,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.34,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 52.8,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 151.2,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 177.6,
+      "movementDirection": "Eastbound to Westbound vs Northbound to Southbound",
+      "roadUsers": [
+        "motorcycle",
+        "car"
+      ],
+      "involvedTrackIds": [
+        "TRK-1042",
+        "TRK-1064"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.3s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (53 px in image plane)",
+        "High relative pixel-plane closing motion (~151 px/s)",
+        "Opposing movement vector (178° head-on/wrong-direction vector)",
+        "Vulnerable two-wheeler, scooter, or cyclist exposed in conflict zone",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (71%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1042) and car (TRK-1064) converged at 178° with 53 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_8.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_8.jpg"
+    },
+    {
+      "id": "cnf_TRK-1058_TRK-1064_182",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 7.28,
+      "frameNumber": 182,
+      "occurredAt": "2026-12-06T11:05:20.288Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        571,
+        179
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 100,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.65,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.26,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 43.5,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 165.6,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 157.5,
+      "movementDirection": "Stationary vs Northbound to Southbound",
+      "roadUsers": [
+        "person",
+        "car"
+      ],
+      "involvedTrackIds": [
+        "TRK-1058",
+        "TRK-1064"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.3s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (44 px in image plane)",
+        "High relative pixel-plane closing motion (~166 px/s)",
+        "Opposing movement vector (158° head-on/wrong-direction vector)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (65%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked person (TRK-1058) and car (TRK-1064) converged at 157° with 44 px (image space) clearance, TTC 0.26s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_9.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_9.jpg"
+    },
+    {
+      "id": "cnf_TRK-1029_TRK-1064_190",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 7.6,
+      "frameNumber": 190,
+      "occurredAt": "2026-12-06T11:05:20.608Z",
+      "conflictType": "Vehicle intersection conflict",
+      "originalConflictType": "Vehicle intersection conflict",
+      "severity": "high",
+      "locationXy": [
+        520,
+        180
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 56,
+      "riskCategory": "High",
+      "interactionTier": "Near miss",
+      "durationSec": 0.4,
+      "detectionConfidence": 0.58,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 1.08,
+      "estimatedPetSec": null,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 56.3,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 39.8,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 18.8,
+      "movementDirection": "Stationary vs Northbound to Southbound",
+      "roadUsers": [
+        "motorcycle",
+        "car"
+      ],
+      "involvedTrackIds": [
+        "TRK-1029",
+        "TRK-1064"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~1.1s projected path intersection)",
+        "Vulnerable two-wheeler, scooter, or cyclist exposed in conflict zone"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (58%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked motorcycle (TRK-1029) and car (TRK-1064) converged at 19° with 56 px (image space) clearance, TTC 1.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_10.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_10.jpg"
+    },
+    {
+      "id": "cnf_TRK-1099_TRK-1144_482",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 19.28,
+      "frameNumber": 482,
+      "occurredAt": "2026-12-06T11:05:32.288Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        516,
+        172
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 100,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 1.84,
+      "detectionConfidence": 0.58,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.36,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 51.1,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 125.3,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 175.9,
+      "movementDirection": "Stationary vs Eastbound to Westbound",
+      "roadUsers": [
+        "person",
+        "motorcycle"
+      ],
+      "involvedTrackIds": [
+        "TRK-1099",
+        "TRK-1144"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.4s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (51 px in image plane)",
+        "Opposing movement vector (176° head-on/wrong-direction vector)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (58%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked person (TRK-1099) and motorcycle (TRK-1144) converged at 176° with 51 px (image space) clearance, TTC 0.36s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_11.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_11.jpg"
+    },
+    {
+      "id": "cnf_TRK-1127_TRK-1144_498",
+      "videoId": "vid_aud_pub_24_mxbqj12j",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 19.92,
+      "frameNumber": 498,
+      "occurredAt": "2026-12-06T11:05:32.928Z",
+      "conflictType": "Pedestrian versus vehicle",
+      "originalConflictType": "Pedestrian versus vehicle",
+      "severity": "critical",
+      "locationXy": [
+        444,
+        166
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 100,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 1.2,
+      "detectionConfidence": 0.53,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.05,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": false,
+      "estimatedMinSeparationPx": 36,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 188,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 163.3,
+      "movementDirection": "Northbound to Southbound vs Eastbound to Westbound",
+      "roadUsers": [
+        "person",
+        "motorcycle"
+      ],
+      "involvedTrackIds": [
+        "TRK-1127",
+        "TRK-1144"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.1s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "Small estimated spatial clearance (36 px in image plane)",
+        "High relative pixel-plane closing motion (~188 px/s)",
+        "Opposing movement vector (163° head-on/wrong-direction vector)",
+        "Vulnerable pedestrian interacting directly with motorized traffic",
+        "Abrupt braking or sudden velocity drop observed",
+        "Counter-flow / wrong-direction movement relative to lane stream"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 35.1px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (53%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked person (TRK-1127) and motorcycle (TRK-1144) converged at 163° with 36 px (image space) clearance, TTC 0.05s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T11:05:47.174Z",
+      "updatedAt": "2026-12-06T11:05:47.174Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_24_mxbqj12j_12.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_24_mxbqj12j_12.jpg"
+    }
+  ],
+  "unusualActivities": []
+}

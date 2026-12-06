@@ -1,0 +1,597 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 8493
+>>
+stream
+0.200025 w
+0 G
+BT
+/F2 15 Tf
+17.25 TL
+0 g
+40. 793.8899999999999864 Td
+(ROADSHADOW 2.0 — FINAL MASTER TECHNICAL AUDIT REPORT) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 773.8899999999999864 Td
+(Audit Date: 2026-12-06 | Target: IIT Bombay I-Hack Ideathon Final \(12 Dec 2026\)) Tj
+ET
+BT
+/F2 11 Tf
+12.6499999999999986 TL
+0 g
+40. 759.8899999999999864 Td
+(Verdict: CONDITIONAL GO — READY FOR LOCAL-FIRST COMPETITION DEMONSTRATION) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0 g
+40. 741.8899999999999864 Td
+(1. Quantitative 25-Video Live Pipeline Benchmark \(Post-Fix\)) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 725.8899999999999864 Td
+(- Benchmark Videos Completed: 25 / 25 \(100.0%, 0 crashes\) across MP4, WebM, and AVI) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 711.8899999999999864 Td
+(- Total Analysed Frames: 12,884 frames \(598.9s total footage\)) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 697.8899999999999864 Td
+(- Total CPU Processing Time: 2011.4s | Mean Speed: 6.52 FPS \(Range: 2.99-12.94 FPS\)) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 683.8899999999999864 Td
+(- Total Detections / Unique Tracks: 35,274 / 390) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 669.8899999999999864 Td
+(- Post-Fix Conflict Events: 89 \(reduced from 169 pre-fix\) | Possible Collisions: 1 \(reduced from 6\)) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0 g
+40. 655.8899999999999864 Td
+(- Annotated H.264 MP4s & Deterministic AI Summaries Saved: 25 / 25) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0 g
+40. 635.8899999999999864 Td
+(2. Critical & High Bugs Fixed During Audit) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 619.8899999999999864 Td
+([CRITICAL] BUG-01 \(cv_worker/conflict_analyzer.py & src/engine/cvTrajectoryAnalyzer.ts\): Pedestrians walking past each other) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 607.8899999999999864 Td
+(classified as Critical Pedestrian-vs-Vehicle conflicts \(44 FP in PUB-15, 2 FP in PUB-02\) -> PUB-15 dropped 44->0, PUB-02) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 595.8899999999999864 Td
+(dropped 2->0; Python unittest test_rejects_pedestrian_only_passby... PASS.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 583.8899999999999864 Td
+([HIGH] BUG-02 \(cv_worker/conflict_analyzer.py\): False "Possible collision" in parallel 4K highway traffic \(PUB-05\) & horizon) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 571.8899999999999864 Td
+(micro-box noise \(PUB-08/PUB-12\) -> PUB-05 possible_collisions dropped 1->0; PUB-06 dropped 1->0; PUB-07 dropped 3->0.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 559.8899999999999864 Td
+([HIGH] BUG-03 \(src/pages/DashboardPage.tsx\): 6 Video Evidence Thumbnails failed with HTTP 401 Unauthorized on Dashboard) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 547.8899999999999864 Td
+(-> Browser verification on / reload confirmed 6/6 thumbnails HTTP 200 with naturalWidth > 0 and 0 console errors.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 535.8899999999999864 Td
+([HIGH] BUG-04 \(src/pages/VideoLibraryPage.tsx\): Desktop /videos row cards squeezed metadata column to ~60px overlapping) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 523.8899999999999864 Td
+(View Results over file size -> Verified visually on 1440x900 Desktop screenshot \(ui_video_library_fixed.png\): zero overlap.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 511.8899999999999864 Td
+([HIGH] BUG-05 \(server.ts & .env.example\): Long/dense CPU videos failed on flat 300s timeout and left orphaned jobs burning) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 499.8899999999999864 Td
+(CPU in cv_worker -> Verified orphan cancel call in cv_worker log and clean completion of all 25/25 benchmark clips including) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 487.8899999999999864 Td
+(PUB-24.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 475.8899999999999864 Td
+([MEDIUM] BUG-06 \(cv_worker/video_processor.py\): Non-monotonic WebM/AVI timestamps distorted dt, velocity, and TTC/PET) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 463.8899999999999864 Td
+(derivatives -> Verified clean monotonic frame trajectories across all 8 Wikimedia .webm clips and .avi OpenCV sample.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 451.8899999999999864 Td
+([MEDIUM] BUG-07 \(server.ts\): .avi uploads forwarded to cv_worker with hardcoded video/mp4 MIME type -> Verified live via) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 439.8899999999999864 Td
+(PUB-15 \(opencv_vtest.avi\) uploading and completing cleanly.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 427.8899999999999864 Td
+([MEDIUM] BUG-08 \(server.ts\): Unknown /api/* routes served HTTP 200 HTML \(Vite SPA fallback\) masking 404/traversal) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 415.8899999999999864 Td
+(responses -> verify_final_audit_checks.ts confirmed 4xx responses across all 7 traversal / unknown-API / *.db probes.) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 403.8899999999999864 Td
+([MEDIUM] BUG-09 \(src/server/sqliteDb.ts & src/pages/ReportsPage.tsx\): Saved audit reports omitted updated) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 391.8899999999999864 Td
+(metrics_snapshot_json on re-upsert and rendered blank cells for missing keys -> Browser verification on /reports reload confirmed) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 379.8899999999999864 Td
+(all 6 metric fields populate cleanly.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0 g
+40. 361.8899999999999864 Td
+(3. Honest Remaining Engineering Limitations \(Verified\)) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 345.8899999999999864 Td
+([HIGH] REM-01: Uncalibrated 4K highway telephoto foreshortening triggers adjacent-lane pixel proximity conflicts) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 333.8899999999999864 Td
+([HIGH] REM-02: Moving dashcam perspective creates apparent velocity for parked/slow surrounding vehicles and triggers noisy) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 321.8899999999999864 Td
+(proximity conflicts) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 309.8899999999999864 Td
+([MEDIUM] REM-03: Nighttime CCTV passing glare or parked-car occlusion nudges bounding boxes slightly, creating false closing) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 297.8899999999999864 Td
+(vectors between stationary parked cars) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 285.8899999999999864 Td
+([MEDIUM] REM-04: YOLOv8n \(6.5 MB Nano weights, conf=0.30\) misses small distant vehicles in heavy rain/night and) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 273.8899999999999864 Td
+(occasionally misclassifies low-res vehicles/bollards) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 261.8899999999999864 Td
+([MEDIUM] REM-05: Exact COCO/MOT box-level mAP, Precision, Recall, and IDF1 cannot be numerically computed for) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 249.8899999999999864 Td
+(unlabelled public videos) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 237.8899999999999864 Td
+([LOW] REM-06: Optional S3 cloud backup sync and interactive Google Gmail OAuth popup cannot run unattended in headless) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 225.8899999999999864 Td
+(audit environment) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 213.8899999999999864 Td
+([LOW] REM-07: Wide data tables on /video-analysis use internal scroll on 390px mobile, and fast route transitions mid-MP4 fetch) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0 g
+40. 201.8899999999999864 Td
+(log standard net::ERR_ABORTED) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0 g
+40. 183.8899999999999864 Td
+(4. Final Regression & Security Verification \(Post-Final Edit\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0 g
+40. 167.8899999999999864 Td
+(- eslint firestore.rules: PASS | tsc --noEmit: PASS | npm test: 48/48 PASS | vite build: PASS) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0 g
+40. 153.8899999999999864 Td
+(- cv_worker unittest \(test_cv_worker.py\): 6/6 PASS | Live calibration validation: PASS \(rmse=0.000m, collinear rejected\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0 g
+40. 139.8899999999999864 Td
+(- Security & Persistence: 25/25 SQLite WAL persistence, HTTP 206 streaming, 403 cross-user deny, 401 unauth deny, 4xx) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0 g
+40. 125.8899999999999864 Td
+(traversal/*.db blocks, SHA-256 backup verified.) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0 g
+40. 111.8899999999999864 Td
+(- External Cloud S3 Sync & Headless Google OAuth: NOT TESTED live in local offline audit \(explicitly documented\).) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R ]
+/Count 1
+>>
+endobj
+5 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 5 0 R
+/F2 6 0 R
+/F3 7 0 R
+/F4 8 0 R
+/F5 9 0 R
+/F6 10 0 R
+/F7 11 0 R
+/F8 12 0 R
+/F9 13 0 R
+/F10 14 0 R
+/F11 15 0 R
+/F12 16 0 R
+/F13 17 0 R
+/F14 18 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+19 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261206171643+05'30')
+>>
+endobj
+20 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000008697 00000 n 
+0000010514 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000008754 00000 n 
+0000008879 00000 n 
+0000009009 00000 n 
+0000009142 00000 n 
+0000009279 00000 n 
+0000009402 00000 n 
+0000009531 00000 n 
+0000009663 00000 n 
+0000009799 00000 n 
+0000009927 00000 n 
+0000010054 00000 n 
+0000010183 00000 n 
+0000010316 00000 n 
+0000010418 00000 n 
+0000010762 00000 n 
+0000010848 00000 n 
+trailer
+<<
+/Size 21
+/Root 20 0 R
+/Info 19 0 R
+/ID [ <84665524FE5BFE86E9B0E4CC80FF78DC> <84665524FE5BFE86E9B0E4CC80FF78DC> ]
+>>
+startxref
+10952
+%%EOF

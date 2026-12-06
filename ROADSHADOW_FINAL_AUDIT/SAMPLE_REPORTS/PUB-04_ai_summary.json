@@ -1,0 +1,106 @@
+{
+  "videoId": "vid_aud_pub_04_mxbn0w5n",
+  "pubId": "PUB-04",
+  "category": "Normal traffic",
+  "aiSummary": {
+    "generatedAt": "2026-12-06T09:27:18.717Z",
+    "generatorMode": "local_deterministic_cv",
+    "coverageComplete": true,
+    "coverageNote": "Complete video coverage verified: analyzed 63 decoded frames across 00:00–00:05.",
+    "executiveSummary": "During the complete 00:05 analysis of vid_1796549225118_6b22b3_traffic_5s.mp4, no persistent road-user trajectories met the minimum tracking threshold. No dangerous trajectory conflicts or near-miss events were detected in the completed analysis. No visually supported collision was identified.",
+    "videoOverview": {
+      "fileName": "vid_1796549225118_6b22b3_traffic_5s.mp4",
+      "durationSec": 5.04,
+      "resolution": "768x432",
+      "fps": 12.5,
+      "cameraIdentifier": "camera",
+      "analysisStartedAt": "2026-12-06T09:27:07.980Z",
+      "analysisCompletedAt": "2026-12-06T09:27:18.717Z",
+      "totalTrackedVehicles": 0,
+      "totalPedestrians": 0,
+      "totalDetectedEvents": 0
+    },
+    "majorIncidents": [],
+    "chronologicalTimeline": [
+      {
+        "id": "tl_iv_0",
+        "timestampSec": 0,
+        "endTimestampSec": 5,
+        "timestampLabel": "00:00–00:05",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "No persistent moving road users recorded in this interval."
+      },
+      {
+        "id": "tl_iv_5",
+        "timestampSec": 5,
+        "endTimestampSec": 5.04,
+        "timestampLabel": "00:05–00:05",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "No persistent moving road users recorded in this interval."
+      }
+    ],
+    "safetyAnalysis": {
+      "mostConcerningEventId": null,
+      "mostConcerningTitle": "No high-concern conflict interactions flagged",
+      "whyFlagged": "No tracked road-user pairs met convergence, separation, and TTC/PET conflict thresholds.",
+      "roadUsersInvolved": [],
+      "collisionRiskIndicatorsAvailable": false,
+      "supportingEvidence": [
+        "Complete video coverage verified: analyzed 63 decoded frames across 00:00–00:05."
+      ],
+      "humanVerificationRequired": false
+    },
+    "unusualActivityReport": [],
+    "trafficStatistics": {
+      "cars": 0,
+      "motorcycles": 0,
+      "buses": 0,
+      "trucks": 0,
+      "bicycles": 0,
+      "pedestrians": 0,
+      "otherVehicles": 0,
+      "totalTrackedObjects": 0,
+      "totalFlaggedEvents": 0,
+      "totalUnusualActivities": 0,
+      "intervals": [
+        {
+          "interval_start_sec": 0,
+          "interval_end_sec": 5,
+          "label": "00:00–00:05",
+          "active_vehicles": 0,
+          "active_pedestrians": 0,
+          "by_class": {},
+          "density_level": "low",
+          "dominant_flow": "No active flow",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 5,
+          "interval_end_sec": 5.04,
+          "label": "00:05–00:05",
+          "active_vehicles": 0,
+          "active_pedestrians": 0,
+          "by_class": {},
+          "density_level": "low",
+          "dominant_flow": "No active flow",
+          "event_count": 0
+        }
+      ],
+      "hourlySummaries": []
+    },
+    "recommendations": [
+      {
+        "title": "Maintain periodic CCTV safety audits",
+        "rationale": "No major traffic conflicts met alert thresholds in this recording; continue baseline monitoring during peak hours.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      }
+    ]
+  },
+  "events": [],
+  "unusualActivities": []
+}

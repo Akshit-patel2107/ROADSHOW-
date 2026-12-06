@@ -1,0 +1,41 @@
+event_id,video_id,timestamp_sec,conflict_type,risk_category,risk_score,ttc_sec,pet_sec,interaction_tier
+cnf_TRK-0683_TRK-0740_0,vid_aud_pub_21_mxbpnqd4,0,Pedestrian versus vehicle,High,66,1.22,,Near miss
+cnf_TRK-0649_TRK-0676_5,vid_aud_pub_20_mxbpn33o,0.17,Crossing conflict,Critical,75,0.39,,Near miss
+cnf_TRK-0836_TRK-0837_5,vid_aud_pub_22_mxbpoeqv,0.17,Pedestrian versus vehicle,Critical,94,0.17,0.1,Near miss
+cnf_TRK-0740_TRK-0852_6,vid_aud_pub_23_mxbpoxfk,0.2,Pedestrian versus vehicle,Critical,80,0.77,0.1,Near miss
+cnf_TRK-0017_TRK-0019_19,vid_aud_pub_05_mxbope73,0.76,Sudden braking,Critical,79,0.29,0.08,Near miss
+cnf_TRK-0763_TRK-0766_23,vid_aud_pub_21_mxbpnqd4,0.77,Pedestrian versus vehicle,Critical,93,0.14,0.1,Near miss
+cnf_TRK-0006_TRK-0008_24,vid_aud_pub_08_mxbpaxfg,1,Wrong-direction movement,High,71,1.08,,Near miss
+cnf_TRK-0740_TRK-0852_30,vid_aud_pub_22_mxbpoeqv,1,Pedestrian versus vehicle,Critical,80,0.69,0.1,Near miss
+cnf_TRK-0610_TRK-0615_37,vid_aud_pub_19_mxbpmdlk,1.23,Crossing conflict,High,67,1.29,1.43,Near miss
+cnf_TRK-0007_TRK-0008_32,vid_aud_pub_08_mxbpaxfg,1.33,Wrong-direction movement,Critical,81,1.26,0.08,Near miss
+cnf_TRK-0684_TRK-0686_44,vid_aud_pub_20_mxbpn33o,1.47,Pedestrian versus vehicle,Critical,100,0.16,0.1,Near miss
+cnf_TRK-0271_TRK-0275_50,vid_aud_pub_12_mxbpfdsa,1.67,Crossing conflict,High,73,0.74,,Near miss
+cnf_TRK-0628_TRK-0632_50,vid_aud_pub_19_mxbpmdlk,1.67,Sudden braking,High,64,1.3,0.1,Near miss
+cnf_TRK-0002_TRK-0006_44,vid_aud_pub_08_mxbpaxfg,1.83,Wrong-direction movement,Critical,83,0.98,,Near miss
+cnf_TRK-0837_TRK-0858_58,vid_aud_pub_22_mxbpoeqv,1.93,Pedestrian versus vehicle,Critical,85,1.16,0.1,Near miss
+cnf_TRK-0728_TRK-0734_59,vid_aud_pub_21_mxbpnqd4,1.97,Possible collision,Critical,100,0.09,0.1,Suspected accident
+cnf_TRK-0271_TRK-0276_60,vid_aud_pub_12_mxbpfdsa,2,Unsafe merging,High,70,0.66,,Near miss
+cnf_TRK-0696_TRK-0701_60,vid_aud_pub_20_mxbpn33o,2,Pedestrian versus vehicle,Critical,100,0.14,0.1,Near miss
+cnf_TRK-0783_TRK-0786_68,vid_aud_pub_21_mxbpnqd4,2.27,Pedestrian versus vehicle,Critical,100,0.18,0.1,Near miss
+cnf_TRK-0744_TRK-0755_81,vid_aud_pub_21_mxbpnqd4,2.7,Pedestrian versus vehicle,Critical,100,0.18,0.1,Near miss
+cnf_TRK-0238_TRK-0241_82,vid_aud_pub_11_mxbpe25d,2.73,Sudden braking,High,74,0.69,0.1,Near miss
+cnf_TRK-0006_TRK-0007_70,vid_aud_pub_08_mxbpaxfg,2.92,Wrong-direction movement,Critical,80,1,0.12,Near miss
+cnf_TRK-0635_TRK-0638_95,vid_aud_pub_19_mxbpmdlk,3.17,Wrong-direction movement,Critical,76,1.05,0.1,Near miss
+cnf_TRK-0684_TRK-0701_102,vid_aud_pub_20_mxbpn33o,3.4,Pedestrian versus vehicle,Critical,87,0.59,0.5,Near miss
+cnf_TRK-0701_TRK-0731_107,vid_aud_pub_20_mxbpn33o,3.57,Pedestrian versus vehicle,Critical,100,0.51,0.1,Near miss
+cnf_TRK-0683_TRK-0740_110,vid_aud_pub_22_mxbpoeqv,3.67,Pedestrian versus vehicle,High,72,2,,Near miss
+cnf_TRK-0617_TRK-0650_113,vid_aud_pub_19_mxbpmdlk,3.77,Crossing conflict,High,67,0.51,0.2,Near miss
+cnf_TRK-0615_TRK-0650_114,vid_aud_pub_19_mxbpmdlk,3.8,Crossing conflict,High,66,1.36,,Near miss
+cnf_TRK-0728_TRK-0734_126,vid_aud_pub_20_mxbpn33o,4.2,Pedestrian versus vehicle,Critical,100,0.15,0.1,Near miss
+cnf_TRK-0811_TRK-0813_126,vid_aud_pub_21_mxbpnqd4,4.2,Pedestrian versus vehicle,Critical,100,0.12,0.1,Near miss
+cnf_TRK-0649_TRK-0654_128,vid_aud_pub_19_mxbpmdlk,4.27,Pedestrian versus vehicle,High,65,1.55,,Near miss
+cnf_TRK-0617_TRK-0636_136,vid_aud_pub_19_mxbpmdlk,4.53,Pedestrian versus vehicle,Critical,87,0.96,0.57,Near miss
+cnf_TRK-0617_TRK-0661_142,vid_aud_pub_19_mxbpmdlk,4.73,Pedestrian versus vehicle,Critical,75,0.93,0.6,Near miss
+cnf_TRK-0035_TRK-0042_118,vid_aud_pub_08_mxbpaxfg,4.92,Wrong-direction movement,Critical,86,0.96,0.08,Near miss
+cnf_TRK-0683_TRK-0740_149,vid_aud_pub_23_mxbpoxfk,4.97,Pedestrian versus vehicle,High,66,1.25,,Near miss
+cnf_TRK-0214_TRK-0215_157,vid_aud_pub_11_mxbpe25d,5.23,Wrong-direction movement,High,54,1.71,,Elevated trajectory conflict
+cnf_TRK-1013_TRK-1029_145,vid_aud_pub_24_mxbqj12j,5.8,Pedestrian versus vehicle,Critical,92,0.38,0.08,Observed collision candidate
+cnf_TRK-0301_TRK-0305_176,vid_aud_pub_12_mxbpfdsa,5.87,Wrong-direction movement,High,70,1.43,,Near miss
+cnf_TRK-0299_TRK-0301_182,vid_aud_pub_12_mxbpfdsa,6.07,Vehicle intersection conflict,High,54,1.65,,Elevated trajectory conflict
+cnf_TRK-0467_TRK-0506_130,vid_aud_pub_17_mxbplsrv,6.5,Wrong-direction movement,Critical,99,0.05,0.1,Near miss

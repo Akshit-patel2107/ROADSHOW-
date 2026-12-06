@@ -211,6 +211,7 @@ export function analyzeDetectionsForConflicts(
         const a = frameDets[i];
         const b = frameDets[j];
         if (a.trackingId === b.trackingId) continue;
+        if (a.objectClass === 'person' && b.objectClass === 'person') continue;
 
         const ax = (a.bbox.x + a.bbox.w / 2) * config.frameWidthPx;
         const ay = (a.bbox.y + a.bbox.h / 2) * config.frameHeightPx;

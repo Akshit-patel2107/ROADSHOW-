@@ -554,8 +554,8 @@ export function ConflictEventsPage() {
         <div className="xl:col-span-5">
           {selectedEvent ? (
             <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
                   <RiskIndicator
                     category={selectedEvent.riskCategory}
                     score={selectedEvent.riskScore}

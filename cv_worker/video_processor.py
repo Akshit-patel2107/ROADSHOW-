@@ -213,7 +213,12 @@ def process_video_pipeline(
                 break
 
             pos_msec = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
-            ts_sec = pos_msec / 1000.0 if pos_msec > 0 and math.isfinite(pos_msec) else (frame_idx / fps)
+            candidate_ts = pos_msec / 1000.0 if pos_msec > 0 and math.isfinite(pos_msec) else (frame_idx / fps)
+            ts_sec = (
+                round(max(last_timestamp + (1.0 / fps), candidate_ts), 4)
+                if frame_idx > 0 and candidate_ts <= last_timestamp
+                else candidate_ts
+            )
             last_timestamp = max(last_timestamp, ts_sec)
 
             if frame_idx % stride == 0:

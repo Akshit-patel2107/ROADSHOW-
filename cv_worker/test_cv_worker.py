@@ -132,5 +132,21 @@ class CvWorkerTests(unittest.TestCase):
         self.assertEqual(len(intervals), 2)  # Hourly aggregation for 2h video
         self.assertEqual(intervals[0].active_vehicles, 5)  # Deduplicated per track ID
 
+    def test_rejects_pedestrian_only_passby_and_tiny_horizon_or_lane_pass_false_positives(self) -> None:
+        cal = build_calibrator(None, 1280, 720)
+        # 1. Two pedestrians crossing close by on a sidewalk must NOT trigger a vehicle conflict
+        ped_a = [_make_obs(i, i * 0.1, "TRK-P1", "person", 400 + i * 8, 420, 32, 72) for i in range(12)]
+        ped_b = [_make_obs(i, i * 0.1, "TRK-P2", "person", 490 - i * 8, 425, 32, 72) for i in range(12)]
+        enr_ped = build_enriched_trajectories({"TRK-P1": ped_a, "TRK-P2": ped_b}, 1280, 720, cal)
+        c_ped, _ = analyze_conflicts(enr_ped, 1280, 720, cal)
+        self.assertEqual(len(c_ped), 0)
+
+        # 2. Tiny horizon cars (< 24px) must NOT produce noisy micro-box false conflicts
+        tiny_a = [_make_obs(i, i * 0.1, "TRK-T1", "car", 500 + i * 2, 180, 18, 14) for i in range(12)]
+        tiny_b = [_make_obs(i, i * 0.1, "TRK-T2", "car", 560 - i * 2, 182, 18, 14) for i in range(12)]
+        enr_tiny = build_enriched_trajectories({"TRK-T1": tiny_a, "TRK-T2": tiny_b}, 1280, 720, cal)
+        c_tiny, _ = analyze_conflicts(enr_tiny, 1280, 720, cal)
+        self.assertEqual(len(c_tiny), 0)
+
 if __name__ == "__main__":
     unittest.main()

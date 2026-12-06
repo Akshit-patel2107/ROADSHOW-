@@ -1,0 +1,285 @@
+{
+  "videoId": "vid_aud_pub_15_mxbpi6sc",
+  "pubId": "PUB-15",
+  "category": "Pedestrian crossings",
+  "aiSummary": {
+    "generatedAt": "2026-12-06T10:39:17.586Z",
+    "generatorMode": "local_deterministic_cv",
+    "coverageComplete": true,
+    "coverageNote": "Complete video coverage verified: analyzed 795 decoded frames across 00:00–01:20.",
+    "executiveSummary": "During the analysed 01:20 footage (vid_1796553390580_85de7c_pub_15_opencv_vtest.avi), ROADSHADOW tracked 34 unique road user(s) including 1 car, 1 truck, 32 pedestrians. No dangerous trajectory conflicts or near-miss events were detected in the completed analysis. 1 unusual activity observation(s) (such as counter-flow movement or suspected corridor obstruction) were flagged separately for human review. No visually supported collision was identified.",
+    "videoOverview": {
+      "fileName": "vid_1796553390580_85de7c_pub_15_opencv_vtest.avi",
+      "durationSec": 79.5,
+      "resolution": "768x576",
+      "fps": 10,
+      "cameraIdentifier": "camera",
+      "analysisStartedAt": "2026-12-06T10:36:34.152Z",
+      "analysisCompletedAt": "2026-12-06T10:39:17.585Z",
+      "totalTrackedVehicles": 2,
+      "totalPedestrians": 32,
+      "totalDetectedEvents": 1
+    },
+    "majorIncidents": [],
+    "chronologicalTimeline": [
+      {
+        "id": "tl_un_unusual_crowd_14",
+        "timestampSec": 1.4,
+        "endTimestampSec": 11.4,
+        "timestampLabel": "00:01",
+        "kind": "unusual_activity",
+        "severity": "LOW",
+        "title": "Unusual activity detected — Pedestrian cluster / crowd formation",
+        "description": "8 pedestrians observed gathering in close proximity around T=00:01. Requires human review.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ua_vid_aud_pub_15_mxbpi6sc_1.jpg"
+      },
+      {
+        "id": "tl_iv_15",
+        "timestampSec": 15,
+        "endTimestampSec": 30,
+        "timestampLabel": "00:15–00:30",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "High traffic movement (2 vehicle(s), 11 pedestrian(s); Eastbound to Westbound)."
+      },
+      {
+        "id": "tl_iv_30",
+        "timestampSec": 30,
+        "endTimestampSec": 45,
+        "timestampLabel": "00:30–00:45",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "High traffic movement (2 vehicle(s), 10 pedestrian(s); Eastbound to Westbound)."
+      },
+      {
+        "id": "tl_iv_45",
+        "timestampSec": 45,
+        "endTimestampSec": 60,
+        "timestampLabel": "00:45–01:00",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "High traffic movement (2 vehicle(s), 9 pedestrian(s); Eastbound to Westbound)."
+      },
+      {
+        "id": "tl_iv_60",
+        "timestampSec": 60,
+        "endTimestampSec": 75,
+        "timestampLabel": "01:00–01:15",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "High traffic movement (2 vehicle(s), 12 pedestrian(s); Eastbound to Westbound)."
+      },
+      {
+        "id": "tl_iv_75",
+        "timestampSec": 75,
+        "endTimestampSec": 79.5,
+        "timestampLabel": "01:15–01:20",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "High traffic movement (2 vehicle(s), 7 pedestrian(s); Westbound to Eastbound)."
+      }
+    ],
+    "safetyAnalysis": {
+      "mostConcerningEventId": null,
+      "mostConcerningTitle": "No high-concern conflict interactions flagged",
+      "whyFlagged": "No tracked road-user pairs met convergence, separation, and TTC/PET conflict thresholds.",
+      "roadUsersInvolved": [],
+      "collisionRiskIndicatorsAvailable": false,
+      "supportingEvidence": [
+        "Complete video coverage verified: analyzed 795 decoded frames across 00:00–01:20."
+      ],
+      "humanVerificationRequired": true
+    },
+    "unusualActivityReport": [
+      {
+        "id": "unusual_crowd_14",
+        "activity_type": "Unusual activity detected",
+        "category_label": "Pedestrian cluster / crowd formation",
+        "timestamp": 1.4,
+        "duration_sec": 10,
+        "frame_number": 14,
+        "severity": "low",
+        "confidence": 0.72,
+        "track_ids": [
+          "TRK-0327",
+          "TRK-0329",
+          "TRK-0338",
+          "TRK-0341",
+          "TRK-0357",
+          "TRK-0401",
+          "TRK-0414",
+          "TRK-0425"
+        ],
+        "object_classes": [
+          "person"
+        ],
+        "location_xy": [
+          522.4,
+          323.3
+        ],
+        "location_xy_norm": [
+          0.6802,
+          0.5613
+        ],
+        "description": "8 pedestrians observed gathering in close proximity around T=00:01. Requires human review.",
+        "evidence_screenshot_url": "/api/evidence/screenshots/ua_vid_aud_pub_15_mxbpi6sc_1.jpg",
+        "requires_human_review": true
+      }
+    ],
+    "trafficStatistics": {
+      "cars": 1,
+      "motorcycles": 0,
+      "buses": 0,
+      "trucks": 1,
+      "bicycles": 0,
+      "pedestrians": 32,
+      "otherVehicles": 0,
+      "totalTrackedObjects": 34,
+      "totalFlaggedEvents": 0,
+      "totalUnusualActivities": 1,
+      "intervals": [
+        {
+          "interval_start_sec": 0,
+          "interval_end_sec": 15,
+          "label": "00:00–00:15",
+          "active_vehicles": 2,
+          "active_pedestrians": 14,
+          "by_class": {
+            "person": 14,
+            "truck": 1,
+            "car": 1
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 1
+        },
+        {
+          "interval_start_sec": 15,
+          "interval_end_sec": 30,
+          "label": "00:15–00:30",
+          "active_vehicles": 2,
+          "active_pedestrians": 11,
+          "by_class": {
+            "truck": 1,
+            "car": 1,
+            "person": 11
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 30,
+          "interval_end_sec": 45,
+          "label": "00:30–00:45",
+          "active_vehicles": 2,
+          "active_pedestrians": 10,
+          "by_class": {
+            "truck": 1,
+            "car": 1,
+            "person": 10
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 45,
+          "interval_end_sec": 60,
+          "label": "00:45–01:00",
+          "active_vehicles": 2,
+          "active_pedestrians": 9,
+          "by_class": {
+            "truck": 1,
+            "car": 1,
+            "person": 9
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 60,
+          "interval_end_sec": 75,
+          "label": "01:00–01:15",
+          "active_vehicles": 2,
+          "active_pedestrians": 12,
+          "by_class": {
+            "truck": 1,
+            "car": 1,
+            "person": 12
+          },
+          "density_level": "high",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 75,
+          "interval_end_sec": 79.5,
+          "label": "01:15–01:20",
+          "active_vehicles": 2,
+          "active_pedestrians": 7,
+          "by_class": {
+            "truck": 1,
+            "car": 1,
+            "person": 7
+          },
+          "density_level": "high",
+          "dominant_flow": "Westbound to Eastbound",
+          "event_count": 0
+        }
+      ],
+      "hourlySummaries": []
+    },
+    "recommendations": [
+      {
+        "title": "Maintain periodic CCTV safety audits",
+        "rationale": "No major traffic conflicts met alert thresholds in this recording; continue baseline monitoring during peak hours.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      }
+    ]
+  },
+  "events": [],
+  "unusualActivities": [
+    {
+      "id": "unusual_crowd_14",
+      "activity_type": "Unusual activity detected",
+      "category_label": "Pedestrian cluster / crowd formation",
+      "timestamp": 1.4,
+      "duration_sec": 10,
+      "frame_number": 14,
+      "severity": "low",
+      "confidence": 0.72,
+      "track_ids": [
+        "TRK-0327",
+        "TRK-0329",
+        "TRK-0338",
+        "TRK-0341",
+        "TRK-0357",
+        "TRK-0401",
+        "TRK-0414",
+        "TRK-0425"
+      ],
+      "object_classes": [
+        "person"
+      ],
+      "location_xy": [
+        522.4,
+        323.3
+      ],
+      "location_xy_norm": [
+        0.6802,
+        0.5613
+      ],
+      "description": "8 pedestrians observed gathering in close proximity around T=00:01. Requires human review.",
+      "evidence_screenshot_url": "/api/evidence/screenshots/ua_vid_aud_pub_15_mxbpi6sc_1.jpg",
+      "requires_human_review": true
+    }
+  ]
+}

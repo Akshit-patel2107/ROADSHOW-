@@ -2032,8 +2032,11 @@ export class SqliteDatabaseService implements DatabaseProvider {
           pdf_path, csv_path, json_path, report_path, created_by_name, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
+          title=excluded.title,
           summary=excluded.summary,
           ai_executive_summary=excluded.ai_executive_summary,
+          metrics_snapshot_json=excluded.metrics_snapshot_json,
+          included_location_ids_json=excluded.included_location_ids_json,
           pdf_path=COALESCE(excluded.pdf_path, reports.pdf_path),
           csv_path=COALESCE(excluded.csv_path, reports.csv_path),
           json_path=COALESCE(excluded.json_path, reports.json_path),

@@ -284,7 +284,10 @@ export function AiVideoIntelligencePanel({
             <Info className="w-4 h-4" />
             1. Executive Summary
           </div>
-          <p data-testid="ai-summary-executive" className="text-sm text-[#25364A] leading-relaxed">
+          <p
+            data-testid="ai-summary-executive"
+            className="text-sm text-[#25364A] leading-relaxed break-words [overflow-wrap:anywhere]"
+          >
             {summary.executiveSummary}
           </p>
         </div>

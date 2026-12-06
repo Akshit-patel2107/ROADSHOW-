@@ -830,27 +830,41 @@ export function ReportsPage() {
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] text-xs">
                   <div>
                     <p className="text-[#5E7185]">Videos</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.videosAnalyzed}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.videosAnalyzed ??
+                        (rep.metricsSnapshot as Record<string, unknown> | undefined)?.processedVideos ??
+                        '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[#5E7185]">Events</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.totalEvents}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.totalEvents ?? '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[#DC5555]">Critical</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.criticalEvents}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.criticalEvents ?? '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[#F28C38]">High</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.highEvents}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.highEvents ?? '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[#279B69]">Verified</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.verifiedEvents}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.verifiedEvents ?? '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[#16A6B6]">Patterns</p>
-                    <p className="font-mono font-semibold text-[#25364A]">{rep.metricsSnapshot.fingerprintsIdentified}</p>
+                    <p className="font-mono font-semibold text-[#25364A]">
+                      {rep.metricsSnapshot?.fingerprintsIdentified ?? '—'}
+                    </p>
                   </div>
                 </div>
 

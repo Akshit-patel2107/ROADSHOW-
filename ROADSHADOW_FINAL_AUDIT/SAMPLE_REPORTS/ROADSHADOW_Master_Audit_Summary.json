@@ -1,0 +1,21 @@
+{
+  "id": "rep_final_audit_2026",
+  "projectId": "proj_loc_67c2_default",
+  "title": "ROADSHADOW 2.0 Master Validation Audit (25 Public Clips)",
+  "reportType": "Intersection Conflict Audit",
+  "dateRangeStart": "2026-12-01",
+  "dateRangeEnd": "2026-12-06",
+  "summary": "Verified 25 real public road clips end-to-end through YOLOv8n + ByteTrack.",
+  "metricsSnapshot": {
+    "videosAnalyzed": 25,
+    "totalEvents": 89,
+    "criticalEvents": 66,
+    "highEvents": 23,
+    "verifiedEvents": 0,
+    "fingerprintsIdentified": 7
+  },
+  "includedLocationIds": [
+    "loc_loc_67c2_default"
+  ],
+  "createdByName": "Final Technical Auditor"
+}

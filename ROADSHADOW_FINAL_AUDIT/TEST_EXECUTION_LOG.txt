@@ -1,0 +1,161 @@
+[2026-12-06T09:22:18.003Z] === ROADSHADOW 2.0 FINAL MASTER AUDIT: 25-VIDEO PIPELINE EXECUTION ===
+[2026-12-06T09:22:18.149Z] API Health: status=ok cvWorkerReachable=true geminiConfigured=false
+[2026-12-06T09:22:18.384Z] Pre-audit backup created: bkp_2026-12-06T09-22-18-226Z (sha256=24b2a6975f3a)
+[2026-12-06T09:22:18.396Z] Workspace Ready: user=loc_67c27537ed45a608 project=proj_loc_67c2_default
+[2026-12-06T09:22:18.398Z] Loaded 25 public benchmark videos from VIDEO_TEST_REGISTER.csv
+[2026-12-06T09:22:18.398Z] --- Processing PUB-01 (Heavy traffic): intersection.mp4 ---
+[2026-12-06T09:25:34.227Z] SUCCESS PUB-01: frames=2467, time=190.6s (12.94 fps), tracks=25, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:25:34.228Z] --- Processing PUB-02 (Pedestrian crossings): ped_sample.mp4 ---
+[2026-12-06T09:26:15.909Z] SUCCESS PUB-02: frames=596, time=37.2s (16.04 fps), tracks=7, conflicts=2, possible_coll=0, ua=0
+[2026-12-06T09:26:15.909Z] --- Processing PUB-03 (Normal traffic): traffic_sample.mp4 ---
+[2026-12-06T09:27:04.991Z] SUCCESS PUB-03: frames=377, time=44.6s (8.46 fps), tracks=1, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:27:04.993Z] --- Processing PUB-04 (Normal traffic): traffic_5s.mp4 ---
+[2026-12-06T09:27:19.989Z] SUCCESS PUB-04: frames=63, time=10.7s (5.86 fps), tracks=0, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:27:20.017Z] --- Processing PUB-05 (Heavy traffic): vehicles.mp4 ---
+[2026-12-06T09:29:57.800Z] SUCCESS PUB-05: frames=538, time=151.8s (3.54 fps), tracks=11, conflicts=3, possible_coll=1, ua=0
+[2026-12-06T09:29:57.800Z] --- Processing PUB-06 (Normal traffic): vehicles_6s.mp4 ---
+[2026-12-06T09:30:51.085Z] SUCCESS PUB-06: frames=150, time=47.9s (3.13 fps), tracks=7, conflicts=1, possible_coll=0, ua=0
+[2026-12-06T09:30:51.086Z] --- Processing PUB-07 (Dashcam / Near-miss situations): pub_09_Connect_to_the_opposite_lane_and_bypass_the_traf.webm ---
+[2026-12-06T09:33:33.898Z] SUCCESS PUB-07: frames=755, time=157.9s (4.78 fps), tracks=46, conflicts=26, possible_coll=3, ua=2
+[2026-12-06T09:33:33.899Z] --- Processing PUB-08 (Actual accident / collision footage): pub_10_Jilin_Tonghua_car_rear-end_collision_accident__2.webm ---
+[2026-12-06T09:36:25.809Z] SUCCESS PUB-08: frames=1022, time=166.6s (6.13 fps), tracks=59, conflicts=27, possible_coll=0, ua=0
+[2026-12-06T09:36:25.810Z] --- Processing PUB-09 (Actual accident / collision footage): pub_12_Road_accident_with_at_least_4_deaths_in_Kyiv__Uk.webm ---
+[2026-12-06T09:37:34.752Z] SUCCESS PUB-09: frames=359, time=64.3s (5.58 fps), tracks=15, conflicts=3, possible_coll=0, ua=2
+[2026-12-06T09:37:34.752Z] --- Processing PUB-10 (Challenging conditions (rain/low-light)): pub_13_ময_মনস__হ_র_জ_য_ম_ও_ব_ষ_ট_.webm.webm ---
+[2026-12-06T09:39:34.605Z] SUCCESS PUB-10: frames=678, time=114.9s (5.9 fps), tracks=2, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:39:34.606Z] --- Processing PUB-11 (Pedestrian crossings): pub_14_Crosswalk_at_San_José_International_Airport_Cons.webm ---
+[2026-12-06T09:41:24.318Z] SUCCESS PUB-11: frames=169, time=104.0s (1.63 fps), tracks=16, conflicts=7, possible_coll=0, ua=1
+[2026-12-06T09:41:24.318Z] --- Processing PUB-12 (Actual accident / collision footage): pub_15_Fatal_Injury_Felony_Hit_and_Run_in_Hollenbeck_Di.webm ---
+[2026-12-06T09:42:31.966Z] SUCCESS PUB-12: frames=497, time=63.0s (7.89 fps), tracks=29, conflicts=4, possible_coll=0, ua=1
+[2026-12-06T09:42:31.966Z] --- Processing PUB-13 (Actual accident / collision footage): pub_16_Felony_Hit-and-Run.webm.webm ---
+[2026-12-06T09:43:18.148Z] SUCCESS PUB-13: frames=201, time=41.6s (4.83 fps), tracks=6, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:43:18.149Z] --- Processing PUB-14 (Actual accident / collision footage): pub_17_Pedestrian_killed_in_Hit_and_Run_Traffic_Collisi.webm ---
+[2026-12-06T09:46:14.802Z] SUCCESS PUB-14: frames=827, time=172.3s (4.8 fps), tracks=1, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:46:14.803Z] --- Processing PUB-15 (Pedestrian crossings): pub_15_opencv_vtest.avi ---
+[2026-12-06T09:48:13.447Z] SUCCESS PUB-15: frames=795, time=113.9s (6.98 fps), tracks=34, conflicts=44, possible_coll=0, ua=1
+[2026-12-06T09:48:13.447Z] --- Processing PUB-16 (Heavy traffic): pub_16_clip_001.mp4 ---
+[2026-12-06T09:49:04.401Z] SUCCESS PUB-16: frames=293, time=47.1s (6.22 fps), tracks=4, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:49:04.401Z] --- Processing PUB-17 (Heavy traffic): pub_17_clip_002.mp4 ---
+[2026-12-06T09:49:50.059Z] SUCCESS PUB-17: frames=247, time=40.9s (6.05 fps), tracks=8, conflicts=1, possible_coll=0, ua=0
+[2026-12-06T09:49:50.059Z] --- Processing PUB-18 (Heavy traffic): pub_18_clip_062.mp4 ---
+[2026-12-06T09:53:15.031Z] SUCCESS PUB-18: frames=1378, time=200.7s (6.87 fps), tracks=8, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T09:53:15.032Z] --- Processing PUB-19 (Challenging conditions (day/night dashcam)): pub_19_Sequence_Day_11_clip1.mp4 ---
+[2026-12-06T09:54:23.415Z] SUCCESS PUB-19: frames=150, time=62.9s (2.38 fps), tracks=18, conflicts=10, possible_coll=0, ua=1
+[2026-12-06T09:54:23.416Z] --- Processing PUB-20 (Challenging conditions (day/night dashcam)): pub_20_Sequence_Day_11_clip10.mp4 ---
+[2026-12-06T09:54:59.707Z] SUCCESS PUB-20: frames=150, time=30.7s (4.89 fps), tracks=20, conflicts=8, possible_coll=0, ua=1
+[2026-12-06T09:54:59.707Z] --- Processing PUB-21 (Challenging conditions (day/night dashcam)): pub_21_Sequence_Day_11_clip11.mp4 ---
+[2026-12-06T09:55:42.078Z] SUCCESS PUB-21: frames=150, time=37.9s (3.96 fps), tracks=24, conflicts=9, possible_coll=1, ua=1
+[2026-12-06T09:55:42.079Z] --- Processing PUB-22 (Challenging conditions (day/night dashcam)): pub_22_Sequence_Day_11_clip13.mp4 ---
+[2026-12-06T09:56:40.231Z] SUCCESS PUB-22: frames=150, time=52.8s (2.84 fps), tracks=11, conflicts=5, possible_coll=0, ua=0
+[2026-12-06T09:56:40.232Z] --- Processing PUB-23 (Challenging conditions (day/night dashcam)): pub_23_Sequence_Day_11_clip14.mp4 ---
+[2026-12-06T09:57:35.546Z] SUCCESS PUB-23: frames=150, time=50.1s (2.99 fps), tracks=8, conflicts=3, possible_coll=0, ua=0
+[2026-12-06T09:57:35.546Z] --- Processing PUB-24 (Actual accident / collision footage): pub_24_test_video.mp4 ---
+[2026-12-06T09:59:47.132Z] SUCCESS PUB-24: frames=529, time=126.3s (4.19 fps), tracks=25, conflicts=16, possible_coll=1, ua=0
+[2026-12-06T09:59:47.133Z] --- Processing PUB-25 (Actual accident / collision footage): pub_25_det_vid.mp4 ---
+[2026-12-06T10:00:52.924Z] SUCCESS PUB-25: frames=193, time=60.6s (3.19 fps), tracks=5, conflicts=0, possible_coll=0, ua=0
+[2026-12-06T10:00:52.925Z] === 25-VIDEO AUDIT RUN FINISHED ===
+[2026-12-06T10:05:55.507Z] === POST-CV-FIX TARGETED RE-RUN (16 AFFECTED BENCHMARK CLIPS) ===
+[2026-12-06T10:06:30.952Z] === POST-CV-FIX TARGETED RE-RUN (16 AFFECTED BENCHMARK CLIPS) ===
+[2026-12-06T10:06:33.911Z] --- Re-running PUB-02 (Pedestrian crossings): ped_sample.mp4 ---
+[2026-12-06T10:08:42.632Z] UPDATED PUB-02: conflicts 2->0, possible_coll 0->0, ua=0, fps=4.83
+[2026-12-06T10:08:42.633Z] --- Re-running PUB-05 (Heavy traffic): vehicles.mp4 ---
+[2026-12-06T10:10:23.918Z] FAILURE PUB-05: fetch failed
+[2026-12-06T10:10:23.942Z] --- Re-running PUB-06 (Normal traffic): vehicles_6s.mp4 ---
+[2026-12-06T10:12:34.477Z] === POST-CV-FIX TARGETED RE-RUN (16 AFFECTED BENCHMARK CLIPS) ===
+[2026-12-06T10:12:34.851Z] --- Re-running PUB-02 (Pedestrian crossings): ped_sample.mp4 ---
+[2026-12-06T10:14:05.656Z] UPDATED PUB-02: conflicts 2->0, possible_coll 0->0, ua=0, fps=7.1
+[2026-12-06T10:14:05.658Z] --- Re-running PUB-05 (Heavy traffic): vehicles.mp4 ---
+[2026-12-06T10:16:45.908Z] UPDATED PUB-05: conflicts 3->2, possible_coll 1->0, ua=0, fps=3.5
+[2026-12-06T10:16:45.909Z] --- Re-running PUB-06 (Normal traffic): vehicles_6s.mp4 ---
+[2026-12-06T10:17:40.690Z] UPDATED PUB-06: conflicts 1->0, possible_coll 0->0, ua=0, fps=2.99
+[2026-12-06T10:17:40.691Z] --- Re-running PUB-07 (Dashcam / Near-miss situations): pub_09_Connect_to_the_opposite_lane_and_bypass_the_traf.webm ---
+[2026-12-06T10:20:30.080Z] UPDATED PUB-07: conflicts 26->21, possible_coll 3->0, ua=2, fps=4.6
+[2026-12-06T10:20:30.081Z] --- Re-running PUB-08 (Actual accident / collision footage): pub_10_Jilin_Tonghua_car_rear-end_collision_accident__2.webm ---
+[2026-12-06T10:28:25.487Z] FAILURE PUB-08: CV worker timed out after 300s.
+[2026-12-06T10:28:25.516Z] --- Re-running PUB-09 (Actual accident / collision footage): pub_12_Road_accident_with_at_least_4_deaths_in_Kyiv__Uk.webm ---
+[2026-12-06T10:30:51.751Z] === POST-CV-FIX TARGETED RE-RUN (16 AFFECTED BENCHMARK CLIPS) ===
+[2026-12-06T10:30:52.061Z] --- Re-running PUB-08 (Actual accident / collision footage): pub_10_Jilin_Tonghua_car_rear-end_collision_accident__2.webm ---
+[2026-12-06T10:32:40.464Z] UPDATED PUB-08: conflicts 0->21, possible_coll 0->0, ua=0, fps=9.91
+[2026-12-06T10:32:40.466Z] --- Re-running PUB-09 (Actual accident / collision footage): pub_12_Road_accident_with_at_least_4_deaths_in_Kyiv__Uk.webm ---
+[2026-12-06T10:33:18.173Z] UPDATED PUB-09: conflicts 3->0, possible_coll 0->0, ua=2, fps=10.8
+[2026-12-06T10:33:18.175Z] --- Re-running PUB-11 (Pedestrian crossings): pub_14_Crosswalk_at_San_José_International_Airport_Cons.webm ---
+[2026-12-06T10:34:19.057Z] UPDATED PUB-11: conflicts 7->2, possible_coll 0->0, ua=1, fps=3.01
+[2026-12-06T10:34:19.058Z] --- Re-running PUB-12 (Actual accident / collision footage): pub_15_Fatal_Injury_Felony_Hit_and_Run_in_Hollenbeck_Di.webm ---
+[2026-12-06T10:36:30.058Z] UPDATED PUB-12: conflicts 4->4, possible_coll 0->0, ua=1, fps=3.96
+[2026-12-06T10:36:30.059Z] --- Re-running PUB-15 (Pedestrian crossings): pub_15_opencv_vtest.avi ---
+[2026-12-06T10:39:19.345Z] UPDATED PUB-15: conflicts 44->0, possible_coll 0->0, ua=1, fps=4.86
+[2026-12-06T10:39:19.346Z] --- Re-running PUB-17 (Heavy traffic): pub_17_clip_002.mp4 ---
+[2026-12-06T10:39:46.610Z] UPDATED PUB-17: conflicts 1->1, possible_coll 0->0, ua=0, fps=10.95
+[2026-12-06T10:39:46.610Z] --- Re-running PUB-19 (Challenging conditions (day/night dashcam)): pub_19_Sequence_Day_11_clip1.mp4 ---
+[2026-12-06T10:40:19.557Z] UPDATED PUB-19: conflicts 10->8, possible_coll 0->0, ua=1, fps=5.27
+[2026-12-06T10:40:19.558Z] --- Re-running PUB-20 (Challenging conditions (day/night dashcam)): pub_20_Sequence_Day_11_clip10.mp4 ---
+[2026-12-06T10:40:49.650Z] UPDATED PUB-20: conflicts 8->6, possible_coll 0->0, ua=1, fps=5.87
+[2026-12-06T10:40:49.651Z] --- Re-running PUB-21 (Challenging conditions (day/night dashcam)): pub_21_Sequence_Day_11_clip11.mp4 ---
+[2026-12-06T10:41:21.297Z] UPDATED PUB-21: conflicts 9->6, possible_coll 1->1, ua=1, fps=5.55
+[2026-12-06T10:41:21.298Z] --- Re-running PUB-22 (Challenging conditions (day/night dashcam)): pub_22_Sequence_Day_11_clip13.mp4 ---
+[2026-12-06T10:41:45.584Z] UPDATED PUB-22: conflicts 5->4, possible_coll 0->0, ua=0, fps=7.12
+[2026-12-06T10:41:45.585Z] --- Re-running PUB-23 (Challenging conditions (day/night dashcam)): pub_23_Sequence_Day_11_clip14.mp4 ---
+[2026-12-06T10:42:07.048Z] UPDATED PUB-23: conflicts 3->2, possible_coll 0->0, ua=0, fps=8.16
+[2026-12-06T10:42:07.049Z] --- Re-running PUB-24 (Actual accident / collision footage): pub_24_test_video.mp4 ---
+[2026-12-06T11:03:31.661Z] FAILURE PUB-24: CV worker timed out after 300s.
+[2026-12-06T11:03:31.662Z] === POST-CV-FIX RE-RUN COMPLETE; VIDEO_TEST_RESULTS.csv UPDATED ===
+[2026-12-06T11:05:07.891Z] === POST-CV-FIX TARGETED RE-RUN (16 AFFECTED BENCHMARK CLIPS) ===
+[2026-12-06T11:05:08.704Z] --- Re-running PUB-24 (Actual accident / collision footage): pub_24_test_video.mp4 ---
+[2026-12-06T11:06:06.367Z] UPDATED PUB-24: conflicts 0->12, possible_coll 0->0, ua=0, fps=10.23
+[2026-12-06T11:06:06.369Z] === POST-CV-FIX RE-RUN COMPLETE; VIDEO_TEST_RESULTS.csv UPDATED ===
+[2026-12-06T11:06:44.822Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:06:45.459Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:06:45.459Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:06:45.504Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:06:45.675Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:09:01.965Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:09:02.571Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:09:02.571Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:09:02.579Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:09:02.766Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:09:02.934Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:09:04.652Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:09:09.264Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-09-04-979Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:30:11.556Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:30:12.150Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:30:12.151Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:30:12.159Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:30:12.415Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:30:12.601Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:30:15.844Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:30:19.097Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-30-16-232Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:31:13.677Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:31:14.276Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:31:14.277Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:31:14.282Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:31:14.447Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:31:14.602Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:31:16.576Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:31:19.644Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-31-16-934Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:32:08.474Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:32:09.035Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:32:09.036Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:32:09.045Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:32:09.232Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:32:09.417Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:32:11.439Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:32:14.598Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-32-11-870Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:32:14.660Z] [SECURITY_PERSISTENCE_CHECK] PASS: Phase 8 Homography Calibration verified (valid quality=high, rmse_m=0.000; collinear rejected=true)
+[2026-12-06T11:39:00.422Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:39:01.041Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:39:01.042Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:39:01.056Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:39:01.252Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:39:01.407Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:39:05.775Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:39:09.346Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-39-06-383Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:39:09.421Z] [SECURITY_PERSISTENCE_CHECK] PASS: Phase 8 Homography Calibration verified (valid quality=high, rmse_m=0.000; collinear rejected=true)
+[2026-12-06T11:42:26.002Z] [SECURITY_PERSISTENCE_CHECK] Starting Phase 6/9/10 Persistence, Security, Isolation & Recovery Verification
+[2026-12-06T11:42:26.613Z] [SECURITY_PERSISTENCE_CHECK] Persisted PUB benchmark videos in SQLite: count=25, totalUserVideos=25
+[2026-12-06T11:42:26.620Z] [SECURITY_PERSISTENCE_CHECK] PASS: All 25 persisted PUB benchmark videos have status=Completed, annotatedVideoUrl, aiSummary, and complete_coverage=true
+[2026-12-06T11:42:26.725Z] [SECURITY_PERSISTENCE_CHECK] PASS: Owner MP4 streaming verified (HTTP 206, Content-Type=video/mp4)
+[2026-12-06T11:42:26.935Z] [SECURITY_PERSISTENCE_CHECK] PASS: Cross-user isolation verified (0 leaked records; 403 across 6 protected endpoints)
+[2026-12-06T11:42:27.104Z] [SECURITY_PERSISTENCE_CHECK] PASS: Unauthenticated 401, path traversal 4xx blocks, and *.db 403 exposure guards verified
+[2026-12-06T11:42:30.337Z] [SECURITY_PERSISTENCE_CHECK] PASS: Invalid uploads (0-byte, corrupt MP4 bytes, wrong MIME text/plain) cleanly rejected >=400
+[2026-12-06T11:42:33.810Z] [SECURITY_PERSISTENCE_CHECK] PASS: Backup (bkp_2026-12-06T11-42-30-969Z) verified (sha256 match + SQLite integrity OK); Disk Reconcile OK (originalsPresent=71, missing=0)
+[2026-12-06T11:42:33.863Z] [SECURITY_PERSISTENCE_CHECK] PASS: Phase 8 Homography Calibration verified (valid quality=high, rmse_m=0.000; collinear rejected=true)

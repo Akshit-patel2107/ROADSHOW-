@@ -1,0 +1,202 @@
+{
+  "videoId": "vid_aud_pub_01_mxbmurh8",
+  "pubId": "PUB-01",
+  "category": "Heavy traffic",
+  "aiSummary": {
+    "generatedAt": "2026-12-06T09:25:32.598Z",
+    "generatorMode": "local_deterministic_cv",
+    "coverageComplete": true,
+    "coverageNote": "Complete video coverage verified: analyzed 2467 decoded frames across 00:00–01:22.",
+    "executiveSummary": "During the analysed 01:22 footage (vid_1796548938796_c17203_intersection.mp4), ROADSHADOW tracked 25 unique road user(s) including 25 cars. No dangerous trajectory conflicts or near-miss events were detected in the completed analysis. No visually supported collision was identified.",
+    "videoOverview": {
+      "fileName": "vid_1796548938796_c17203_intersection.mp4",
+      "durationSec": 82.316,
+      "resolution": "1920x1080",
+      "fps": 29.97,
+      "cameraIdentifier": "camera",
+      "analysisStartedAt": "2026-12-06T09:22:21.985Z",
+      "analysisCompletedAt": "2026-12-06T09:25:32.598Z",
+      "totalTrackedVehicles": 25,
+      "totalPedestrians": 0,
+      "totalDetectedEvents": 0
+    },
+    "majorIncidents": [],
+    "chronologicalTimeline": [
+      {
+        "id": "tl_iv_0",
+        "timestampSec": 0,
+        "endTimestampSec": 15,
+        "timestampLabel": "00:00–00:15",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Moderate traffic movement (5 vehicle(s), 0 pedestrian(s); Northbound to Southbound)."
+      },
+      {
+        "id": "tl_iv_15",
+        "timestampSec": 15,
+        "endTimestampSec": 30,
+        "timestampLabel": "00:15–00:30",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Moderate traffic movement (7 vehicle(s), 0 pedestrian(s); Eastbound to Westbound)."
+      },
+      {
+        "id": "tl_iv_30",
+        "timestampSec": 30,
+        "endTimestampSec": 45,
+        "timestampLabel": "00:30–00:45",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Moderate traffic movement (6 vehicle(s), 0 pedestrian(s); Northbound to Southbound)."
+      },
+      {
+        "id": "tl_iv_45",
+        "timestampSec": 45,
+        "endTimestampSec": 60,
+        "timestampLabel": "00:45–01:00",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Low traffic movement (2 vehicle(s), 0 pedestrian(s); Northbound to Southbound)."
+      },
+      {
+        "id": "tl_iv_60",
+        "timestampSec": 60,
+        "endTimestampSec": 75,
+        "timestampLabel": "01:00–01:15",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Moderate traffic movement (4 vehicle(s), 0 pedestrian(s); Northbound to Southbound)."
+      },
+      {
+        "id": "tl_iv_75",
+        "timestampSec": 75,
+        "endTimestampSec": 82.32,
+        "timestampLabel": "01:15–01:22",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Low traffic movement (2 vehicle(s), 0 pedestrian(s); Stationary scene)."
+      }
+    ],
+    "safetyAnalysis": {
+      "mostConcerningEventId": null,
+      "mostConcerningTitle": "No high-concern conflict interactions flagged",
+      "whyFlagged": "No tracked road-user pairs met convergence, separation, and TTC/PET conflict thresholds.",
+      "roadUsersInvolved": [],
+      "collisionRiskIndicatorsAvailable": false,
+      "supportingEvidence": [
+        "Complete video coverage verified: analyzed 2467 decoded frames across 00:00–01:22."
+      ],
+      "humanVerificationRequired": false
+    },
+    "unusualActivityReport": [],
+    "trafficStatistics": {
+      "cars": 25,
+      "motorcycles": 0,
+      "buses": 0,
+      "trucks": 0,
+      "bicycles": 0,
+      "pedestrians": 0,
+      "otherVehicles": 0,
+      "totalTrackedObjects": 25,
+      "totalFlaggedEvents": 0,
+      "totalUnusualActivities": 0,
+      "intervals": [
+        {
+          "interval_start_sec": 0,
+          "interval_end_sec": 15,
+          "label": "00:00–00:15",
+          "active_vehicles": 5,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 5
+          },
+          "density_level": "moderate",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 15,
+          "interval_end_sec": 30,
+          "label": "00:15–00:30",
+          "active_vehicles": 7,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 7
+          },
+          "density_level": "moderate",
+          "dominant_flow": "Eastbound to Westbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 30,
+          "interval_end_sec": 45,
+          "label": "00:30–00:45",
+          "active_vehicles": 6,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 6
+          },
+          "density_level": "moderate",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 45,
+          "interval_end_sec": 60,
+          "label": "00:45–01:00",
+          "active_vehicles": 2,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 2
+          },
+          "density_level": "low",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 60,
+          "interval_end_sec": 75,
+          "label": "01:00–01:15",
+          "active_vehicles": 4,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 4
+          },
+          "density_level": "moderate",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 0
+        },
+        {
+          "interval_start_sec": 75,
+          "interval_end_sec": 82.32,
+          "label": "01:15–01:22",
+          "active_vehicles": 2,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 2
+          },
+          "density_level": "low",
+          "dominant_flow": "Stationary scene",
+          "event_count": 0
+        }
+      ],
+      "hourlySummaries": []
+    },
+    "recommendations": [
+      {
+        "title": "Maintain periodic CCTV safety audits",
+        "rationale": "No major traffic conflicts met alert thresholds in this recording; continue baseline monitoring during peak hours.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      }
+    ]
+  },
+  "events": [],
+  "unusualActivities": []
+}

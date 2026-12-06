@@ -1,0 +1,311 @@
+{
+  "videoId": "vid_aud_pub_05_mxbope73",
+  "pubId": "PUB-05",
+  "category": "Heavy traffic",
+  "aiSummary": {
+    "generatedAt": "2026-12-06T10:16:44.457Z",
+    "generatorMode": "local_deterministic_cv",
+    "coverageComplete": true,
+    "coverageNote": "Complete video coverage verified: analyzed 538 decoded frames across 00:00–00:22.",
+    "executiveSummary": "During the analysed 00:22 footage (vid_1796552046399_205df0_vehicles.mp4), ROADSHADOW tracked 11 unique road user(s) including 9 cars, 2 trucks. 2 traffic conflict interaction(s) were flagged (2 critical, 0 high-risk). No visually supported collision was identified.",
+    "videoOverview": {
+      "fileName": "vid_1796552046399_205df0_vehicles.mp4",
+      "durationSec": 21.52,
+      "resolution": "3840x2160",
+      "fps": 25,
+      "cameraIdentifier": "camera",
+      "analysisStartedAt": "2026-12-06T10:14:10.724Z",
+      "analysisCompletedAt": "2026-12-06T10:16:44.457Z",
+      "totalTrackedVehicles": 11,
+      "totalPedestrians": 0,
+      "totalDetectedEvents": 2
+    },
+    "majorIncidents": [
+      {
+        "id": "cnf_TRK-0017_TRK-0019_19",
+        "category": "Sudden braking",
+        "timestampSec": 0.76,
+        "timestampLabel": "00:01",
+        "durationSec": 1.4,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.53,
+        "objectsInvolved": [
+          "car",
+          "car"
+        ],
+        "trackIds": [
+          "TRK-0017",
+          "TRK-0019"
+        ],
+        "description": "Tracked car (TRK-0017) and car (TRK-0019) converged at 0° with 148 px (image space) clearance, TTC 0.29s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_1.jpg",
+        "ttcSec": 0.29,
+        "petSec": 0.08,
+        "minSeparationText": "147.8 px (image space)",
+        "verificationStatus": "Pending review"
+      },
+      {
+        "id": "cnf_TRK-0050_TRK-0051_218",
+        "category": "Wrong-direction movement",
+        "timestampSec": 8.72,
+        "timestampLabel": "00:09",
+        "durationSec": 0.6,
+        "severity": "CRITICAL",
+        "confidenceScore": 0.48,
+        "objectsInvolved": [
+          "car",
+          "truck"
+        ],
+        "trackIds": [
+          "TRK-0050",
+          "TRK-0051"
+        ],
+        "description": "Tracked car (TRK-0050) and truck (TRK-0051) converged at 148° with 58 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel].",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_2.jpg",
+        "ttcSec": 0.34,
+        "petSec": 0.08,
+        "minSeparationText": "57.5 px (image space)",
+        "verificationStatus": "Pending review"
+      }
+    ],
+    "chronologicalTimeline": [
+      {
+        "id": "tl_cnf_cnf_TRK-0017_TRK-0019_19",
+        "timestampSec": 0.76,
+        "timestampLabel": "00:01",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Sudden braking (car + car)",
+        "description": "Tracked car (TRK-0017) and car (TRK-0019) converged at 0° with 148 px (image space) clearance, TTC 0.29s, PET 0.08s [uncalibrated_pixel]. TTC 0.29s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_1.jpg"
+      },
+      {
+        "id": "tl_cnf_cnf_TRK-0050_TRK-0051_218",
+        "timestampSec": 8.72,
+        "timestampLabel": "00:09",
+        "kind": "conflict_incident",
+        "severity": "CRITICAL",
+        "title": "Wrong-direction movement (car + truck)",
+        "description": "Tracked car (TRK-0050) and truck (TRK-0051) converged at 148° with 58 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel]. TTC 0.34s, PET 0.08s.",
+        "evidenceImageUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_2.jpg"
+      },
+      {
+        "id": "tl_iv_15",
+        "timestampSec": 15,
+        "endTimestampSec": 21.52,
+        "timestampLabel": "00:15–00:22",
+        "kind": "normal_traffic",
+        "severity": "INFO",
+        "title": "Traffic Flow Observation",
+        "description": "Moderate traffic movement (4 vehicle(s), 0 pedestrian(s); Northbound to Southbound)."
+      }
+    ],
+    "safetyAnalysis": {
+      "mostConcerningEventId": "cnf_TRK-0017_TRK-0019_19",
+      "mostConcerningTitle": "Sudden braking @ 00:01 (CRITICAL)",
+      "whyFlagged": "Tracked car (TRK-0017) and car (TRK-0019) converged at 0° with 148 px (image space) clearance, TTC 0.29s, PET 0.08s [uncalibrated_pixel].",
+      "roadUsersInvolved": [
+        "car",
+        "car"
+      ],
+      "collisionRiskIndicatorsAvailable": true,
+      "supportingEvidence": [
+        "Tracks involved: TRK-0017 ↔ TRK-0019",
+        "Separation: 147.8 px (image space)",
+        "TTC: 0.29s · PET: 0.08s",
+        "Low estimated time-to-collision (~0.3s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "High relative pixel-plane closing motion (~499 px/s)",
+        "Abrupt braking or sudden velocity drop observed",
+        "Sudden evasive lateral movement or swerve vector detected"
+      ],
+      "humanVerificationRequired": true
+    },
+    "unusualActivityReport": [],
+    "trafficStatistics": {
+      "cars": 9,
+      "motorcycles": 0,
+      "buses": 0,
+      "trucks": 2,
+      "bicycles": 0,
+      "pedestrians": 0,
+      "otherVehicles": 0,
+      "totalTrackedObjects": 11,
+      "totalFlaggedEvents": 2,
+      "totalUnusualActivities": 0,
+      "intervals": [
+        {
+          "interval_start_sec": 0,
+          "interval_end_sec": 15,
+          "label": "00:00–00:15",
+          "active_vehicles": 9,
+          "active_pedestrians": 0,
+          "by_class": {
+            "car": 7,
+            "truck": 2
+          },
+          "density_level": "high",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 2
+        },
+        {
+          "interval_start_sec": 15,
+          "interval_end_sec": 21.52,
+          "label": "00:15–00:22",
+          "active_vehicles": 4,
+          "active_pedestrians": 0,
+          "by_class": {
+            "truck": 1,
+            "car": 3
+          },
+          "density_level": "moderate",
+          "dominant_flow": "Northbound to Southbound",
+          "event_count": 0
+        }
+      ],
+      "hourlySummaries": []
+    },
+    "recommendations": [
+      {
+        "title": "Evaluate one-way signage and lane channelization clarity",
+        "rationale": "Automated tracking observed counter-flow vehicle trajectory against dominant traffic direction. Confirm median barriers and entry signage visibility.",
+        "isAutomatedRecommendation": true,
+        "requiresEngineeringReview": true
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "cnf_TRK-0017_TRK-0019_19",
+      "videoId": "vid_aud_pub_05_mxbope73",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 0.76,
+      "frameNumber": 19,
+      "occurredAt": "2026-12-06T10:14:11.484Z",
+      "conflictType": "Sudden braking",
+      "originalConflictType": "Sudden braking",
+      "severity": "critical",
+      "locationXy": [
+        1525,
+        1368
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 79,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 1.4,
+      "detectionConfidence": 0.53,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.29,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": true,
+      "estimatedMinSeparationPx": 147.8,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 499,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 0.3,
+      "movementDirection": "Northbound to Southbound vs Northbound to Southbound",
+      "roadUsers": [
+        "car",
+        "car"
+      ],
+      "involvedTrackIds": [
+        "TRK-0017",
+        "TRK-0019"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.3s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "High relative pixel-plane closing motion (~499 px/s)",
+        "Abrupt braking or sudden velocity drop observed",
+        "Sudden evasive lateral movement or swerve vector detected"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 162.0px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (53%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked car (TRK-0017) and car (TRK-0019) converged at 0° with 148 px (image space) clearance, TTC 0.29s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T10:16:41.262Z",
+      "updatedAt": "2026-12-06T10:16:41.262Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_05_mxbope73_1.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_1.jpg"
+    },
+    {
+      "id": "cnf_TRK-0050_TRK-0051_218",
+      "videoId": "vid_aud_pub_05_mxbope73",
+      "projectId": "proj_loc_67c2_default",
+      "locationId": "loc_loc_67c2_default",
+      "ownerId": "loc_67c27537ed45a608",
+      "timestampSec": 8.72,
+      "frameNumber": 218,
+      "occurredAt": "2026-12-06T10:14:19.444Z",
+      "conflictType": "Wrong-direction movement",
+      "originalConflictType": "Wrong-direction movement",
+      "severity": "critical",
+      "locationXy": [
+        1491,
+        825
+      ],
+      "locationWorldM": null,
+      "detectionMethod": "image_space_ttc_pet",
+      "riskScore": 84,
+      "riskCategory": "Critical",
+      "interactionTier": "Near miss",
+      "durationSec": 0.6,
+      "detectionConfidence": 0.48,
+      "measurementQuality": "uncalibrated_pixel",
+      "estimatedTtcSec": 0.34,
+      "estimatedPetSec": 0.08,
+      "evasiveManeuverDetected": true,
+      "estimatedMinSeparationPx": 57.5,
+      "estimatedMinSeparationMeters": null,
+      "relativeSpeedPxPerSec": 156.9,
+      "relativeSpeedMps": null,
+      "trajectoryConvergenceDeg": 147.9,
+      "movementDirection": "Northbound to Southbound vs Northbound to Southbound",
+      "roadUsers": [
+        "car",
+        "truck"
+      ],
+      "involvedTrackIds": [
+        "TRK-0050",
+        "TRK-0051"
+      ],
+      "contributingFactors": [
+        "Low estimated time-to-collision (~0.3s projected path intersection)",
+        "Short Post-Encroachment Time (~0.1s between shared conflict-zone occupancy)",
+        "High relative pixel-plane closing motion (~157 px/s)",
+        "Opposing movement vector (148° head-on/wrong-direction vector)",
+        "Heavy commercial vehicle involved with longer stopping distance",
+        "Sudden evasive lateral movement or swerve vector detected"
+      ],
+      "measurementLimitations": [
+        "Ground-contact approximated by bounding-box bottom-center point.",
+        "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds.",
+        "Requires human verification before treating any severe interaction as a confirmed accident.",
+        "PET computed from non-simultaneous occupancy inside a 162.0px conflict zone.",
+        "Camera homography calibration not configured: distances and speeds are pixel-space estimates, not physical meters or km/h.",
+        "Moderate object detection confidence (48%); analyst video review strongly advised.",
+        "Risk score (0–100) uses provisional configuration bands for safety triage and is not a validated accident probability."
+      ],
+      "evidenceSummary": "Tracked car (TRK-0050) and truck (TRK-0051) converged at 148° with 58 px (image space) clearance, TTC 0.34s, PET 0.08s [uncalibrated_pixel].",
+      "validationStatus": "Pending review",
+      "isDemonstration": false,
+      "createdAt": "2026-12-06T10:16:41.262Z",
+      "updatedAt": "2026-12-06T10:16:41.262Z",
+      "evidenceScreenshotPath": "C:\\Users\\akshi\\OneDrive\\Desktop\\ROADSHOW--main\\ROADSHADOW_DATA\\evidence\\screenshots\\ev_vid_aud_pub_05_mxbope73_2.jpg",
+      "evidenceScreenshotUrl": "/api/evidence/screenshots/ev_vid_aud_pub_05_mxbope73_2.jpg"
+    }
+  ],
+  "unusualActivities": []
+}

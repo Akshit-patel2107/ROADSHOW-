@@ -430,7 +430,7 @@ export function VideoLibraryPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 lg:w-[320px] xl:w-[356px] lg:justify-end shrink-0">
                   <button
                     type="button"
                     onClick={() => navigate(`/video-analysis/${v.id}`)}

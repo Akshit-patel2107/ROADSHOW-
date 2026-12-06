@@ -11,6 +11,8 @@ coverage/
 ROADSHADOW_DATA/
 uploads/
 test_assets/*.mp4
+test_assets/public_real/
+ROADSHADOW_FINAL_AUDIT/SAMPLE_ANNOTATED_VIDEOS/
 cv_worker/jobs_data/
 cv_worker/.venv/
 cv_worker/__pycache__/
