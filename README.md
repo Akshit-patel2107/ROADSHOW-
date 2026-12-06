@@ -1,15 +1,29 @@
 # ROADSHADOW 2.0
 
-**Predictive Road Safety, Local-First Video Intelligence & Junction Improvement Platform**  
+**AI Road Safety Intelligence, Local-First Hybrid Storage & Automatic Video Summary Platform**  
 *See the Risk Before the Accident.*
 
 Developed by **TEAM ADIT** (**Akshit Patel** & **Shah Darshil**) for the **i-Hack Ideathon | IIT Bombay**.
 
 ---
 
-## 1. System Architecture (Local-First Hybrid)
+## Key Capabilities & New Features
 
-ROADSHADOW 2.0 is a full-stack, offline-capable road-safety intelligence platform that pairs local **YOLOv8 + ByteTrack** computer vision, **TTC/PET** surrogate safety physics, and an **8-section Offline AI Video Intelligence Summary** with permanent local disk media storage (**`ROADSHADOW_DATA/`**), **SQLite WAL** persistence, hybrid **Gmail (Firebase Auth) / Local Account** authentication, and optional **S3-compatible** cloud backups.
+| Capability | Description |
+|---|---|
+| **AI Video Intelligence & 8-Section PDF** | Offline-first `ROADSHADOW AI VIDEO SUMMARY` generating Executive Summary, Video Overview, Major Incidents (confidence separated from severity), Clickable Chronological Timeline, Safety Analysis, Unusual Activity Report, Deduplicated Traffic Statistics (interval/hourly), Automated Recommendations, and downloadable **8-section PDF / CSV / JSON / Annotated MP4** exports. |
+| **YOLOv8 + ByteTrack + Surrogate Physics** | Local FastAPI CV worker decoding full videos frame-by-frame (`chunks_processed` + `complete_coverage` tracking) with TTC, PET, closing speed, trajectory convergence, cautious `'Possible collision'` / `'Suspected accident'` flags (requiring human verification), and 4+ point planar homography calibration. |
+| **Neutral Unusual Activity Engine** | Separately flags counter-flow outliers, stationary corridor obstructions (`>= 4s`), pedestrian gatherings (`>= 4`), and optional restricted-zone entries using neutral wording with human-review tags and linked FFmpeg evidence screenshots. |
+| **Local-First Hybrid Storage (`ROADSHADOW_DATA/`)** | Permanent owner-scoped filesystem storage for originals, annotated MP4s, thumbnails, incident clips, reports (`pdf`/`csv`/`json`), evidence frames, SQLite database, logs, and backups — surviving refreshes, logouts, and restarts with disk-full safety guards and path-traversal protection. |
+| **Persistent SQLite WAL & Migrations (`v1`–`v3`)** | Node built-in `node:sqlite` (`WAL`, foreign keys `ON`) persisting users (`last_login`), projects, locations, cameras, videos, processing jobs, full analysis & `aiSummary` payloads, conflict events, reports (`report_path`), audit logs, and backup history without dropping data on startup. |
+| **Persistent Video Library (`/videos`)** | Searchable, filterable, sortable, paginated gallery showing thumbnails, original filenames, upload timestamps, size, resolution, status, conflict counts, report links, original & annotated downloads, and real disk footprint KPIs. |
+| **Backup, Recovery & Optional Cloud Sync (`/system-health`)** | Modular `BackupProvider` architecture (`LocalBackupProvider` via `VACUUM INTO` + SHA-256 verification and optional `S3CompatibleBackupProvider` via AWS SigV4), 20% / 10% free-disk warnings, safe DB restore with pre-restore snapshot, and automated disk reconciliation + FFmpeg thumbnail rebuilding. |
+| **Hybrid Authentication & Owner Isolation** | Preserves **Firebase Gmail Sign-In** alongside offline **Local Account (`scrypt`)** login; enforces strict server-side `uid` ownership and HMAC-signed short-lived `mediaToken` streaming across videos, thumbnails, screenshots, analysis JSONs, and reports. |
+| **Decision Intelligence Suite** | **Conflict Fingerprints** clustering, **Junction Improvement Lab** (digital twin interventions with calibrated estimates), **Geo Risk Map**, **Analytics & Consultant**, and **Safety Reports**. |
+
+---
+
+## 1. System Architecture (Local-First Hybrid)
 
 ```
 ┌───────────────────────────┐      HTTP / JSON / HMAC     ┌──────────────────────────────────┐
@@ -38,32 +52,35 @@ ROADSHADOW 2.0 is a full-stack, offline-capable road-safety intelligence platfor
                                                           └──────────────────────────────────────┘
 ```
 
-### Key Implemented Modules
-- **Python Computer Vision Worker (`/cv_worker/`)**:
-  - **YOLOv8 Detection** (`detector.py`): Detects `person`, `bicycle`, `car`, `motorcycle`, `bus`, and `truck`.
-  - **ByteTrack Tracking** (`tracker.py`): Persistent track IDs (`TRK-0001`, ...), confidence-weighted class voting, duplicate frame handling, and track length filtering.
-  - **Trajectory Kinematics** (`trajectory.py`): Ground-plane contact points, causal smoothing, timestamp-accurate pixel/metric speeds, abrupt deceleration, and evasive maneuver shifts (`>= 28°`).
-  - **Camera Calibration** (`calibration.py`): Supports uncalibrated image space or 4+ point planar homography with RANSAC, condition-number checks, and reprojection error metrics.
-  - **Conflict, Collision-Candidate & Unusual Activity Engine** (`conflict_analyzer.py`, `video_processor.py`): Full-video chunked decoding from frame 0 to EOF, **TTC/PET** computation, cautious `'Possible collision'` / `'Suspected accident'` flags requiring human review, neutral `unusual_activities` detection (counter-flow, >= 4s stationary obstructions, pedestrian clusters, optional restricted zones), and deduplicated time-interval/hourly `traffic_intervals`.
-- **Stage 2 Offline AI Video Summary Engine (`src/engine/videoIntelligenceSummary.ts`, `src/engine/videoIntelligencePdf.ts`)**:
-  - Generates the **8-section `ROADSHADOW AI VIDEO SUMMARY`** purely locally without requiring paid external APIs (optional grounded Gemini narrative polish when `GEMINI_API_KEY` is configured):
-    1. Executive Summary & Coverage Status  
-    2. Video Overview Metadata  
-    3. Major Incidents & Confidence/Severity Cards  
-    4. Interactive Chronological Event Timeline  
-    5. Safety Analysis (Most Concerning Observation)  
-    6. Neutral Unusual Activity Report  
-    7. Deduplicated Traffic Statistics & Interval/Hourly Density  
-    8. Automated Safety Recommendations (with downloadable 8-section **PDF**, **CSV**, **JSON**, and **Annotated MP4** exports).
-- **Local-First Storage, SQLite & Backup/Recovery (`src/server/`)**:
-  - Permanent owner-scoped disk storage under `ROADSHADOW_DATA/` (configurable via `ROADSHADOW_DATA_DIR` or UI; see [LOCAL_FIRST_ARCHITECTURE.md](file:///./LOCAL_FIRST_ARCHITECTURE.md)).
-  - Relational **SQLite WAL** persistence (`src/server/sqliteDb.ts`, migrations `v1`–`v3`) surviving refreshes, logouts, and server restarts.
-  - Modular `BackupProvider` architecture (`LocalBackupProvider` using `VACUUM INTO` + SHA-256 verification + optional `S3CompatibleBackupProvider` via `AWS4-HMAC-SHA256`) and automated **Library Reconciliation & Thumbnail Rebuild**.
-- **Frontend Pages (`/src/pages/`)**:
-  - **Persistent Video Library (`/videos`)**: Search, status filtering, sorting, pagination, thumbnails, disk footprint KPIs, original & annotated playback/downloads, and quick AI PDF export.
-  - **Video Analysis (`/video-analysis/:videoId`)**: Interactive bounding-box/trajectory canvas, Annotated MP4 toggle, `ROADSHADOW AI VIDEO SUMMARY` panel with clickable timeline jumps, Evidence Frame Viewer, and threshold audit.
-  - **Storage & System Health (`/system-health`)**: Live disk capacity & consumption breakdown, SQLite WAL health, Backup & Restore controls, Optional Cloud Backup status, Missing-File Reconciliation, and optional Cloudflare Quick Tunnel control.
-  - **Decision Intelligence Suite**: Conflict Events (`/events`), Conflict Fingerprints (`/fingerprints`), Junction Improvement Lab (`/improvement-lab`), Geo Risk Map (`/risk-map`), Analytics & Consultant (`/analytics`), and Safety Reports (`/reports`).
+### `ROADSHADOW_DATA/` Persistent Layout
+
+```text
+ROADSHADOW_DATA/
+├── videos/
+│   ├── originals/         # Permanent uploaded MP4/MOV/WebM/AVI footage (unique IDs + SHA-256)
+│   ├── processed/         # Rendered YOLOv8 + ByteTrack annotated H.264 MP4s
+│   ├── thumbnails/        # Extracted FFmpeg JPEG video posters (auto-rebuilt on recovery)
+│   ├── incident_clips/    # Evidence video slices
+│   ├── archived/          # Manually archived originals
+│   └── temporary/         # Transient upload staging (cleanable from Storage UI)
+├── reports/               # Persisted pdf / csv / json exports
+├── evidence/              # Linked incident & unusual-activity screenshot frames
+├── database/              # roadshadow.db (SQLite WAL + foreign keys)
+├── backups/               # Verified snapshots (manifest.json + VACUUM INTO DB + metadata + reports)
+├── exports/               # Download packages
+└── logs/                  # System runtime & backup logs
+```
+
+### Implemented Modules
+- **Computer Vision Worker (`/cv_worker/`)**:
+  - `detector.py` (YOLOv8 classes), `tracker.py` (ByteTrack persistent IDs), `trajectory.py` (ground-plane contact kinematics, acceleration, evasive shift detection `>= 28°`), `calibration.py` (4+ point RANSAC planar homography with pixel-space fallback), `conflict_analyzer.py` (TTC/PET conflict scoring, cautious `'Possible collision'` candidates, neutral `unusual_activities`, deduplicated `traffic_intervals`), `video_processor.py` (full-video chunked streaming and annotated MP4 rendering).
+- **Offline Video Intelligence & Exports (`/src/engine/`)**:
+  - `videoIntelligenceSummary.ts` builds all 8 summary sections deterministically from observed CV metrics and optional grounded Gemini commentary (`generatorMode: 'local_deterministic_cv' | 'local_cv_plus_gemini'`).
+  - `videoIntelligencePdf.ts` exports multi-page `jsPDF` reports alongside CSV, JSON, and Annotated MP4 downloads.
+- **Persistence, Security & Recovery (`/src/server/`)**:
+  - `localStorageManager.ts` (configurable storage root outside `dist/`, disk telemetry, path confinement via `resolveConfinedPath`).
+  - `sqliteDb.ts` (migrations `v1`, `v2`, `v3`; transactional persistence; job crash recovery).
+  - `backupProvider.ts` & `backupManager.ts` (`LocalBackupProvider`, optional `S3CompatibleBackupProvider`, SHA-256 verification, pre-restore snapshot, disk reconciliation & thumbnail rebuild).
 
 ---
 
@@ -132,7 +149,12 @@ npm run build
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000` in your browser. See [LOCAL_FIRST_ARCHITECTURE.md](file:///./LOCAL_FIRST_ARCHITECTURE.md) for SQLite migrations, backup/restore procedures, and S3-compatible configuration details.
+Open `http://127.0.0.1:3000` in your browser:
+- **Video Library**: `http://127.0.0.1:3000/videos`
+- **Video Analysis & AI Summary**: `http://127.0.0.1:3000/video-analysis`
+- **Storage & Backup Dashboard**: `http://127.0.0.1:3000/system-health`
+
+For detailed migration, backup, and disaster-recovery procedures, see [LOCAL_FIRST_ARCHITECTURE.md](./LOCAL_FIRST_ARCHITECTURE.md).
 
 ---
 
