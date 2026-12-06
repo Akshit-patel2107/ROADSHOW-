@@ -14,16 +14,24 @@ import {
   MapPin,
   Menu,
   Shield,
-  Sparkles,
-  Upload,
   X,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { Button, Navbar } from '../components/ui';
+import {
+  CinematicHero,
+  GlassCard,
+  SceneBackground,
+  SceneTransition,
+} from '../components/scenes';
 import { TRANSITION_PRESETS } from '../tokens/motionTokens';
+import {
+  ensureGsapScrollTrigger,
+  prefersReducedMotionMedia,
+  SCROLL_TIMELINE_PRESETS,
+} from '../tokens/scrollTimelines';
 import highwayImg from '../assets/images/india_highway_road.jpg';
 import twoWheelersImg from '../assets/images/india_two_wheelers.jpg';
-import intersectionImg from '../assets/images/india_traffic_intersection.jpg';
 import cctvImg from '../assets/images/traffic_cctv_monitoring.jpg';
 import crosswalkImg from '../assets/images/india_pedestrian_crossing.jpg';
 import intersectionFrameImg from '../assets/images/indian_intersection_frame_1795600447709.jpg';
@@ -142,21 +150,42 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeLayerIdx, setActiveLayerIdx] = useState(2);
 
-  const heroRef = useRef<HTMLElement | null>(null);
+  const journeyRef = useRef<HTMLDivElement | null>(null);
+  const journeyBackdropRef = useRef<HTMLDivElement | null>(null);
   const explainerRef = useRef<HTMLElement | null>(null);
-
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  });
-  const heroScale = useTransform(heroScroll, [0, 1], [1.06, 1.0]);
-  const heroY = useTransform(heroScroll, [0, 1], [0, 56]);
 
   const { scrollYProgress: explainerScroll } = useScroll({
     target: explainerRef,
     offset: ['start 0.8', 'end 0.35'],
   });
   const layerSeparation = useTransform(explainerScroll, [0, 1], [0, 18]);
+
+  useEffect(() => {
+    if (prefersReducedMotion || prefersReducedMotionMedia()) return;
+    if (!journeyRef.current || !journeyBackdropRef.current) return;
+    if (window.innerWidth < 768) return;
+
+    const gsap = ensureGsapScrollTrigger();
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        journeyBackdropRef.current,
+        { scale: 1.07, x: -16 },
+        {
+          scale: 1.0,
+          x: 18,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: journeyRef.current,
+            start: SCROLL_TIMELINE_PRESETS.journeySection.start,
+            end: SCROLL_TIMELINE_PRESETS.journeySection.end,
+            scrub: SCROLL_TIMELINE_PRESETS.journeySection.scrub,
+          },
+        }
+      );
+    }, journeyRef);
+
+    return () => ctx.revert();
+  }, [prefersReducedMotion]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -181,16 +210,16 @@ export function LandingPage() {
   const activeLayer = PIPELINE_LAYERS[activeLayerIdx] || PIPELINE_LAYERS[0];
 
   return (
-    <div className="min-h-screen bg-[#F4F7F1] text-[#202822] flex flex-col">
-      {/* A. Floating Pill-Shaped Navbar */}
+    <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] flex flex-col">
+      {/* A. Bright Translucent Pill-Shaped Navbar */}
       <Navbar
         scrolled={scrolled}
         left={
           <a href="#" className="flex items-center gap-2.5 group rounded-full pr-1">
-            <span className="w-8 h-8 rounded-full bg-[#0F3D2E] flex items-center justify-center shadow-xs">
-              <Shield className="w-4 h-4 text-[#B6F03C]" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-full bg-[#398B78] flex items-center justify-center shadow-xs">
+              <Shield className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
             </span>
-            <span className="font-medium tracking-tight text-sm sm:text-base text-[#202822]">
+            <span className="font-semibold tracking-tight text-sm sm:text-base text-[#344B45]">
               ROADSHADOW
             </span>
           </a>
@@ -201,7 +230,7 @@ export function LandingPage() {
               <a
                 key={item.label}
                 href={item.href}
-                className="px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-[#727D73] hover:text-[#0F3D2E] hover:bg-[#E4ECE0]/70 transition-colors"
+                className="px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC] transition-colors"
               >
                 {item.label}
               </a>
@@ -211,11 +240,7 @@ export function LandingPage() {
         right={
           <div className="flex items-center gap-2">
             <div className="hidden sm:flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate('/login')}
-              >
+              <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
                 Sign In
               </Button>
               <Button
@@ -230,7 +255,7 @@ export function LandingPage() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="lg:hidden w-9 h-9 rounded-full border border-[#DCE5D9] bg-[#FFFFFF] flex items-center justify-center text-[#202822] shrink-0"
+              className="lg:hidden w-9 h-9 rounded-full border border-[#DCE5DC] bg-[#FFFFFF] flex items-center justify-center text-[#344B45] shrink-0"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -240,18 +265,18 @@ export function LandingPage() {
 
       {/* Mobile Dropdown Navigation Menu */}
       {mobileMenuOpen && (
-        <div className="fixed inset-x-4 top-20 z-50 lg:hidden rounded-[24px] bg-[#FFFFFF] border border-[#DCE5D9] shadow-xl p-4 space-y-2">
+        <div className="fixed inset-x-4 top-20 z-50 lg:hidden rounded-[22px] bg-[#FFFFFF] border border-[#DCE5DC] shadow-xl p-4 space-y-2">
           {navItems.map((item) => (
             <a
               key={item.label}
               href={item.href}
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-4 py-2.5 rounded-full text-sm font-medium text-[#202822] hover:bg-[#E4ECE0]/70"
+              className="block px-4 py-2.5 rounded-full text-sm font-medium text-[#344B45] hover:bg-[#EDF4EC]"
             >
               {item.label}
             </a>
           ))}
-          <div className="pt-2 border-t border-[#DCE5D9] flex gap-2">
+          <div className="pt-2 border-t border-[#DCE5DC] flex gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -278,109 +303,55 @@ export function LandingPage() {
         </div>
       )}
 
-      {/* B. Full-Bleed Urban Indian Road Intersection Hero */}
-      <section ref={heroRef} className="relative min-h-[92vh] w-full overflow-hidden bg-[#0F3D2E] flex items-end">
-        <motion.div
-          style={prefersReducedMotion ? undefined : { scale: heroScale, y: heroY }}
-          className="absolute inset-0"
-        >
-          <img
-            src={intersectionImg}
-            alt="Elevated urban Indian road intersection under traffic intelligence monitoring"
-            className="w-full h-full object-cover"
-          />
-          {/* Calibrated Deep Forest-Green Contrast Scrim */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0F3D2E] via-[#0F3D2E]/72 to-[#0F3D2E]/35" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F3D2E]/90 via-[#0F3D2E]/50 to-transparent" />
-        </motion.div>
+      {/* B. Sunlit Illustrated Countryside Hero */}
+      <CinematicHero
+        onExploreDemo={handleExploreRoadshadow}
+        onUploadFootage={() => navigate('/login', { state: { from: '/upload' } })}
+      />
 
-        {/* Subtle Telemetry Vector Overlay: Detection Boxes, Paths & Risk Zone */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1200 700"
-          className="hidden md:block absolute inset-0 w-full h-full pointer-events-none opacity-80"
-        >
-          {/* Surveillance grid & FOV */}
-          <path d="M 880 70 L 660 390 M 880 70 L 1090 360" stroke="#B6F03C" strokeOpacity="0.24" strokeDasharray="6 6" />
-          <circle cx="880" cy="70" r="8" fill="#B6F03C" fillOpacity="0.8" />
-          <text x="898" y="74" fill="#E4ECE0" fontSize="11" fontFamily="JetBrains Mono, monospace">
-            OPTICAL SENSOR · INTERSECTION CORRIDOR
-          </text>
-
-          {/* Subtle curved tracking paths */}
-          <path d="M 520 560 Q 700 410 885 365" stroke="#B6F03C" strokeWidth="2" fill="none" className="rs-svg-flow" />
-          <path d="M 1030 490 Q 860 440 720 420" stroke="#A9BDA8" strokeWidth="1.75" fill="none" strokeDasharray="6 6" />
-
-          {/* Subtle risk zone contour */}
-          <ellipse cx="780" cy="405" rx="92" ry="44" fill="#B6F03C" fillOpacity="0.08" stroke="#B6F03C" strokeOpacity="0.4" strokeDasharray="4 4" />
-
-          {/* Subtle detection boundary overlays */}
-          <g transform="translate(650, 392)">
-            <rect x="0" y="0" width="96" height="54" rx="8" fill="none" stroke="#B6F03C" strokeWidth="1.5" />
-            <text x="0" y="-8" fill="#B6F03C" fontSize="11" fontFamily="JetBrains Mono, monospace">
-              TRK-014 car · 91%
-            </text>
-          </g>
-          <g transform="translate(815, 345)">
-            <rect x="0" y="0" width="70" height="44" rx="8" fill="none" stroke="#E4ECE0" strokeWidth="1.5" />
-            <text x="0" y="-8" fill="#E4ECE0" fontSize="11" fontFamily="JetBrains Mono, monospace">
-              TRK-022 moto
-            </text>
-          </g>
-        </svg>
-
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-32 pb-16 sm:pb-24">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={TRANSITION_PRESETS.hero}
-            className="max-w-3xl space-y-6"
+      {/* B2. Journey Scene — View from Inside the Sunlit Bus Window */}
+      <section ref={journeyRef} className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 w-full">
+        <SceneTransition>
+          <SceneBackground
+            scene="journey"
+            sceneRefs={{ backdrop: journeyBackdropRef }}
+            className="rounded-[24px] border border-[#DCE5DC] shadow-[0_14px_34px_-14px_rgba(52,75,69,0.14)] min-h-[360px] sm:min-h-[420px] flex items-center"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFFFF]/12 border border-[#A9BDA8]/35 text-[11px] font-medium uppercase tracking-[0.12em] text-[#E4ECE0]">
-              <Sparkles className="w-3.5 h-3.5 text-[#B6F03C]" />
-              <span>ROADSHADOW 2.0 · Team ADIT</span>
+            <div className="p-6 sm:p-10 lg:p-12 w-full">
+              <GlassCard tone="elevated" padding="lg" className="max-w-xl space-y-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
+                  Every Corridor Journey Matters
+                </p>
+                <h2 className="text-[28px] sm:text-[36px] font-medium tracking-tight text-[#344B45] leading-[1.15]">
+                  Peaceful roads begin with early conflict foresight.
+                </h2>
+                <p className="text-sm sm:text-[15px] text-[#52645C] leading-relaxed">
+                  From quiet countryside lanes to busy urban corridors, ROADSHADOW transforms roadside camera streams into measurable Time-to-Collision, Post-Encroachment Time, and engineering actions.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                  <span className="px-3 py-1 rounded-full bg-[#EDF6F3] border border-[#B9D9CC] text-[#2B6C5D] font-medium">
+                    Safe: Smooth Flow
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-[#FEF9EC] border border-[#F2DC9F] text-[#7A5810] font-medium">
+                    Warning: Early Convergence
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-[#FDF0EE] border border-[#ECB8AF] text-[#8D3326] font-medium">
+                    High Risk: Tight TTC
+                  </span>
+                </div>
+              </GlassCard>
             </div>
-
-            <h1 className="text-[46px] sm:text-[64px] lg:text-[72px] font-light tracking-[-0.03em] text-[#FFFFFF] leading-[1.03]">
-              SEE THE RISK.
-              <br />
-              BEFORE THE CRASH.
-            </h1>
-
-            <p className="text-base sm:text-xl text-[#E4ECE0]/90 font-light max-w-xl leading-relaxed">
-              Turn ordinary traffic camera footage into intelligent road safety insights.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleExploreRoadshadow}
-                rightIcon={<ArrowRight className="w-4 h-4" />}
-              >
-                EXPLORE ROADSHADOW
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => navigate('/login', { state: { from: '/upload' } })}
-                leftIcon={<Upload className="w-4 h-4 text-[#0F3D2E]" />}
-                className="bg-[#FFFFFF]/95"
-              >
-                Upload Corridor Video
-              </Button>
-            </div>
-          </motion.div>
-        </div>
+          </SceneBackground>
+        </SceneTransition>
       </section>
 
       {/* C. Five Visual Scroll Storytelling Chapters */}
-      <section id="platform" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28 space-y-24 sm:space-y-32">
+      <section id="platform" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-24 space-y-20 sm:space-y-28">
         <div className="max-w-2xl space-y-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
             Platform Architecture
           </p>
-          <h2 className="text-[34px] sm:text-[46px] font-light tracking-tight text-[#202822] leading-[1.12]">
+          <h2 className="text-[32px] sm:text-[44px] font-medium tracking-tight text-[#344B45] leading-[1.14]">
             From raw CCTV frames to defensible road-safety interventions.
           </h2>
         </div>
@@ -390,35 +361,35 @@ export function LandingPage() {
           return (
             <motion.article
               key={ch.headline}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
+              viewport={{ once: true, amount: 0.18 }}
               transition={TRANSITION_PRESETS.reveal}
               className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center"
             >
               <div className={`lg:col-span-5 space-y-4 ${reverse ? 'lg:order-2' : ''}`}>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                   {ch.eyebrow}
                 </p>
-                <h3 className="text-[32px] sm:text-[42px] font-light tracking-tight text-[#202822] leading-[1.08]">
+                <h3 className="text-[30px] sm:text-[40px] font-medium tracking-tight text-[#344B45] leading-[1.1]">
                   {ch.headline}
                 </h3>
-                <div className="space-y-1.5 text-[15px] text-[#727D73] leading-relaxed">
+                <div className="space-y-1.5 text-[15px] text-[#52645C] leading-relaxed">
                   <p>{ch.line1}</p>
                   <p>{ch.line2}</p>
                 </div>
               </div>
 
               <div className={`lg:col-span-7 ${reverse ? 'lg:order-1' : ''}`}>
-                <div className="rounded-[28px] bg-[#FFFFFF] border border-[#DCE5D9] p-3 shadow-[0_10px_30px_-14px_rgba(15,61,46,0.1)]">
-                  <div className="relative aspect-[16/10] rounded-[22px] overflow-hidden bg-[#E4ECE0]">
-                    <img src={ch.image} alt={ch.alt} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0F3D2E]/80 via-transparent to-transparent" />
+                <div className="rounded-[24px] bg-[#FFFFFF] border border-[#DCE5DC] p-3 shadow-[0_10px_28px_-14px_rgba(52,75,69,0.1)]">
+                  <div className="relative aspect-[16/10] rounded-[18px] overflow-hidden bg-[#EDF4EC]">
+                    <img src={ch.image} alt={ch.alt} loading="lazy" className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#344B45]/45 via-transparent to-transparent" />
                     <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-3 py-1 rounded-full bg-[#FFFFFF]/92 text-[#0F3D2E] text-xs font-medium">
+                      <span className="px-3 py-1 rounded-full bg-[#FFFFFF]/95 text-[#344B45] border border-[#DCE5DC] text-xs font-medium shadow-xs">
                         {ch.overlayTag}
                       </span>
-                      <span className="px-3 py-1 rounded-full bg-[#0F3D2E]/90 text-[#B6F03C] font-mono text-[11px]">
+                      <span className="px-3 py-1 rounded-full bg-[#EDF4EC]/95 border border-[#B9D9CC] text-[#398B78] font-mono text-[11px] font-medium shadow-xs">
                         {ch.overlayBadge}
                       </span>
                     </div>
@@ -434,25 +405,25 @@ export function LandingPage() {
       <section
         id="technology"
         ref={explainerRef}
-        className="border-y border-[#DCE5D9] bg-[#E4ECE0]/55 py-20 sm:py-28"
+        className="border-y border-[#DCE5DC] bg-[#EDF4EC] py-20 sm:py-24"
       >
         <div className="max-w-6xl mx-auto px-5 sm:px-8 space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                 Exploded System Architecture
               </p>
-              <h2 className="text-[34px] sm:text-[46px] font-light tracking-tight text-[#202822] leading-[1.12]">
+              <h2 className="text-[32px] sm:text-[44px] font-medium tracking-tight text-[#344B45] leading-[1.14]">
                 Six synchronized layers turning pixels into insight.
               </h2>
             </div>
-            <p className="text-sm text-[#727D73] max-w-sm leading-relaxed">
+            <p className="text-sm text-[#52645C] max-w-sm leading-relaxed">
               Select any layer below to inspect its exact role inside ROADSHADOW&apos;s local YOLOv8, ByteTrack, and TTC/PET pipeline.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Layered Exploded Stack */}
+            {/* Light Layered Stack */}
             <div className="lg:col-span-7 space-y-2.5">
               {PIPELINE_LAYERS.map((layer, index) => {
                 const Icon = layer.icon;
@@ -465,71 +436,70 @@ export function LandingPage() {
                     style={
                       prefersReducedMotion
                         ? undefined
-                        : { marginBottom: index === activeLayerIdx ? '14px' : undefined, y: layerSeparation }
+                        : { marginBottom: index === activeLayerIdx ? '12px' : undefined, y: layerSeparation }
                     }
-                    className={`w-full text-left rounded-[22px] border px-5 py-4 transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer ${
+                    className={`w-full text-left rounded-[20px] border px-5 py-4 transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer ${
                       isActive
-                        ? 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FFFFFF] shadow-[0_16px_32px_-12px_rgba(15,61,46,0.3)] scale-[1.01]'
-                        : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#202822] hover:border-[#A9BDA8]'
+                        ? 'bg-[#FFFFFF] border-[#398B78] ring-2 ring-[#B9D9CC] text-[#344B45] shadow-[0_14px_30px_-12px_rgba(57,139,120,0.2)]'
+                        : 'bg-[#FFFFFF]/88 border-[#DCE5DC] text-[#344B45] hover:border-[#B9D9CC] hover:bg-[#FFFFFF]'
                     }`}
                   >
                     <div className="flex items-center gap-4 min-w-0">
                       <span
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                           isActive
-                            ? 'bg-[#B6F03C] text-[#0F3D2E]'
-                            : 'bg-[#E4ECE0] text-[#0F3D2E]'
+                            ? 'bg-[#398B78] text-[#FFFFFF]'
+                            : 'bg-[#DCEBDD] text-[#344B45]'
                         }`}
                       >
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className={`text-[10px] font-mono uppercase tracking-[0.12em] ${isActive ? 'text-[#B6F03C]' : 'text-[#527B61]'}`}>
+                        <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                           Layer 0{layer.id}
                         </p>
-                        <h3 className={`text-base font-medium ${isActive ? 'text-[#FFFFFF]' : 'text-[#202822]'}`}>
-                          {layer.title}
-                        </h3>
-                        <p className={`text-xs truncate ${isActive ? 'text-[#E4ECE0]/85' : 'text-[#727D73]'}`}>
-                          {layer.short}
-                        </p>
+                        <h3 className="text-base font-medium text-[#344B45]">{layer.title}</h3>
+                        <p className="text-xs truncate text-[#52645C]">{layer.short}</p>
                       </div>
                     </div>
-                    <span className={`hidden sm:inline-block px-3 py-1 rounded-full text-[11px] font-mono shrink-0 ${isActive ? 'bg-[#FFFFFF]/12 text-[#E4ECE0]' : 'bg-[#F4F7F1] text-[#727D73]'}`}>
-                      Inspect
+                    <span
+                      className={`hidden sm:inline-block px-3 py-1 rounded-full text-[11px] font-mono shrink-0 ${
+                        isActive ? 'bg-[#E9B94D] text-[#263833] font-semibold' : 'bg-[#F5F8F2] text-[#52645C]'
+                      }`}
+                    >
+                      {isActive ? 'Active' : 'Inspect'}
                     </span>
                   </motion.button>
                 );
               })}
             </div>
 
-            {/* Active Layer Callout & Connected Preview */}
+            {/* Active Layer Callout Card */}
             <div className="lg:col-span-5 lg:sticky lg:top-24">
-              <div className="rounded-[28px] bg-[#FFFFFF] border border-[#DCE5D9] p-6 sm:p-8 shadow-[0_14px_32px_-12px_rgba(15,61,46,0.1)] space-y-5">
+              <div className="rounded-[24px] bg-[#FFFFFF] border border-[#DCE5DC] p-6 sm:p-8 shadow-[0_14px_32px_-12px_rgba(52,75,69,0.1)] space-y-5">
                 <div className="flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full bg-[#E4ECE0] text-[#0F3D2E] text-xs font-mono">
+                  <span className="px-3 py-1 rounded-full bg-[#DCEBDD] text-[#344B45] text-xs font-mono font-medium">
                     Layer 0{activeLayer.id} / 06
                   </span>
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#B6F03C] ring-4 ring-[#B6F03C]/25" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#398B78] ring-4 ring-[#B9D9CC]" />
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-2xl font-normal tracking-tight text-[#202822]">
+                  <h3 className="text-2xl font-medium tracking-tight text-[#344B45]">
                     {activeLayer.title}
                   </h3>
-                  <p className="text-sm text-[#727D73] leading-relaxed">{activeLayer.detail}</p>
+                  <p className="text-sm text-[#52645C] leading-relaxed">{activeLayer.detail}</p>
                 </div>
 
-                <div className="p-4 rounded-[18px] bg-[#F4F7F1] border border-[#DCE5D9]">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+                <div className="p-4 rounded-[16px] bg-[#EDF4EC] border border-[#DCE5DC]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                     Verified System Capability
                   </p>
-                  <p className="text-xs font-mono text-[#202822] mt-1">{activeLayer.spec}</p>
+                  <p className="text-xs font-mono text-[#344B45] mt-1">{activeLayer.spec}</p>
                 </div>
 
-                {/* Synchronized Layer Navigation Tabs */}
-                <div className="pt-2 border-t border-[#DCE5D9]">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#727D73] mb-2.5">
+                <div className="pt-2 border-t border-[#DCE5DC]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#52645C] mb-2.5">
                     Pipeline Layer Selector
                   </p>
                   <div className="grid grid-cols-6 gap-1.5">
@@ -540,8 +510,8 @@ export function LandingPage() {
                         onClick={() => setActiveLayerIdx(idx)}
                         className={`h-8 rounded-full text-xs font-mono transition-colors cursor-pointer ${
                           idx === activeLayerIdx
-                            ? 'bg-[#0F3D2E] text-[#B6F03C]'
-                            : 'bg-[#F4F7F1] hover:bg-[#E4ECE0] text-[#727D73]'
+                            ? 'bg-[#398B78] text-[#FFFFFF] font-semibold'
+                            : 'bg-[#F5F8F2] hover:bg-[#DCEBDD] text-[#52645C]'
                         }`}
                       >
                         0{l.id}
@@ -555,44 +525,43 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* E. Product Showcase — Two Solution Cards (No Fake Pricing) */}
-      <section id="solutions" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28 space-y-12">
+      {/* E. Product Showcase — Two Solution Cards */}
+      <section id="solutions" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-24 space-y-12">
         <div className="max-w-2xl space-y-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
             Platform Modules
           </p>
-          <h2 className="text-[34px] sm:text-[46px] font-light tracking-tight text-[#202822] leading-[1.12]">
+          <h2 className="text-[32px] sm:text-[44px] font-medium tracking-tight text-[#344B45] leading-[1.14]">
             Two integrated pillars for city traffic teams.
           </h2>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-          {/* Card 1: TRAFFIC INTELLIGENCE */}
-          <div className="rounded-[28px] bg-[#FFFFFF] border border-[#DCE5D9] p-7 sm:p-8 flex flex-col justify-between space-y-6 shadow-[0_6px_24px_-12px_rgba(15,61,46,0.08)]">
+          <div className="rounded-[24px] bg-[#FFFFFF] border border-[#DCE5DC] p-7 sm:p-8 flex flex-col justify-between space-y-6 shadow-[0_8px_24px_-12px_rgba(52,75,69,0.08)]">
             <div className="space-y-5">
-              <div className="aspect-[16/9] rounded-[20px] overflow-hidden border border-[#DCE5D9] relative bg-[#E4ECE0]">
-                <img src={highwayImg} alt="Highway traffic computer vision analysis" className="w-full h-full object-cover" />
-                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#0F3D2E]/90 text-[#B6F03C] text-[11px] font-mono">
+              <div className="aspect-[16/9] rounded-[18px] overflow-hidden border border-[#DCE5DC] relative bg-[#EDF4EC]">
+                <img src={highwayImg} alt="Highway traffic computer vision analysis" loading="lazy" className="w-full h-full object-cover" />
+                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#FFFFFF]/95 border border-[#DCE5DC] text-[#398B78] text-[11px] font-mono font-medium">
                   CV ENGINE · YOLOv8 + ByteTrack
                 </span>
               </div>
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                   Module 01
                 </p>
-                <h3 className="text-2xl font-normal text-[#202822] mt-1">TRAFFIC INTELLIGENCE</h3>
-                <p className="text-sm text-[#727D73] mt-2 leading-relaxed">
+                <h3 className="text-2xl font-medium text-[#344B45] mt-1">TRAFFIC INTELLIGENCE</h3>
+                <p className="text-sm text-[#52645C] mt-2 leading-relaxed">
                   Local video ingestion, monotonic VFR normalization, multi-class YOLOv8 detection, ByteTrack object persistence, and annotated MP4 rendering.
                 </p>
               </div>
-              <ul className="space-y-2.5 text-sm text-[#202822]">
+              <ul className="space-y-2.5 text-sm text-[#344B45]">
                 {[
                   'Supports MP4, MOV, WebM & AVI feeds locally',
                   'Tracks cars, motorcycles, buses, trucks, bicycles & pedestrians',
                   'Annotated video + full timestamped trajectory export',
                 ].map((spec) => (
                   <li key={spec} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#527B61] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-[#398B78] shrink-0 mt-0.5" />
                     <span>{spec}</span>
                   </li>
                 ))}
@@ -605,32 +574,31 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Card 2: ROAD SAFETY INSIGHTS */}
-          <div className="rounded-[28px] bg-[#FFFFFF] border border-[#DCE5D9] p-7 sm:p-8 flex flex-col justify-between space-y-6 shadow-[0_6px_24px_-12px_rgba(15,61,46,0.08)]">
+          <div className="rounded-[24px] bg-[#FFFFFF] border border-[#DCE5DC] p-7 sm:p-8 flex flex-col justify-between space-y-6 shadow-[0_8px_24px_-12px_rgba(52,75,69,0.08)]">
             <div className="space-y-5">
-              <div className="aspect-[16/9] rounded-[20px] overflow-hidden border border-[#DCE5D9] relative bg-[#E4ECE0]">
-                <img src={crosswalkImg} alt="Intersection risk mapping and conflict reporting" className="w-full h-full object-cover" />
-                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#0F3D2E]/90 text-[#E4ECE0] text-[11px] font-mono">
+              <div className="aspect-[16/9] rounded-[18px] overflow-hidden border border-[#DCE5DC] relative bg-[#EDF4EC]">
+                <img src={crosswalkImg} alt="Intersection risk mapping and conflict reporting" loading="lazy" className="w-full h-full object-cover" />
+                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#FFFFFF]/95 border border-[#DCE5DC] text-[#398B78] text-[11px] font-mono font-medium">
                   SAFETY ENGINE · TTC / PET / RISK MAP
                 </span>
               </div>
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
                   Module 02
                 </p>
-                <h3 className="text-2xl font-normal text-[#202822] mt-1">ROAD SAFETY INSIGHTS</h3>
-                <p className="text-sm text-[#727D73] mt-2 leading-relaxed">
+                <h3 className="text-2xl font-medium text-[#344B45] mt-1">ROAD SAFETY INSIGHTS</h3>
+                <p className="text-sm text-[#52645C] mt-2 leading-relaxed">
                   Conflict interaction detection, 4-point ground homography calibration, spatial geo risk heatmaps, Digital Twin scenario simulations, and PDF reports.
                 </p>
               </div>
-              <ul className="space-y-2.5 text-sm text-[#202822]">
+              <ul className="space-y-2.5 text-sm text-[#344B45]">
                 {[
                   'Provisional 0–100 severity scoring separate from crash probability',
                   'Human-in-the-loop analyst validation with evidence screenshots',
                   'SQLite WAL archive + SHA-256 verified backups & PDF safety reports',
                 ].map((spec) => (
                   <li key={spec} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#527B61] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-[#398B78] shrink-0 mt-0.5" />
                     <span>{spec}</span>
                   </li>
                 ))}
@@ -645,75 +613,64 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* F. Full-Width Deep Forest-Green Closing CTA Band */}
-      <section id="about" className="relative overflow-hidden bg-[#0F3D2E] text-[#FFFFFF]">
-        {/* Subtle Intersection Line-Art SVG Background */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 420"
-          className="absolute inset-0 w-full h-full opacity-15 pointer-events-none"
-        >
-          <path d="M 0 210 L 1440 210 M 720 0 L 720 420" stroke="#A9BDA8" strokeWidth="2" />
-          <path d="M 520 0 C 520 140, 620 180, 720 210 C 820 240, 920 280, 920 420" stroke="#B6F03C" strokeWidth="1.5" fill="none" strokeDasharray="8 8" />
-          <circle cx="720" cy="210" r="110" stroke="#A9BDA8" strokeWidth="1.2" fill="none" />
-          <circle cx="720" cy="210" r="190" stroke="#527B61" strokeWidth="1" fill="none" />
-        </svg>
-
-        <div className="relative z-10 max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-28 text-center space-y-6">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#B6F03C]">
-            IIT Bombay I-Hack Final · Local-First Intelligence
-          </p>
-          <h2 className="text-[36px] sm:text-[54px] font-light tracking-tight text-[#FFFFFF] leading-[1.08]">
-            SEE THE ROAD DIFFERENTLY.
-          </h2>
-          <p className="text-base sm:text-lg text-[#E4ECE0]/90 font-light max-w-xl mx-auto leading-relaxed">
-            Turn traffic footage into meaningful road safety intelligence.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={handleExploreRoadshadow}
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-            >
-              EXPLORE ROADSHADOW
-            </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => navigate('/login')}
-              className="bg-transparent text-[#FFFFFF] border-[#A9BDA8]/50 hover:bg-[#FFFFFF]/10"
-            >
-              Sign In to Workspace
-            </Button>
-          </div>
-        </div>
-
-        {/* Premium Minimal Editorial Footer */}
-        <footer className="relative z-10 border-t border-[#527B61]/35">
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#A9BDA8]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-full bg-[#B6F03C] flex items-center justify-center">
-                <Shield className="w-3.5 h-3.5 text-[#0F3D2E]" aria-hidden="true" />
-              </span>
-              <span className="font-medium text-[#FFFFFF]">ROADSHADOW 2.0</span>
-              <span>· TEAM ADIT</span>
-            </div>
-            <div className="flex items-center gap-6">
-              <a href="#platform" className="hover:text-[#FFFFFF] transition-colors">Platform</a>
-              <a href="#technology" className="hover:text-[#FFFFFF] transition-colors">Technology</a>
-              <a href="#solutions" className="hover:text-[#FFFFFF] transition-colors">Solutions</a>
-              <button type="button" onClick={() => navigate('/login')} className="hover:text-[#FFFFFF] transition-colors cursor-pointer">
-                Sign In
-              </button>
-            </div>
-            <p className="text-[11px] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#B6F03C]" />
-              <span>Local SQLite WAL · YOLOv8n + ByteTrack</span>
-              <Cpu className="w-3.5 h-3.5 text-[#A9BDA8] ml-1" />
+      {/* F. Bright Warm Sunset Countryside Closing CTA & Minimal Light Footer */}
+      <section id="about" className="relative">
+        <SceneBackground scene="footer" className="text-[#344B45]">
+          <div className="relative z-10 max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24 text-center space-y-6">
+            <span className="inline-flex px-3.5 py-1 rounded-full bg-[#FFFFFF]/90 border border-[#DCE5DC] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#398B78]">
+              IIT Bombay I-Hack Final · Local-First Intelligence
+            </span>
+            <h2 className="text-[36px] sm:text-[52px] font-medium tracking-tight text-[#344B45] leading-[1.08]">
+              SEE THE ROAD DIFFERENTLY.
+            </h2>
+            <p className="text-base sm:text-lg text-[#52645C] font-normal max-w-xl mx-auto leading-relaxed">
+              Turn traffic footage into meaningful road safety intelligence.
             </p>
+            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleExploreRoadshadow}
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Explore ROADSHADOW
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => navigate('/login')}
+                className="border-[#B9D9CC]"
+              >
+                Sign In to Workspace
+              </Button>
+            </div>
           </div>
-        </footer>
+
+          <footer className="relative z-10 border-t border-[#DCE5DC] bg-[#FFFFFF]/90 backdrop-blur-md">
+            <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#52645C]">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[#398B78] flex items-center justify-center">
+                  <Shield className="w-3.5 h-3.5 text-[#FFFFFF]" aria-hidden="true" />
+                </span>
+                <span className="font-semibold text-[#344B45]">ROADSHADOW 2.0</span>
+                <span>· TEAM ADIT</span>
+              </div>
+              <div className="flex items-center gap-6">
+                <a href="#platform" className="hover:text-[#344B45] transition-colors">Platform</a>
+                <a href="#technology" className="hover:text-[#344B45] transition-colors">Technology</a>
+                <a href="#solutions" className="hover:text-[#344B45] transition-colors">Solutions</a>
+                <button type="button" onClick={() => navigate('/login')} className="hover:text-[#344B45] transition-colors cursor-pointer">
+                  Sign In
+                </button>
+              </div>
+              <p className="text-[11px] flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#398B78]" />
+                <span>Local SQLite WAL · YOLOv8n + ByteTrack</span>
+                <Cpu className="w-3.5 h-3.5 text-[#52645C] ml-1" />
+              </p>
+            </div>
+          </footer>
+        </SceneBackground>
       </section>
     </div>
   );

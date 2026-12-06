@@ -45,12 +45,12 @@ function RoadshadowAppContent() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F7F1] text-[#202822] flex flex-col items-center justify-center p-6">
-        <div className="w-11 h-11 rounded-full bg-[#0F3D2E] flex items-center justify-center mb-4 shadow-sm">
-          <Shield className="w-5 h-5 text-[#B6F03C]" aria-hidden="true" />
+      <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] flex flex-col items-center justify-center p-6">
+        <div className="w-11 h-11 rounded-full bg-[#398B78] flex items-center justify-center mb-4 shadow-sm">
+          <Shield className="w-5 h-5 text-[#FFFFFF]" aria-hidden="true" />
         </div>
-        <p className="text-sm font-medium text-[#202822]">Initializing ROADSHADOW 2.0 Workspace</p>
-        <p className="text-xs text-[#727D73] mt-1">Restoring workspace authentication and SQLite intelligence store...</p>
+        <p className="text-sm font-medium text-[#344B45]">Initializing ROADSHADOW 2.0 Workspace</p>
+        <p className="text-xs text-[#52645C] mt-1">Restoring workspace authentication and SQLite intelligence store...</p>
       </div>
     );
   }
@@ -110,13 +110,13 @@ function RoadshadowAppContent() {
         {needsEmailVerification && (
           <div
             role="alert"
-            className="mb-6 p-4 rounded-[20px] bg-[#FFFFFF] border border-[#EDD89E] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="mb-6 p-4 rounded-[20px] bg-[#FFFFFF] border border-[#F2DC9F] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-[#C68A12] shrink-0 mt-0.5" aria-hidden="true" />
+              <AlertTriangle className="w-5 h-5 text-[#E9B94D] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="text-sm">
-                <p className="font-medium text-[#202822]">Email Verification Required for Cloud Firestore Access</p>
-                <p className="text-xs text-[#727D73] mt-0.5">
+                <p className="font-medium text-[#344B45]">Email Verification Required for Cloud Workspace Access</p>
+                <p className="text-xs text-[#52645C] mt-0.5">
                   Please verify your email address and reload this page to read or write production safety records, or switch to Demonstration Mode to evaluate immediately.
                 </p>
               </div>
@@ -125,21 +125,21 @@ function RoadshadowAppContent() {
               <button
                 type="button"
                 onClick={() => void refreshVerificationStatus()}
-                className="px-4 py-1.5 text-xs font-medium bg-[#0F3D2E] hover:bg-[#16523F] text-white rounded-full cursor-pointer"
+                className="px-4 py-1.5 text-xs font-medium bg-[#398B78] hover:bg-[#2F7565] text-white rounded-full cursor-pointer"
               >
                 I Verified — Refresh
               </button>
               <button
                 type="button"
                 onClick={() => void handleResendVerification()}
-                className="px-4 py-1.5 text-xs font-medium bg-[#E4ECE0] hover:bg-[#D7E3D2] text-[#202822] border border-[#DCE5D9] rounded-full cursor-pointer"
+                className="px-4 py-1.5 text-xs font-medium bg-[#EDF4EC] hover:bg-[#DCEBDD] text-[#344B45] border border-[#DCE5DC] rounded-full cursor-pointer"
               >
                 Resend Link
               </button>
               <button
                 type="button"
                 onClick={() => enterDemoMode('ADMINISTRATOR')}
-                className="px-4 py-1.5 text-xs font-medium bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] rounded-full cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#E9B94D] hover:bg-[#DBA738] text-[#263833] rounded-full cursor-pointer"
               >
                 Open Demo Mode
               </button>

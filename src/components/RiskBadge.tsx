@@ -6,28 +6,28 @@ const RISK_META: Record<
   { colorClass: string; pillClass: string; Icon: typeof AlertOctagon; label: string }
 > = {
   Critical: {
-    colorClass: 'text-[#D64545]',
-    pillClass: 'bg-[#FDF0F0] text-[#A82727] border-[#F3C4C4]',
+    colorClass: 'text-[#D97868]',
+    pillClass: 'bg-[#FDF0EE] text-[#8D3326] border-[#ECB8AF]',
     Icon: AlertOctagon,
     label: 'Critical risk',
   },
   High: {
-    colorClass: 'text-[#D96B27]',
-    pillClass: 'bg-[#FDF3EC] text-[#A74B12] border-[#F3D2BA]',
+    colorClass: 'text-[#D97868]',
+    pillClass: 'bg-[#FDF4F1] text-[#9B4132] border-[#F2CFC7]',
     Icon: AlertTriangle,
     label: 'High risk',
   },
   Medium: {
-    colorClass: 'text-[#C68A12]',
-    pillClass: 'bg-[#FCF7E8] text-[#8E6108] border-[#EDD89E]',
+    colorClass: 'text-[#7A5810]',
+    pillClass: 'bg-[#FEF9EC] text-[#7A5810] border-[#F2DC9F]',
     Icon: Info,
-    label: 'Medium risk',
+    label: 'Warning risk',
   },
   Low: {
-    colorClass: 'text-[#237A4B]',
-    pillClass: 'bg-[#ECF6EF] text-[#1D643D] border-[#BEDCC8]',
+    colorClass: 'text-[#398B78]',
+    pillClass: 'bg-[#EDF6F3] text-[#2B6C5D] border-[#B9D9CC]',
     Icon: ShieldCheck,
-    label: 'Low risk',
+    label: 'Safe · Low risk',
   },
 };
 
@@ -58,12 +58,12 @@ export function RiskIndicator({
 export function getRiskColorHex(category: RiskCategory): string {
   switch (category) {
     case 'Critical':
-      return '#D64545';
+      return '#D97868';
     case 'High':
-      return '#D96B27';
+      return '#D97868';
     case 'Medium':
-      return '#C68A12';
+      return '#E9B94D';
     case 'Low':
-      return '#237A4B';
+      return '#398B78';
   }
 }

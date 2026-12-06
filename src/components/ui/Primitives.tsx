@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 /* ---------------- Button ---------------- */
-export type ButtonVariant = 'primary' | 'forest' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'forest' | 'glassDark' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -25,15 +25,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] font-medium border border-[#9FD72C] shadow-[0_2px_10px_-2px_rgba(15,61,46,0.16)]',
+    'bg-[#E9B94D] hover:bg-[#DBA738] text-[#263833] font-semibold border border-[#CFA032] shadow-[0_4px_14px_-4px_rgba(52,75,69,0.22)] hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-5px_rgba(52,75,69,0.24)]',
   forest:
-    'bg-[#0F3D2E] hover:bg-[#16523F] text-[#FFFFFF] font-medium border border-[#0F3D2E] shadow-xs',
+    'bg-[#398B78] hover:bg-[#2F7565] text-[#FFFFFF] font-medium border border-[#327B6A] shadow-xs hover:-translate-y-0.5 hover:shadow-[0_6px_16px_-4px_rgba(57,139,120,0.28)]',
+  glassDark:
+    'bg-[#FFFFFF]/90 hover:bg-[#EDF4EC] text-[#344B45] font-medium border border-[#B9D9CC] backdrop-blur-md shadow-xs hover:-translate-y-0.5',
   secondary:
-    'bg-[#FFFFFF] hover:bg-[#E4ECE0]/70 text-[#202822] font-medium border border-[#DCE5D9]',
+    'bg-[#FFFFFF] hover:bg-[#EDF4EC] text-[#344B45] font-medium border border-[#DCE5DC]',
   ghost:
-    'bg-transparent hover:bg-[#E4ECE0]/60 text-[#202822] font-medium border border-transparent',
+    'bg-transparent hover:bg-[#DCEBDD]/70 text-[#344B45] font-medium border border-transparent',
   danger:
-    'bg-[#FDF0F0] hover:bg-[#F9DADA] text-[#B92D2D] font-medium border border-[#F3C4C4]',
+    'bg-[#FDF0EE] hover:bg-[#F9DFDA] text-[#8D3326] font-medium border border-[#F2CBC4]',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -80,16 +82,17 @@ export function Button({
 
 /* ---------------- Card ---------------- */
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  tone?: 'white' | 'sage' | 'forest' | 'dark';
+  tone?: 'white' | 'glass' | 'sage' | 'forest' | 'dark';
   padding?: 'none' | 'sm' | 'md' | 'lg';
   interactive?: boolean;
 }
 
 const CARD_TONES: Record<NonNullable<CardProps['tone']>, string> = {
-  white: 'bg-[#FFFFFF] border-[#DCE5D9] text-[#202822]',
-  sage: 'bg-[#E4ECE0]/70 border-[#DCE5D9] text-[#202822]',
-  forest: 'bg-[#0F3D2E] border-[#1A4E3C] text-[#FFFFFF]',
-  dark: 'bg-[#0B1712] border-[#1B3328] text-[#F4F7F1]',
+  white: 'bg-[#FFFFFF] border-[#DCE5DC] text-[#344B45]',
+  glass: 'bg-[#FFFFFF]/88 backdrop-blur-[14px] border-[#DCE5DC] text-[#344B45]',
+  sage: 'bg-[#EDF4EC] border-[#DCE5DC] text-[#344B45]',
+  forest: 'bg-[#EDF4EC] border-[#B9D9CC] text-[#344B45]',
+  dark: 'bg-[#263833] border-[#344B45] text-[#F5F8F2]',
 };
 
 const CARD_PADDINGS: Record<NonNullable<CardProps['padding']>, string> = {
@@ -109,9 +112,9 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-[24px] border shadow-[0_2px_10px_-2px_rgba(15,61,46,0.04)] ${CARD_TONES[tone]} ${CARD_PADDINGS[padding]} ${
+      className={`rounded-[20px] sm:rounded-[22px] border shadow-[0_4px_18px_-6px_rgba(52,75,69,0.08)] ${CARD_TONES[tone]} ${CARD_PADDINGS[padding]} ${
         interactive
-          ? 'transition-all duration-200 hover:border-[#A9BDA8] hover:shadow-[0_12px_28px_-8px_rgba(15,61,46,0.09)]'
+          ? 'transition-all duration-[250ms] hover:-translate-y-0.5 hover:border-[#B9D9CC] hover:shadow-[0_12px_28px_-10px_rgba(57,139,120,0.16)]'
           : ''
       } ${className}`}
       {...rest}
@@ -135,12 +138,12 @@ export interface StatCardProps {
 }
 
 const STAT_TONE_BAR: Record<SemanticTone, string> = {
-  critical: 'bg-[#D64545]',
-  high: 'bg-[#D96B27]',
-  medium: 'bg-[#C68A12]',
-  low: 'bg-[#237A4B]',
-  forest: 'bg-[#0F3D2E]',
-  neutral: 'bg-[#527B61]',
+  critical: 'bg-[#D97868]',
+  high: 'bg-[#D97868]',
+  medium: 'bg-[#E9B94D]',
+  low: 'bg-[#398B78]',
+  forest: 'bg-[#398B78]',
+  neutral: 'bg-[#52645C]',
 };
 
 export function StatCard({
@@ -180,25 +183,25 @@ export function StatCard({
   }, [numericVal, animateCount]);
 
   const content = (
-    <div className="rounded-[22px] bg-[#FFFFFF] border border-[#DCE5D9] p-5 shadow-[0_2px_10px_-2px_rgba(15,61,46,0.04)] transition-all duration-200 hover:border-[#A9BDA8] flex flex-col justify-between h-full">
+    <div className="rounded-[20px] bg-[#FFFFFF] border border-[#DCE5DC] p-5 shadow-[0_4px_16px_-6px_rgba(52,75,69,0.07)] transition-all duration-[250ms] hover:-translate-y-0.5 hover:border-[#B9D9CC] flex flex-col justify-between h-full">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#727D73]">
+        <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#52645C]">
           {label}
         </span>
         {icon ? (
-          <span className="w-8 h-8 rounded-full bg-[#E4ECE0]/80 text-[#0F3D2E] flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-[#398B78] flex items-center justify-center shrink-0">
             {icon}
           </span>
         ) : (
-          <span className={`w-2 h-2 rounded-full shrink-0 ${STAT_TONE_BAR[tone]}`} aria-hidden="true" />
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${STAT_TONE_BAR[tone]}`} aria-hidden="true" />
         )}
       </div>
       <div className="mt-4">
-        <p className="text-3xl sm:text-[34px] font-normal tracking-tight text-[#202822] tabular-nums leading-none">
+        <p className="text-3xl sm:text-[34px] font-medium tracking-tight text-[#344B45] tabular-nums leading-none">
           {numericVal !== null ? displayNum.toLocaleString() : value}
         </p>
         {helper && (
-          <p className="text-xs text-[#727D73] mt-2 leading-snug">{helper}</p>
+          <p className="text-xs text-[#52645C] mt-2 leading-snug">{helper}</p>
         )}
       </div>
     </div>
@@ -223,12 +226,12 @@ export interface ChipProps {
 }
 
 const CHIP_TONES: Record<SemanticTone, string> = {
-  critical: 'bg-[#FDF0F0] text-[#A82727] border-[#F3C4C4]',
-  high: 'bg-[#FDF3EC] text-[#A74B12] border-[#F3D2BA]',
-  medium: 'bg-[#FCF7E8] text-[#8E6108] border-[#EDD89E]',
-  low: 'bg-[#ECF6EF] text-[#1D643D] border-[#BEDCC8]',
-  forest: 'bg-[#0F3D2E] text-[#FFFFFF] border-[#0F3D2E]',
-  neutral: 'bg-[#E4ECE0] text-[#202822] border-[#DCE5D9]',
+  critical: 'bg-[#FDF0EE] text-[#8D3326] border-[#ECB8AF]',
+  high: 'bg-[#FDF4F1] text-[#9B4132] border-[#F2CFC7]',
+  medium: 'bg-[#FEF9EC] text-[#7A5810] border-[#F2DC9F]',
+  low: 'bg-[#EDF6F3] text-[#2B6C5D] border-[#B9D9CC]',
+  forest: 'bg-[#398B78] text-[#FFFFFF] border-[#398B78]',
+  neutral: 'bg-[#DCEBDD] text-[#344B45] border-[#DCE5DC]',
 };
 
 export function Chip({ children, tone = 'neutral', icon, className = '' }: ChipProps) {
@@ -284,15 +287,15 @@ export function PageHeader({
     <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
       <div className="space-y-1.5 min-w-0">
         {eyebrow && (
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
             {eyebrow}
           </p>
         )}
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822] leading-[1.15]">
+        <h1 className="text-[26px] sm:text-[32px] font-medium tracking-tight text-[#344B45] leading-[1.15]">
           {title}
         </h1>
         {description && (
-          <p className="text-sm text-[#727D73] max-w-2xl leading-relaxed">{description}</p>
+          <p className="text-sm text-[#52645C] max-w-2xl leading-relaxed">{description}</p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>}
@@ -326,7 +329,7 @@ export function SearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="w-full h-10 bg-[#FFFFFF] border border-[#DCE5D9] rounded-full pl-10 pr-4 text-sm text-[#202822] placeholder:text-[#727D73] focus:outline-none focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/15 transition-colors"
+        className="w-full h-10 bg-[#FFFFFF] border border-[#DCE5DC] rounded-full pl-10 pr-4 text-sm text-[#344B45] placeholder:text-[#52645C]/80 focus:outline-none focus:border-[#398B78] focus:ring-2 focus:ring-[#398B78]/20 transition-colors"
       />
     </div>
   );
@@ -347,12 +350,12 @@ export function EmptyState({
   return (
     <Card tone="white" padding="lg" className="text-center max-w-xl mx-auto">
       {icon && (
-        <div className="w-12 h-12 rounded-full bg-[#E4ECE0] text-[#0F3D2E] flex items-center justify-center mx-auto mb-4">
+        <div className="w-12 h-12 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-[#398B78] flex items-center justify-center mx-auto mb-4">
           {icon}
         </div>
       )}
-      <h3 className="text-lg font-medium text-[#202822]">{title}</h3>
-      <p className="text-sm text-[#727D73] mt-2 leading-relaxed">{description}</p>
+      <h3 className="text-lg font-medium text-[#344B45]">{title}</h3>
+      <p className="text-sm text-[#52645C] mt-2 leading-relaxed">{description}</p>
       {action && <div className="mt-5 flex justify-center gap-3 flex-wrap">{action}</div>}
     </Card>
   );
@@ -394,18 +397,18 @@ export function Modal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <div className="fixed inset-0 bg-[#0F3D2E]/35 backdrop-blur-xs" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-lg rounded-[26px] bg-[#FFFFFF] border border-[#DCE5D9] shadow-xl p-6 space-y-4">
+      <div className="fixed inset-0 bg-[#344B45]/25 backdrop-blur-xs" onClick={onClose} aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-lg rounded-[22px] bg-[#FFFFFF] border border-[#DCE5DC] shadow-xl p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-medium text-[#202822]">{title}</h2>
-            {subtitle && <p className="text-xs text-[#727D73] mt-0.5">{subtitle}</p>}
+            <h2 className="text-lg font-medium text-[#344B45]">{title}</h2>
+            {subtitle && <p className="text-xs text-[#52645C] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-8 h-8 rounded-full bg-[#E4ECE0]/70 hover:bg-[#E4ECE0] text-[#202822] flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-full bg-[#EDF4EC] hover:bg-[#DCEBDD] text-[#344B45] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

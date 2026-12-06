@@ -11,7 +11,7 @@ export function Table({
   className?: string;
 }) {
   return (
-    <div className={`w-full overflow-x-auto rounded-[20px] border border-[#DCE5D9] bg-[#FFFFFF] ${className}`}>
+    <div className={`w-full overflow-x-auto rounded-[20px] border border-[#DCE5DC] bg-[#FFFFFF] ${className}`}>
       <table className="w-full text-left border-collapse text-sm">{children}</table>
     </div>
   );
@@ -19,7 +19,7 @@ export function Table({
 
 export function TableHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="sticky top-0 z-10 bg-[#F4F7F1] border-b border-[#DCE5D9] text-[11px] font-medium uppercase tracking-[0.08em] text-[#727D73]">
+    <thead className="sticky top-0 z-10 bg-[#EDF4EC] border-b border-[#DCE5DC] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#52645C]">
       {children}
     </thead>
   );
@@ -39,9 +39,9 @@ export function TableRow({
   return (
     <tr
       onClick={onClick}
-      className={`border-b border-[#DCE5D9]/65 last:border-b-0 transition-colors ${
+      className={`border-b border-[#DCE5DC]/70 last:border-b-0 transition-colors ${
         onClick ? 'cursor-pointer' : ''
-      } ${selected ? 'bg-[#E4ECE0]/75' : 'hover:bg-[#F4F7F1]/80'} ${className}`}
+      } ${selected ? 'bg-[#DCEBDD]/70' : 'hover:bg-[#F5F8F2]'} ${className}`}
     >
       {children}
     </tr>
@@ -58,9 +58,9 @@ export function TableCell({
   className?: string;
 }) {
   if (header) {
-    return <th className={`px-4 py-3.5 font-medium whitespace-nowrap ${className}`}>{children}</th>;
+    return <th className={`px-4 py-3.5 font-semibold whitespace-nowrap ${className}`}>{children}</th>;
   }
-  return <td className={`px-4 py-3.5 text-[#202822] align-middle ${className}`}>{children}</td>;
+  return <td className={`px-4 py-3.5 text-[#344B45] align-middle ${className}`}>{children}</td>;
 }
 
 /* ---------------- ChartWrapper ---------------- */
@@ -84,12 +84,12 @@ export function ChartWrapper({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
           {eyebrow && (
-            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
               {eyebrow}
             </p>
           )}
-          <h2 className="text-lg font-medium text-[#202822] mt-0.5">{title}</h2>
-          {subtitle && <p className="text-xs text-[#727D73] mt-0.5">{subtitle}</p>}
+          <h2 className="text-lg font-medium text-[#344B45] mt-0.5">{title}</h2>
+          {subtitle && <p className="text-xs text-[#52645C] mt-0.5">{subtitle}</p>}
         </div>
         {controls && <div className="flex items-center gap-2 shrink-0 flex-wrap">{controls}</div>}
       </div>
@@ -117,38 +117,38 @@ export function NotificationPanel({
   onOpenItem?: (id: string) => void;
 }) {
   return (
-    <div className="rounded-[22px] bg-[#FFFFFF] border border-[#DCE5D9] shadow-lg overflow-hidden w-80 max-w-[90vw]">
-      <div className="px-4 py-3 bg-[#F4F7F1] border-b border-[#DCE5D9] flex items-center justify-between">
-        <span className="inline-flex items-center gap-2 text-xs font-medium text-[#202822]">
-          <Bell className="w-3.5 h-3.5 text-[#0F3D2E]" />
+    <div className="rounded-[20px] bg-[#FFFFFF] border border-[#DCE5DC] shadow-lg overflow-hidden w-80 max-w-[90vw]">
+      <div className="px-4 py-3 bg-[#EDF4EC] border-b border-[#DCE5DC] flex items-center justify-between">
+        <span className="inline-flex items-center gap-2 text-xs font-medium text-[#344B45]">
+          <Bell className="w-3.5 h-3.5 text-[#398B78]" />
           Notifications
         </span>
         {onSelectAll && (
           <button
             type="button"
             onClick={onSelectAll}
-            className="text-[11px] font-medium text-[#527B61] hover:text-[#0F3D2E]"
+            className="text-[11px] font-medium text-[#398B78] hover:text-[#344B45]"
           >
             View all
           </button>
         )}
       </div>
-      <div className="max-h-72 overflow-y-auto divide-y divide-[#DCE5D9]/60">
+      <div className="max-h-72 overflow-y-auto divide-y divide-[#DCE5DC]/70">
         {items.length === 0 ? (
-          <p className="p-4 text-xs text-[#727D73] text-center">No notifications right now.</p>
+          <p className="p-4 text-xs text-[#52645C] text-center">No notifications right now.</p>
         ) : (
           items.slice(0, 6).map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onOpenItem?.(item.id)}
-              className="w-full text-left px-4 py-3 hover:bg-[#F4F7F1] transition-colors"
+              className="w-full text-left px-4 py-3 hover:bg-[#F5F8F2] transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#202822] truncate">{item.title}</span>
-                {!item.read && <span className="w-2 h-2 rounded-full bg-[#D96B27] shrink-0" />}
+                <span className="text-xs font-medium text-[#344B45] truncate">{item.title}</span>
+                {!item.read && <span className="w-2 h-2 rounded-full bg-[#D97868] shrink-0" />}
               </div>
-              <p className="text-[11px] text-[#727D73] mt-0.5 line-clamp-2">{item.detail}</p>
+              <p className="text-[11px] text-[#52645C] mt-0.5 line-clamp-2">{item.detail}</p>
             </button>
           ))
         )}
@@ -172,22 +172,22 @@ export function VideoPlayerContainer({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[24px] bg-[#0B1712] border border-[#1E3B2F] text-[#F4F7F1] overflow-hidden shadow-[0_20px_44px_-16px_rgba(15,61,46,0.32)]">
+    <div className="rounded-[22px] bg-[#FFFFFF] border border-[#DCE5DC] text-[#344B45] overflow-hidden shadow-[0_8px_24px_-10px_rgba(52,75,69,0.1)]">
       {(title || badge || controls) && (
-        <div className="px-4 sm:px-5 py-3 border-b border-[#1E3B2F] bg-[#0F241C] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#DCE5DC] bg-[#EDF4EC] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-[#0F3D2E] border border-[#527B61]/50 flex items-center justify-center shrink-0">
-              <Shield className="w-3.5 h-3.5 text-[#B6F03C]" aria-hidden="true" />
+            <span className="w-7 h-7 rounded-full bg-[#398B78] flex items-center justify-center shrink-0">
+              <Shield className="w-3.5 h-3.5 text-[#FFFFFF]" aria-hidden="true" />
             </span>
-            {title && <span className="text-xs sm:text-sm font-medium text-[#F4F7F1] truncate">{title}</span>}
+            {title && <span className="text-xs sm:text-sm font-medium text-[#344B45] truncate">{title}</span>}
             {badge}
           </div>
           {controls && <div className="flex items-center gap-2 flex-wrap">{controls}</div>}
         </div>
       )}
-      <div className="relative bg-[#07100C]">{children}</div>
+      <div className="relative bg-[#1F2D29]">{children}</div>
       {footer && (
-        <div className="px-4 sm:px-5 py-3 border-t border-[#1E3B2F] bg-[#0F241C]">{footer}</div>
+        <div className="px-4 sm:px-5 py-3 border-t border-[#DCE5DC] bg-[#EDF4EC]/75">{footer}</div>
       )}
     </div>
   );

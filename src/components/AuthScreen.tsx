@@ -17,6 +17,7 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { firebaseProjectConfig } from '../lib/firebase';
 import { TRANSITION_PRESETS } from '../tokens/motionTokens';
+import { GlassCard, SceneBackground } from '../components/scenes';
 
 export type AuthMode = 'login' | 'register' | 'reset';
 
@@ -239,23 +240,23 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7F1] text-[#202822] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left: Clean Authentication Form Column */}
-      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-[#F4F7F1]">
+    <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left: Clean Light Authentication Form Column */}
+      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-[#F5F8F2]">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 text-left group cursor-pointer rounded-full pr-2"
           >
-            <span className="w-9 h-9 rounded-full bg-[#0F3D2E] flex items-center justify-center shadow-xs">
-              <Shield className="w-4 h-4 text-[#B6F03C]" aria-hidden="true" />
+            <span className="w-9 h-9 rounded-full bg-[#398B78] flex items-center justify-center shadow-xs">
+              <Shield className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
             </span>
             <span className="leading-tight">
-              <span className="block font-medium tracking-tight text-sm text-[#202822]">
+              <span className="block font-semibold tracking-tight text-sm text-[#344B45]">
                 ROADSHADOW
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#527B61]">
+              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#398B78]">
                 Safety Intelligence
               </span>
             </span>
@@ -264,9 +265,9 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#DCE5D9] text-xs font-medium text-[#202822] hover:bg-[#E4ECE0]/60 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#DCE5DC] text-xs font-medium text-[#344B45] hover:bg-[#EDF4EC] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#527B61]" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#398B78]" />
             <span>Back to home</span>
           </button>
         </div>
@@ -276,20 +277,20 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PRESETS.page}
-          className="w-full max-w-md mx-auto my-8 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[28px] p-6 sm:p-8 shadow-[0_12px_28px_-12px_rgba(15,61,46,0.08)] space-y-5"
+          className="w-full max-w-md mx-auto my-8 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-6 sm:p-8 shadow-[0_14px_34px_-14px_rgba(52,75,69,0.1)] space-y-5"
         >
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
               {accountScope === 'local' ? 'Local-First Workspace Access' : 'Cloud Connected Workspace'}
             </p>
-            <h1 className="text-2xl sm:text-[28px] font-normal tracking-tight text-[#202822] mt-1">
+            <h1 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#344B45] mt-1">
               {mode === 'login'
                 ? 'Sign in to ROADSHADOW'
                 : mode === 'register'
                   ? 'Create analyst account'
                   : 'Reset password'}
             </h1>
-            <p className="text-sm text-[#727D73] mt-1.5 leading-relaxed">
+            <p className="text-sm text-[#52645C] mt-1.5 leading-relaxed">
               {mode === 'login'
                 ? 'Access your traffic intelligence workspace via Local SQLite, Google Sign-In, or Demo Mode.'
                 : mode === 'register'
@@ -299,7 +300,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           </div>
 
           {mode !== 'reset' && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#E4ECE0]/70 border border-[#DCE5D9] text-xs font-medium">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
@@ -309,8 +310,8 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
                 data-testid="auth-scope-local"
                 className={`py-2 px-3 rounded-full transition-colors cursor-pointer ${
                   accountScope === 'local'
-                    ? 'bg-[#FFFFFF] text-[#0F3D2E] shadow-xs font-medium'
-                    : 'text-[#727D73] hover:text-[#202822]'
+                    ? 'bg-[#FFFFFF] text-[#344B45] shadow-xs font-semibold'
+                    : 'text-[#52645C] hover:text-[#344B45]'
                 }`}
               >
                 Local Account (Offline)
@@ -324,8 +325,8 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
                 data-testid="auth-scope-firebase"
                 className={`py-2 px-3 rounded-full transition-colors cursor-pointer ${
                   accountScope === 'firebase'
-                    ? 'bg-[#FFFFFF] text-[#0F3D2E] shadow-xs font-medium'
-                    : 'text-[#727D73] hover:text-[#202822]'
+                    ? 'bg-[#FFFFFF] text-[#344B45] shadow-xs font-semibold'
+                    : 'text-[#52645C] hover:text-[#344B45]'
                 }`}
               >
                 Firebase Cloud Auth
@@ -402,7 +403,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             disabled={busy}
             onClick={handleGoogle}
             data-testid="google-signin-btn"
-            className="w-full h-11 flex items-center justify-center gap-2.5 px-5 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-60 text-[#0F3D2E] text-sm font-medium rounded-full border border-[#9FD72C] transition-all cursor-pointer active:scale-[0.99]"
+            className="w-full h-11 flex items-center justify-center gap-2.5 px-5 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-60 text-[#263833] text-sm font-semibold rounded-full border border-[#CFA032] shadow-xs transition-all duration-[200ms] cursor-pointer active:scale-[0.99]"
           >
             {busyAction === 'google' ? (
               <>
@@ -522,7 +523,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
               type="submit"
               disabled={busy}
               data-testid="auth-submit-btn"
-              className="w-full h-11 flex items-center justify-center gap-2 px-5 bg-[#0F3D2E] hover:bg-[#16523F] disabled:opacity-60 text-white text-sm font-medium rounded-full transition-all cursor-pointer active:scale-[0.99]"
+              className="w-full h-11 flex items-center justify-center gap-2 px-5 bg-[#398B78] hover:bg-[#2F7565] disabled:opacity-60 text-white text-sm font-medium rounded-full transition-all cursor-pointer active:scale-[0.99]"
             >
               {busyAction === 'email' && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>
@@ -597,168 +598,61 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
         </p>
       </div>
 
-      {/* Right: Layered Abstract Urban Road Landscape Illustration */}
-      <div
-        onMouseMove={handleIllustrationPointer}
-        onMouseLeave={() => setTilt({ x: 0, y: 0 })}
-        className="lg:col-span-6 relative overflow-hidden bg-[#E4ECE0] border-t lg:border-t-0 lg:border-l border-[#DCE5D9] flex flex-col justify-between p-8 sm:p-12 lg:p-14"
+      {/* Right: Serene Anime Countryside Garden & Porch Backdrop */}
+      <SceneBackground
+        scene="login"
+        className="lg:col-span-6 border-t lg:border-t-0 lg:border-l border-[#DCE5DC] min-h-[420px] lg:min-h-screen flex flex-col justify-between"
       >
-        {/* Organic mid-green ambient geometric contours (strictly urban road system backdrop) */}
         <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none transition-transform duration-300 ease-out"
-          style={{
-            transform: prefersReducedMotion
-              ? undefined
-              : `translate3d(${tilt.x * 0.6}px, ${tilt.y * 0.6}px, 0)`,
-          }}
+          onMouseMove={handleIllustrationPointer}
+          onMouseLeave={() => setTilt({ x: 0, y: 0 })}
+          className="h-full flex flex-col justify-between p-8 sm:p-12 lg:p-14"
         >
-          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#527B61]/18" />
-          <div className="absolute -bottom-28 -left-20 w-[440px] h-[440px] rounded-full bg-[#A9BDA8]/35" />
-        </div>
+          <GlassCard tone="glass" padding="lg" className="max-w-lg space-y-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
+              Predictive Road Safety · Calm Precision
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#344B45] leading-[1.12]">
+              Every vehicle path, conflict vector, and risk corridor mapped cleanly.
+            </h2>
+            <p className="text-sm text-[#52645C] leading-relaxed">
+              Built for transport engineers: calibrated ground-plane TTC/PET analysis, ByteTrack ID persistence, and verified local SQLite archives.
+            </p>
+          </GlassCard>
 
-        <div className="relative z-10 max-w-lg space-y-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#527B61]">
-            Predictive Urban Road Safety
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-light tracking-tight text-[#0F3D2E] leading-[1.12]">
-            Every vehicle path, conflict vector, and risk corridor mapped cleanly.
-          </h2>
-          <p className="text-sm text-[#527B61] leading-relaxed">
-            Built for transport engineers: calibrated ground-plane TTC/PET analysis, ByteTrack ID persistence, and verified local archives.
-          </p>
-        </div>
-
-        {/* Interactive Layered SVG Urban Intersection Network */}
-        <div
-          className="relative z-10 my-8 flex items-center justify-center transition-transform duration-300 ease-out"
-          style={{
-            transform: prefersReducedMotion
-              ? undefined
-              : `translate3d(${-tilt.x}px, ${-tilt.y}px, 0)`,
-          }}
-        >
-          <svg
-            viewBox="0 0 640 440"
-            className="w-full max-w-xl h-auto drop-shadow-[0_18px_36px_rgba(15,61,46,0.1)]"
-            role="img"
-            aria-label="Abstract layered urban road intersection with camera surveillance and vehicle trajectory vectors"
+          <div
+            className="my-8 hidden sm:flex justify-start transition-transform duration-300 ease-out"
+            style={{
+              transform: prefersReducedMotion
+                ? undefined
+                : `translate3d(${-tilt.x * 0.45}px, ${tilt.y * 0.45}px, 0)`,
+            }}
           >
-            {/* Base soft map card */}
-            <rect x="16" y="16" width="608" height="408" rx="32" fill="#FFFFFF" stroke="#DCE5D9" strokeWidth="1.5" />
-
-            {/* Urban block geometry */}
-            <rect x="44" y="44" width="210" height="140" rx="22" fill="#F4F7F1" stroke="#DCE5D9" />
-            <rect x="386" y="44" width="210" height="140" rx="22" fill="#F4F7F1" stroke="#DCE5D9" />
-            <rect x="44" y="256" width="210" height="140" rx="22" fill="#F4F7F1" stroke="#DCE5D9" />
-            <rect x="386" y="256" width="210" height="140" rx="22" fill="#F4F7F1" stroke="#DCE5D9" />
-
-            {/* Curved intersection asphalt corridors */}
-            <path
-              d="M 16 220 C 160 220, 210 220, 320 220 C 430 220, 480 220, 624 220"
-              stroke="#0F3D2E"
-              strokeWidth="62"
-              fill="none"
-            />
-            <path
-              d="M 320 16 L 320 424"
-              stroke="#0F3D2E"
-              strokeWidth="58"
-              fill="none"
-            />
-            {/* Smooth slip-lane curve */}
-            <path
-              d="M 240 190 Q 290 190 290 140"
-              stroke="#527B61"
-              strokeOpacity="0.45"
-              strokeWidth="18"
-              fill="none"
-            />
-
-            {/* Animated center signal / trajectory flow lines */}
-            <path
-              d="M 36 220 L 604 220"
-              stroke="#A9BDA8"
-              strokeWidth="2"
-              className="rs-svg-flow"
-              fill="none"
-            />
-            <path
-              d="M 320 32 L 320 408"
-              stroke="#A9BDA8"
-              strokeWidth="2"
-              className="rs-svg-flow"
-              fill="none"
-            />
-
-            {/* Elevated Surveillance Camera Cone of Vision */}
-            <polygon points="118,96 346,196 290,262" fill="#B6F03C" fillOpacity="0.16" />
-            <circle cx="118" cy="96" r="18" fill="#0F3D2E" />
-            <rect x="110" y="90" width="16" height="10" rx="3" fill="#B6F03C" />
-            <text x="144" y="100" fill="#0F3D2E" fontSize="11" fontFamily="JetBrains Mono, monospace">
-              CAM-01 · 30 FPS
-            </text>
-
-            {/* Predicted conflict trajectory arcs & subtle amber/forest zone */}
-            <circle cx="320" cy="220" r="34" fill="#B6F03C" fillOpacity="0.18" stroke="#B6F03C" strokeWidth="1.5" strokeDasharray="5 5" />
-            <path
-              d="M 164 233 Q 270 233 324 205"
-              stroke="#B6F03C"
-              strokeWidth="2.5"
-              fill="none"
-              className="rs-svg-flow"
-            />
-            <path
-              d="M 332 344 Q 332 272 308 228"
-              stroke="#D96B27"
-              strokeWidth="2.5"
-              fill="none"
-              strokeDasharray="6 5"
-            />
-
-            {/* Tracked Vehicle Silhouettes with Bounding Frames */}
-            {/* Vehicle 1 */}
-            <g transform="translate(152, 224)">
-              <rect x="-4" y="-4" width="44" height="24" rx="5" fill="none" stroke="#B6F03C" strokeWidth="1.5" />
-              <rect x="0" y="0" width="36" height="16" rx="5" fill="#FFFFFF" />
-              <text x="0" y="-10" fill="#B6F03C" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                TRK-014 car
-              </text>
-            </g>
-
-            {/* Vehicle 2 (turning conflict candidate) */}
-            <g transform="translate(325, 316)">
-              <rect x="-4" y="-4" width="24" height="40" rx="5" fill="none" stroke="#D96B27" strokeWidth="1.5" />
-              <rect x="0" y="0" width="16" height="32" rx="5" fill="#DCE5D9" />
-              <text x="26" y="16" fill="#D96B27" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                TTC 1.2s
-              </text>
-            </g>
-
-            {/* Vehicle 3 */}
-            <g transform="translate(454, 196)">
-              <rect x="-4" y="-4" width="48" height="24" rx="5" fill="none" stroke="#A9BDA8" strokeWidth="1.5" />
-              <rect x="0" y="0" width="40" height="16" rx="5" fill="#E4ECE0" />
-            </g>
-          </svg>
-        </div>
-
-        {/* Bottom concise capability pills */}
-        <div className="relative z-10 grid grid-cols-3 gap-3 text-xs">
-          <div className="rounded-[18px] bg-[#FFFFFF]/80 border border-[#DCE5D9] p-3.5">
-            <p className="font-medium text-[#0F3D2E]">YOLOv8 + ByteTrack</p>
-            <p className="text-[#727D73] mt-0.5">6 traffic classes tracked locally</p>
+            <GlassCard tone="elevated" padding="sm" className="inline-flex items-center gap-3">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#398B78]" aria-hidden="true" />
+              <div className="text-xs">
+                <p className="font-medium text-[#344B45]">Local-First &amp; Offline Capable</p>
+                <p className="text-[#52645C]">Zero mandatory cloud storage fees</p>
+              </div>
+            </GlassCard>
           </div>
-          <div className="rounded-[18px] bg-[#FFFFFF]/80 border border-[#DCE5D9] p-3.5">
-            <p className="font-medium text-[#0F3D2E]">TTC &amp; PET Physics</p>
-            <p className="text-[#727D73] mt-0.5">4-point homography validated</p>
-          </div>
-          <div className="rounded-[18px] bg-[#FFFFFF]/80 border border-[#DCE5D9] p-3.5">
-            <p className="font-medium text-[#0F3D2E]">Local-First Archive</p>
-            <p className="text-[#727D73] mt-0.5">SQLite WAL + SHA-256 backups</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-4">
+            <GlassCard tone="elevated" padding="sm">
+              <p className="font-medium text-[#344B45]">YOLOv8 + ByteTrack</p>
+              <p className="text-[#52645C] mt-0.5">6 traffic classes tracked locally</p>
+            </GlassCard>
+            <GlassCard tone="elevated" padding="sm">
+              <p className="font-medium text-[#344B45]">TTC &amp; PET Physics</p>
+              <p className="text-[#52645C] mt-0.5">4-point homography validated</p>
+            </GlassCard>
+            <GlassCard tone="elevated" padding="sm">
+              <p className="font-medium text-[#344B45]">SQLite WAL + Backups</p>
+              <p className="text-[#52645C] mt-0.5">SHA-256 verified integrity</p>
+            </GlassCard>
           </div>
         </div>
-      </div>
+      </SceneBackground>
     </div>
   );
 }

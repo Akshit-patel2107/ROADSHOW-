@@ -192,12 +192,12 @@ export function JunctionImprovementLabPage() {
 
   if (!activeLocation || !comparison) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-10 text-center max-w-xl mx-auto">
-        <FlaskConical className="w-8 h-8 text-[#527B61] mx-auto" />
-        <h1 className="text-lg font-bold text-[#202822] mt-3">
+      <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-10 text-center max-w-xl mx-auto">
+        <FlaskConical className="w-8 h-8 text-[#398B78] mx-auto" />
+        <h1 className="text-lg font-bold text-[#344B45] mt-3">
           No Monitored Junctions Available
         </h1>
-        <p className="text-sm text-[#727D73] mt-1">
+        <p className="text-sm text-[#52645C] mt-1">
           Register a road location and analyze traffic footage to open the Road Digital Twin.
         </p>
       </div>
@@ -231,19 +231,19 @@ export function JunctionImprovementLabPage() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">
+            <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">
               Road Digital Twin &amp; What-If Simulator
             </h1>
-            <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#527B61]/12 text-[#527B61] border border-[#527B61]/30 font-semibold">
+            <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#398B78]/12 text-[#398B78] border border-[#398B78]/30 font-semibold">
               {comparison.geometryMode === 'calibrated_ground_plane'
                 ? 'Calibrated Ground-Plane Twin'
                 : 'Simplified Schematic Twin'}
             </span>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#C68A12]/15 text-[#9B630C] border border-[#C68A12]/35">
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E9B94D]/15 text-[#9B630C] border border-[#E9B94D]/35">
               {comparison.simulationTypeLabel}
             </span>
           </div>
-          <p className="text-sm text-[#727D73] mt-1">
+          <p className="text-sm text-[#52645C] mt-1">
             Visualize observed road-user trajectories and test 8 geometric &amp; control interventions before civil deployment.
           </p>
         </div>
@@ -253,7 +253,7 @@ export function JunctionImprovementLabPage() {
             aria-label="Select junction for Digital Twin"
             value={activeLocation.id}
             onChange={(e) => setSelectedLocationId(e.target.value)}
-            className="bg-[#FFFFFF] border border-[#DCE5D9] text-sm font-medium text-[#202822] rounded-lg px-3 py-2"
+            className="bg-[#FFFFFF] border border-[#DCE5DC] text-sm font-medium text-[#344B45] rounded-lg px-3 py-2"
           >
             {scopedLocations.map((loc) => (
               <option key={loc.id} value={loc.id}>
@@ -265,26 +265,26 @@ export function JunctionImprovementLabPage() {
           <button
             type="button"
             onClick={applyRecommendedPackage}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#E4ECE0] hover:bg-[#D5E0D0] border border-[#DCE5D9] text-[#202822] text-xs font-semibold rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EDF4EC] hover:bg-[#D5E0D0] border border-[#DCE5DC] text-[#344B45] text-xs font-semibold rounded-lg"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#527B61]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#398B78]" />
             Auto-Select From Observed Conflicts
           </button>
 
           <button
             type="button"
             onClick={handleExportComparison}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FFFFFF] hover:bg-[#E4ECE0] border border-[#DCE5D9] text-[#202822] text-xs font-semibold rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FFFFFF] hover:bg-[#EDF4EC] border border-[#DCE5DC] text-[#344B45] text-xs font-semibold rounded-lg"
           >
-            <Download className="w-3.5 h-3.5 text-[#527B61]" />
+            <Download className="w-3.5 h-3.5 text-[#398B78]" />
             Export Scenario
           </button>
         </div>
       </div>
 
       {locationEvents.length === 0 && (
-        <div className="p-3.5 rounded-xl bg-[#C68A12]/12 border border-[#C68A12]/35 flex items-center gap-2.5 text-xs text-[#202822]">
-          <AlertTriangle className="w-4 h-4 text-[#C68A12] shrink-0" />
+        <div className="p-3.5 rounded-xl bg-[#E9B94D]/12 border border-[#E9B94D]/35 flex items-center gap-2.5 text-xs text-[#344B45]">
+          <AlertTriangle className="w-4 h-4 text-[#E9B94D] shrink-0" />
           <span>
             No conflict events have been analyzed for <strong>{activeLocation.name}</strong> yet. Upload traffic footage for this site to anchor the Digital Twin in observed trajectories.
           </span>
@@ -294,26 +294,26 @@ export function JunctionImprovementLabPage() {
       {/* Main Digital Twin Canvas + 8 Interventions Controls */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Left: Interactive Junction Digital Twin SVG */}
-        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-5 shadow-2xs space-y-4">
+        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-[#202822] flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#527B61]" />
+              <h2 className="text-base font-bold text-[#344B45] flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#398B78]" />
                 <span>Interactive Junction Digital Twin — {activeLocation.name}</span>
               </h2>
-              <p className="text-xs text-[#727D73]">
+              <p className="text-xs text-[#52645C]">
                 {twinTrajectories.length} observed track trajectory path(s) · {comparison.modifiedHotspots.length} observed hotspot zone(s)
               </p>
             </div>
 
-            <div className="inline-flex rounded-lg border border-[#DCE5D9] overflow-hidden text-xs">
+            <div className="inline-flex rounded-lg border border-[#DCE5DC] overflow-hidden text-xs">
               <button
                 type="button"
                 onClick={() => setTwinView('baseline')}
                 className={`px-3 py-1.5 font-medium ${
                   twinView === 'baseline'
-                    ? 'bg-[#202822] text-white'
-                    : 'bg-[#F4F7F1] text-[#727D73]'
+                    ? 'bg-[#2F7565] text-white'
+                    : 'bg-[#F5F8F2] text-[#52645C]'
                 }`}
               >
                 Baseline Layout
@@ -323,8 +323,8 @@ export function JunctionImprovementLabPage() {
                 onClick={() => setTwinView('proposed')}
                 className={`px-3 py-1.5 font-medium ${
                   twinView === 'proposed'
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F4F7F1] text-[#727D73]'
+                    ? 'bg-[#2F7565] text-white'
+                    : 'bg-[#F5F8F2] text-[#52645C]'
                 }`}
               >
                 Proposed Layout ({selectedInterventions.length})
@@ -332,7 +332,7 @@ export function JunctionImprovementLabPage() {
             </div>
           </div>
 
-          <div className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[#DCE5D9] bg-[#E4ECE0]">
+          <div className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[#DCE5DC] bg-[#EDF4EC]">
             {primaryVideo?.posterUrl && (
               <img
                 src={primaryVideo.posterUrl}
@@ -366,9 +366,9 @@ export function JunctionImprovementLabPage() {
                       y={27 - setback}
                       width={32}
                       height={5}
-                      fill={isDedicated ? '#237A4B' : '#F8FAFC'}
+                      fill={isDedicated ? '#398B78' : '#F8FAFC'}
                       fillOpacity={isDedicated ? 0.45 : 0.35}
-                      stroke={isDedicated ? '#237A4B' : '#FFFFFF'}
+                      stroke={isDedicated ? '#398B78' : '#FFFFFF'}
                       strokeWidth="0.4"
                       strokeDasharray="1.5 1"
                     />
@@ -377,15 +377,15 @@ export function JunctionImprovementLabPage() {
                       y={68 + setback}
                       width={32}
                       height={5}
-                      fill={isDedicated ? '#237A4B' : '#F8FAFC'}
+                      fill={isDedicated ? '#398B78' : '#F8FAFC'}
                       fillOpacity={isDedicated ? 0.45 : 0.35}
-                      stroke={isDedicated ? '#237A4B' : '#FFFFFF'}
+                      stroke={isDedicated ? '#398B78' : '#FFFFFF'}
                       strokeWidth="0.4"
                       strokeDasharray="1.5 1"
                     />
                     {/* Central Pedestrian Refuge Island */}
                     {isDedicated && (
-                      <rect x={48.2} y={66 + setback} width={3.6} height={8} rx={1} fill="#237A4B" stroke="#FFFFFF" strokeWidth="0.4" />
+                      <rect x={48.2} y={66 + setback} width={3.6} height={8} rx={1} fill="#398B78" stroke="#FFFFFF" strokeWidth="0.4" />
                     )}
                   </g>
                 );
@@ -394,20 +394,20 @@ export function JunctionImprovementLabPage() {
               {/* Proposed Lane Separation Curbs */}
               {showProposed && hasSet.has('lane_separation') && (
                 <g>
-                  <rect x="0" y="49.2" width="30" height="1.6" fill="#527B61" />
-                  <rect x="70" y="49.2" width="30" height="1.6" fill="#527B61" />
-                  <rect x="49.2" y="0" width="1.6" height="30" fill="#527B61" />
-                  <rect x="49.2" y="70" width="1.6" height="30" fill="#527B61" />
+                  <rect x="0" y="49.2" width="30" height="1.6" fill="#398B78" />
+                  <rect x="70" y="49.2" width="30" height="1.6" fill="#398B78" />
+                  <rect x="49.2" y="0" width="1.6" height="30" fill="#398B78" />
+                  <rect x="49.2" y="70" width="1.6" height="30" fill="#398B78" />
                 </g>
               )}
 
               {/* Proposed Speed Calming Strips */}
               {showProposed && hasSet.has('speed_calming') && (
                 <g>
-                  <rect x="16" y="34" width="2.2" height="15" fill="#C68A12" />
-                  <rect x="81.8" y="51" width="2.2" height="15" fill="#C68A12" />
-                  <rect x="51" y="16" width="15" height="2.2" fill="#C68A12" />
-                  <rect x="34" y="81.8" width="15" height="2.2" fill="#C68A12" />
+                  <rect x="16" y="34" width="2.2" height="15" fill="#E9B94D" />
+                  <rect x="81.8" y="51" width="2.2" height="15" fill="#E9B94D" />
+                  <rect x="51" y="16" width="15" height="2.2" fill="#E9B94D" />
+                  <rect x="34" y="81.8" width="15" height="2.2" fill="#E9B94D" />
                 </g>
               )}
 
@@ -421,12 +421,12 @@ export function JunctionImprovementLabPage() {
 
               {/* Proposed Improved Merging Taper */}
               {showProposed && hasSet.has('improved_merging_geometry') && (
-                <polygon points="66,34 86,25 86,34" fill="#527B61" fillOpacity="0.35" stroke="#527B61" strokeWidth="0.5" />
+                <polygon points="66,34 86,25 86,34" fill="#398B78" fillOpacity="0.35" stroke="#398B78" strokeWidth="0.5" />
               )}
 
               {/* Proposed Restricted Movement Barricade */}
               {showProposed && hasSet.has('restricted_vehicle_movement') && (
-                <line x1="36" y1="36" x2="64" y2="64" stroke="#D64545" strokeWidth="1.0" strokeDasharray="2 1" />
+                <line x1="36" y1="36" x2="64" y2="64" stroke="#D97868" strokeWidth="1.0" strokeDasharray="2 1" />
               )}
 
               {/* Real Observed Video Trajectories */}
@@ -438,8 +438,8 @@ export function JunctionImprovementLabPage() {
                 const stroke = traj.isInvolvedInConflict
                   ? '#F28C38'
                   : traj.objectClass === 'person'
-                    ? '#237A4B'
-                    : '#527B61';
+                    ? '#398B78'
+                    : '#398B78';
                 return (
                   <polyline
                     key={traj.trackId}
@@ -455,7 +455,7 @@ export function JunctionImprovementLabPage() {
               {/* Conflict Hotspots (risk drops dynamically in Proposed View) */}
               {comparison.modifiedHotspots.map((h) => {
                 const score = showProposed ? h.residualRiskScore : h.avgRiskScore;
-                const hex = score >= 75 ? '#D64545' : score >= 50 ? '#F28C38' : '#237A4B';
+                const hex = score >= 75 ? '#D97868' : score >= 50 ? '#F28C38' : '#398B78';
                 const rad = showProposed ? Math.max(3.2, h.radiusNorm * 32) : Math.max(4.5, h.radiusNorm * 44);
                 return (
                   <g key={h.id}>
@@ -484,49 +484,49 @@ export function JunctionImprovementLabPage() {
               })}
             </svg>
 
-            <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-slate-900/80 text-white text-[11px] font-mono">
+            <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-[#1F2D29]/80 text-white text-[11px] font-mono">
               {showProposed ? 'PROPOSED INTERVENTION OVERLAY' : 'BASELINE OBSERVED LAYOUT'}
               {showProposed && hasSet.has('modified_signal_timing')
                 ? ` · +${assumptions.signalProtectionSplitSec}s Protected Phase`
                 : ''}
             </div>
 
-            <div className="absolute bottom-2.5 left-2.5 flex flex-wrap gap-3 px-2.5 py-1 rounded bg-slate-900/80 text-white text-[10px]">
+            <div className="absolute bottom-2.5 left-2.5 flex flex-wrap gap-3 px-2.5 py-1 rounded bg-[#1F2D29]/80 text-white text-[10px]">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[#F28C38]" /> Conflict Paths / 2W Zone
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#527B61]" /> Vehicle Lanes / Curbs
+                <span className="w-2 h-2 rounded-full bg-[#398B78]" /> Vehicle Lanes / Curbs
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#237A4B]" /> Pedestrian Refuge
+                <span className="w-2 h-2 rounded-full bg-[#398B78]" /> Pedestrian Refuge
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#D64545]" /> Conflict Hotspot Score
+                <span className="w-2 h-2 rounded-full bg-[#D97868]" /> Conflict Hotspot Score
               </span>
             </div>
           </div>
 
           {/* Parametric Assumptions Sliders */}
-          <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9] space-y-3">
+          <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#202822] flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5 text-[#527B61]" />
+              <span className="text-xs font-bold text-[#344B45] flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5 text-[#398B78]" />
                 Configurable Simulation Assumptions
               </span>
               <button
                 type="button"
                 onClick={() => setAssumptions(DEFAULT_DIGITAL_TWIN_ASSUMPTIONS)}
-                className="text-[11px] text-[#727D73] hover:text-[#202822] inline-flex items-center gap-1"
+                className="text-[11px] text-[#52645C] hover:text-[#344B45] inline-flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" /> Reset
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label className="flex justify-between text-[#727D73] mb-1">
+                <label className="flex justify-between text-[#52645C] mb-1">
                   <span>Speed Reduction</span>
-                  <span className="font-mono text-[#202822] font-semibold">
+                  <span className="font-mono text-[#344B45] font-semibold">
                     {assumptions.speedCalmingReductionPct}%
                   </span>
                 </label>
@@ -546,9 +546,9 @@ export function JunctionImprovementLabPage() {
                 />
               </div>
               <div>
-                <label className="flex justify-between text-[#727D73] mb-1">
+                <label className="flex justify-between text-[#52645C] mb-1">
                   <span>Crosswalk Setback</span>
-                  <span className="font-mono text-[#202822] font-semibold">
+                  <span className="font-mono text-[#344B45] font-semibold">
                     {assumptions.crossingSetbackMeters}m
                   </span>
                 </label>
@@ -564,13 +564,13 @@ export function JunctionImprovementLabPage() {
                       crossingSetbackMeters: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-[#527B61]"
+                  className="w-full accent-[#398B78]"
                 />
               </div>
               <div>
-                <label className="flex justify-between text-[#727D73] mb-1">
+                <label className="flex justify-between text-[#52645C] mb-1">
                   <span>Signal Split Buffer</span>
-                  <span className="font-mono text-[#202822] font-semibold">
+                  <span className="font-mono text-[#344B45] font-semibold">
                     +{assumptions.signalProtectionSplitSec}s
                   </span>
                 </label>
@@ -586,7 +586,7 @@ export function JunctionImprovementLabPage() {
                       signalProtectionSplitSec: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-[#237A4B]"
+                  className="w-full accent-[#398B78]"
                 />
               </div>
             </div>
@@ -594,12 +594,12 @@ export function JunctionImprovementLabPage() {
         </div>
 
         {/* Right: 8 Engineering Interventions Checklist */}
-        <div className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-5 shadow-2xs space-y-4">
+        <div className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#202822]">
+            <h2 className="text-base font-bold text-[#344B45]">
               Engineering Interventions ({DIGITAL_TWIN_INTERVENTIONS.length})
             </h2>
-            <span className="text-xs font-mono text-[#527B61] font-semibold">
+            <span className="text-xs font-mono text-[#398B78] font-semibold">
               {selectedInterventions.length} active
             </span>
           </div>
@@ -612,8 +612,8 @@ export function JunctionImprovementLabPage() {
                   key={item.id}
                   className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                     checked
-                      ? 'bg-[#F4F7F1] border-[#0F3D2E]'
-                      : 'bg-[#FFFFFF] border-[#DCE5D9] hover:border-[#527B61]'
+                      ? 'bg-[#F5F8F2] border-[#344B45]'
+                      : 'bg-[#FFFFFF] border-[#DCE5DC] hover:border-[#398B78]'
                   }`}
                 >
                   <input
@@ -624,12 +624,12 @@ export function JunctionImprovementLabPage() {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#202822]">{item.label}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#E4ECE0] text-[#727D73] shrink-0">
+                      <span className="text-xs font-bold text-[#344B45]">{item.label}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#EDF4EC] text-[#52645C] shrink-0">
                         {item.complexity}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#727D73] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#52645C] mt-0.5 leading-snug">
                       {item.summary}
                     </p>
                   </div>
@@ -643,7 +643,7 @@ export function JunctionImprovementLabPage() {
               type="button"
               disabled={savingProposals || selectedInterventions.length === 0}
               onClick={() => void handleSaveToRecommendations()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-semibold rounded-lg"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-semibold rounded-lg"
             >
               <Save className="w-4 h-4" />
               {savingProposals ? 'Saving Package...' : 'Save Scenario to Recommendations'}
@@ -653,70 +653,70 @@ export function JunctionImprovementLabPage() {
       </div>
 
       {/* Baseline vs Proposed Comparison Dashboard */}
-      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-5 shadow-2xs space-y-5">
+      <section className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#202822]">
+            <h2 className="text-base font-bold text-[#344B45]">
               Baseline vs. Proposed Scenario Comparison
             </h2>
-            <p className="text-xs text-[#727D73]">
-              Complexity: <strong className="text-[#202822]">{comparison.overallComplexity}</strong> · Priority:{' '}
+            <p className="text-xs text-[#52645C]">
+              Complexity: <strong className="text-[#344B45]">{comparison.overallComplexity}</strong> · Priority:{' '}
               <RiskIndicator category={comparison.interventionPriority} compact />
             </p>
           </div>
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-[#E4ECE0] text-[#202822] border border-[#DCE5D9]">
+          <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-[#EDF4EC] text-[#344B45] border border-[#DCE5DC]">
             Parametric Scenario Estimate — Not Proven Real-World Crash Reduction
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9]">
-            <p className="text-xs text-[#727D73]">Modelled Conflict Exposure</p>
-            <p className="text-lg font-bold font-mono text-[#202822] mt-1">
+          <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC]">
+            <p className="text-xs text-[#52645C]">Modelled Conflict Exposure</p>
+            <p className="text-lg font-bold font-mono text-[#344B45] mt-1">
               {comparison.baseline.modelledConflictExposureScore} →{' '}
-              <span className="text-[#237A4B]">{comparison.proposed.modelledConflictExposureScore}</span>
+              <span className="text-[#398B78]">{comparison.proposed.modelledConflictExposureScore}</span>
             </p>
-            <p className="text-[11px] font-mono text-[#237A4B] mt-0.5">
+            <p className="text-[11px] font-mono text-[#398B78] mt-0.5">
               {comparison.deltas.conflictExposureDeltaPct}% scenario delta
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9]">
-            <p className="text-xs text-[#727D73]">Conflict-Point Separation</p>
-            <p className="text-lg font-bold font-mono text-[#202822] mt-1">
+          <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC]">
+            <p className="text-xs text-[#52645C]">Conflict-Point Separation</p>
+            <p className="text-lg font-bold font-mono text-[#344B45] mt-1">
               {comparison.baseline.avgMinSeparationMeters !== null
                 ? `${comparison.baseline.avgMinSeparationMeters}m → ${comparison.proposed.avgMinSeparationMeters}m`
                 : comparison.baseline.avgMinSeparationPx !== null
                   ? `${comparison.baseline.avgMinSeparationPx}px → ${comparison.proposed.avgMinSeparationPx}px`
                   : 'N/A'}
             </p>
-            <p className="text-[11px] font-mono text-[#527B61] mt-0.5">
+            <p className="text-[11px] font-mono text-[#398B78] mt-0.5">
               +{comparison.deltas.estimatedSeparationGainPct}% clearance gain
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9]">
-            <p className="text-xs text-[#727D73]">Modelled Mean TTC</p>
-            <p className="text-lg font-bold font-mono text-[#202822] mt-1">
+          <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC]">
+            <p className="text-xs text-[#52645C]">Modelled Mean TTC</p>
+            <p className="text-lg font-bold font-mono text-[#344B45] mt-1">
               {comparison.baseline.avgTtcSec !== null && comparison.proposed.avgTtcSec !== null
                 ? `${comparison.baseline.avgTtcSec}s → ${comparison.proposed.avgTtcSec}s`
                 : 'N/A'}
             </p>
-            <p className="text-[11px] font-mono text-[#727D73] mt-0.5">
+            <p className="text-[11px] font-mono text-[#52645C] mt-0.5">
               {comparison.deltas.modelledTtcDeltaSec !== null
                 ? `+${comparison.deltas.modelledTtcDeltaSec}s reaction margin`
                 : 'Insufficient baseline TTC'}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9]">
-            <p className="text-xs text-[#727D73]">Modelled Mean PET</p>
-            <p className="text-lg font-bold font-mono text-[#202822] mt-1">
+          <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC]">
+            <p className="text-xs text-[#52645C]">Modelled Mean PET</p>
+            <p className="text-lg font-bold font-mono text-[#344B45] mt-1">
               {comparison.baseline.avgPetSec !== null && comparison.proposed.avgPetSec !== null
                 ? `${comparison.baseline.avgPetSec}s → ${comparison.proposed.avgPetSec}s`
                 : 'N/A'}
             </p>
-            <p className="text-[11px] font-mono text-[#727D73] mt-0.5">
+            <p className="text-[11px] font-mono text-[#52645C] mt-0.5">
               {comparison.deltas.modelledPetDeltaSec !== null
                 ? `+${comparison.deltas.modelledPetDeltaSec}s encroachment gap`
                 : 'Insufficient baseline PET'}
@@ -728,33 +728,33 @@ export function JunctionImprovementLabPage() {
           <div className="lg:col-span-6 h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5D9" />
-                <XAxis dataKey="metric" tick={{ fill: '#727D73', fontSize: 11 }} />
-                <YAxis tick={{ fill: '#727D73', fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5DC" />
+                <XAxis dataKey="metric" tick={{ fill: '#52645C', fontSize: 11 }} />
+                <YAxis tick={{ fill: '#52645C', fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="Baseline" fill="#727D73" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Proposed" fill="#527B61" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Baseline" fill="#52645C" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Proposed" fill="#398B78" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
 
           <div className="lg:col-span-6 space-y-3 text-xs">
-            <div className="p-3.5 rounded-lg bg-[#F4F7F1] border border-[#DCE5D9] space-y-1">
-              <p className="font-bold text-[#202822] flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#527B61]" />
+            <div className="p-3.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC] space-y-1">
+              <p className="font-bold text-[#344B45] flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-[#398B78]" />
                 Model Assumptions
               </p>
               {comparison.assumptionsList.map((a, i) => (
-                <p key={i} className="text-[#727D73]">
+                <p key={i} className="text-[#52645C]">
                   • {a}
                 </p>
               ))}
             </div>
-            <div className="p-3.5 rounded-lg bg-[#C68A12]/10 border border-[#C68A12]/35 space-y-1">
+            <div className="p-3.5 rounded-lg bg-[#E9B94D]/10 border border-[#E9B94D]/35 space-y-1">
               <p className="font-bold text-[#9B630C]">Simulation Limitations</p>
               {comparison.limitationsList.map((l, i) => (
-                <p key={i} className="text-[#727D73]">
+                <p key={i} className="text-[#52645C]">
                   • {l}
                 </p>
               ))}

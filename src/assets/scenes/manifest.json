@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-06",
+  "styleReference": "Hand-painted Japanese anime summer countryside watercolor architecture",
+  "totalAssets": 12,
+  "totalKb": 979.95,
+  "assets": [
+    {
+      "file": "dashboard-header.webp",
+      "format": "image/webp",
+      "width": 1285,
+      "height": 480,
+      "bytes": 11668,
+      "sizeKb": 11.39
+    },
+    {
+      "file": "distant-mountains.webp",
+      "format": "image/webp",
+      "width": 1600,
+      "height": 440,
+      "bytes": 6254,
+      "sizeKb": 6.11
+    },
+    {
+      "file": "hero-countryside-poster.webp",
+      "format": "image/webp",
+      "width": 1280,
+      "height": 714,
+      "bytes": 131290,
+      "sizeKb": 128.21
+    },
+    {
+      "file": "hero-countryside.webp",
+      "format": "image/webp",
+      "width": 1376,
+      "height": 768,
+      "bytes": 216950,
+      "sizeKb": 211.87
+    },
+    {
+      "file": "journey-window.webp",
+      "format": "image/webp",
+      "width": 1376,
+      "height": 768,
+      "bytes": 212718,
+      "sizeKb": 207.73
+    },
+    {
+      "file": "login-garden.webp",
+      "format": "image/webp",
+      "width": 1200,
+      "height": 896,
+      "bytes": 150502,
+      "sizeKb": 146.97
+    },
+    {
+      "file": "moving-bus.webp",
+      "format": "image/webp",
+      "width": 520,
+      "height": 240,
+      "bytes": 12122,
+      "sizeKb": 11.84
+    },
+    {
+      "file": "moving-clouds.webp",
+      "format": "image/webp",
+      "width": 1400,
+      "height": 340,
+      "bytes": 29326,
+      "sizeKb": 28.64
+    },
+    {
+      "file": "road-foreground.webp",
+      "format": "image/webp",
+      "width": 1600,
+      "height": 240,
+      "bytes": 33864,
+      "sizeKb": 33.07
+    },
+    {
+      "file": "sunset-road.webp",
+      "format": "image/webp",
+      "width": 1376,
+      "height": 768,
+      "bytes": 187438,
+      "sizeKb": 183.04
+    },
+    {
+      "file": "village-background.webp",
+      "format": "image/webp",
+      "width": 1600,
+      "height": 380,
+      "bytes": 6524,
+      "sizeKb": 6.37
+    },
+    {
+      "file": "wind-chime.webp",
+      "format": "image/webp",
+      "width": 160,
+      "height": 320,
+      "bytes": 4808,
+      "sizeKb": 4.7
+    }
+  ]
+}

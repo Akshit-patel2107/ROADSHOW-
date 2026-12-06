@@ -104,8 +104,8 @@ export function Navbar({
       <div
         className={`mx-auto transition-all duration-300 rounded-full border flex items-center justify-between gap-4 ${
           scrolled
-            ? 'max-w-5xl px-4 sm:px-5 h-13 bg-[#FFFFFF]/88 backdrop-blur-md border-[#DCE5D9] shadow-[0_14px_36px_-12px_rgba(15,61,46,0.16)]'
-            : 'max-w-6xl px-5 sm:px-6 h-15 bg-[#FFFFFF]/92 backdrop-blur-sm border-[#DCE5D9]/90 shadow-[0_10px_28px_-10px_rgba(15,61,46,0.12)]'
+            ? 'max-w-5xl px-4 sm:px-5 h-13 bg-[#FFFFFF]/88 backdrop-blur-[14px] border-[#DCE5DC] shadow-[0_12px_32px_-12px_rgba(52,75,69,0.14)]'
+            : 'max-w-6xl px-5 sm:px-6 h-15 bg-[#FFFFFF]/90 backdrop-blur-[14px] border-[#DCE5DC] shadow-[0_10px_28px_-10px_rgba(52,75,69,0.1)]'
         }`}
       >
         <div className="shrink-0 flex items-center">{left}</div>
@@ -135,9 +135,9 @@ export function Sidebar({
   banner?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#DCE5D9] select-none">
+    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#DCE5DC] select-none">
       <div
-        className={`h-16 px-4 flex items-center border-b border-[#DCE5D9] shrink-0 ${
+        className={`h-16 px-4 flex items-center border-b border-[#DCE5DC] shrink-0 ${
           collapsed ? 'justify-center' : 'justify-between'
         }`}
       >
@@ -147,15 +147,15 @@ export function Sidebar({
           className="flex items-center gap-2.5 text-left rounded-full focus-visible:outline-none cursor-pointer"
           title="ROADSHADOW 2.0 Overview"
         >
-          <span className="w-9 h-9 rounded-full bg-[#0F3D2E] flex items-center justify-center shrink-0 shadow-xs">
-            <Shield className="w-4 h-4 text-[#B6F03C]" aria-hidden="true" />
+          <span className="w-9 h-9 rounded-full bg-[#398B78] flex items-center justify-center shrink-0 shadow-xs">
+            <Shield className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
           </span>
           {!collapsed && (
             <span className="leading-tight">
-              <span className="block font-medium tracking-tight text-sm text-[#202822] whitespace-nowrap">
+              <span className="block font-semibold tracking-tight text-sm text-[#344B45] whitespace-nowrap">
                 ROADSHADOW
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#527B61]">
+              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#398B78]">
                 Safety Intelligence
               </span>
             </span>
@@ -167,7 +167,7 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation drawer"
-            className="lg:hidden p-1.5 rounded-full text-[#727D73] hover:text-[#202822] hover:bg-[#E4ECE0]/60"
+            className="lg:hidden p-1.5 rounded-full text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -178,7 +178,7 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="hidden lg:inline-flex w-7 h-7 rounded-full border border-[#DCE5D9] bg-[#F4F7F1] hover:bg-[#E4ECE0] text-[#527B61] items-center justify-center shrink-0 transition-colors cursor-pointer"
+            className="hidden lg:inline-flex w-7 h-7 rounded-full border border-[#DCE5DC] bg-[#F5F8F2] hover:bg-[#DCEBDD] text-[#398B78] items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
           </button>
@@ -191,7 +191,7 @@ export function Sidebar({
         {SIDEBAR_NAV_GROUPS.map((group) => (
           <div key={group.label}>
             {!collapsed && (
-              <p className="px-3.5 mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#727D73]">
+              <p className="px-3.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#52645C]">
                 {group.label}
               </p>
             )}
@@ -210,8 +210,8 @@ export function Sidebar({
                           collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3.5 py-2'
                         } rounded-full text-[13px] font-medium transition-colors whitespace-nowrap ${
                           isActive
-                            ? 'bg-[#E4ECE0] text-[#0F3D2E]'
-                            : 'text-[#727D73] hover:text-[#202822] hover:bg-[#F4F7F1]'
+                            ? 'bg-[#DCEBDD] text-[#344B45] font-semibold'
+                            : 'text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC]'
                         }`
                       }
                     >
@@ -220,14 +220,14 @@ export function Sidebar({
                           <span className="flex items-center gap-2.5 min-w-0">
                             <Icon
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'text-[#0F3D2E]' : 'text-[#527B61]'
+                                isActive ? 'text-[#398B78]' : 'text-[#52645C]'
                               }`}
                               aria-hidden="true"
                             />
                             {!collapsed && <span className="truncate">{item.label}</span>}
                           </span>
                           {!collapsed && item.to === '/notifications' && unreadCount > 0 && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-[#D64545] text-white rounded-full">
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-[#D97868] text-white rounded-full">
                               {unreadCount}
                             </span>
                           )}
@@ -243,7 +243,7 @@ export function Sidebar({
       </nav>
 
       {!collapsed && footer && (
-        <div className="p-3 border-t border-[#DCE5D9] shrink-0 bg-[#F4F7F1]/65">{footer}</div>
+        <div className="p-3 border-t border-[#DCE5DC] shrink-0 bg-[#EDF4EC]/60">{footer}</div>
       )}
     </div>
   );
@@ -261,7 +261,7 @@ export function BottomTabBar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
   return (
     <nav
       aria-label="Mobile primary navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#DCE5D9] px-2 py-1.5 grid grid-cols-5 gap-1"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#DCE5DC] px-2 py-1.5 grid grid-cols-5 gap-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -272,7 +272,7 @@ export function BottomTabBar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
             end={tab.end}
             className={({ isActive }) =>
               `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-medium transition-colors ${
-                isActive ? 'bg-[#E4ECE0] text-[#0F3D2E]' : 'text-[#727D73] hover:text-[#202822]'
+                isActive ? 'bg-[#DCEBDD] text-[#344B45]' : 'text-[#52645C] hover:text-[#344B45]'
               }`
             }
           >
@@ -285,7 +285,7 @@ export function BottomTabBar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
         type="button"
         onClick={onOpenDrawer}
         aria-label="More navigation routes"
-        className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-medium text-[#727D73] hover:text-[#202822] hover:bg-[#F4F7F1] cursor-pointer"
+        className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-medium text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC] cursor-pointer"
       >
         <Menu className="w-4 h-4" aria-hidden="true" />
         <span>More</span>

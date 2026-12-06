@@ -222,10 +222,10 @@ export function RecommendationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">
+        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">
           Smart Road Safety Action Engine &amp; Recommendations
         </h1>
-        <p className="text-sm text-[#727D73] mt-1">
+        <p className="text-sm text-[#52645C] mt-1">
           Transparent engineering interventions ranked by observed conflict frequency, severity, vulnerable user exposure, confidence, and implementation feasibility.
         </p>
       </div>
@@ -233,30 +233,30 @@ export function RecommendationsPage() {
       {/* Feature 5: Ranked Deterministic Action Engine */}
       <section
         aria-label="Smart Road Safety Action Engine"
-        className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-5 shadow-2xs space-y-4"
+        className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-[#202822] flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#237A4B]" />
+            <h2 className="text-base font-bold text-[#344B45] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#398B78]" />
               <span>Automated Action Engine Proposals ({smartActionRecs.length})</span>
             </h2>
-            <p className="text-xs text-[#727D73]">
+            <p className="text-xs text-[#52645C]">
               Every recommendation cites exact conflict counts, video timestamps, mechanism, complexity, and measurement limitations.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/improvement-lab')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E4ECE0] hover:bg-[#D5E0D0] border border-[#DCE5D9] text-xs font-semibold text-[#202822]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EDF4EC] hover:bg-[#D5E0D0] border border-[#DCE5DC] text-xs font-semibold text-[#344B45]"
           >
-            <FlaskConical className="w-3.5 h-3.5 text-[#527B61]" />
+            <FlaskConical className="w-3.5 h-3.5 text-[#398B78]" />
             Open Digital Twin Simulator
           </button>
         </div>
 
         {smartActionRecs.length === 0 ? (
-          <p className="text-xs text-[#727D73] p-4 rounded-lg bg-[#F4F7F1] border border-[#DCE5D9]">
+          <p className="text-xs text-[#52645C] p-4 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
             No non-false-positive conflicts in the current scope yet. Analyse footage to auto-generate ranked engineering recommendations.
           </p>
         ) : (
@@ -264,47 +264,47 @@ export function RecommendationsPage() {
             {smartActionRecs.map((act, idx) => (
               <div
                 key={act.id}
-                className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9] space-y-2.5 flex flex-col justify-between"
+                className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] space-y-2.5 flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[11px] font-mono text-[#527B61] font-semibold">
+                      <span className="text-[11px] font-mono text-[#398B78] font-semibold">
                         RANK #{idx + 1} · {act.locationName}
                       </span>
-                      <h3 className="text-sm font-bold text-[#202822] mt-0.5">
+                      <h3 className="text-sm font-bold text-[#344B45] mt-0.5">
                         {act.identifiedIssue}
                       </h3>
                     </div>
                     <RiskIndicator category={act.priorityLevel} score={act.priorityScore} compact />
                   </div>
 
-                  <p className="text-xs text-[#202822] font-medium leading-relaxed">
+                  <p className="text-xs text-[#344B45] font-medium leading-relaxed">
                     {act.suggestedIntervention}
                   </p>
-                  <p className="text-xs text-[#727D73] leading-relaxed">
-                    <strong className="text-[#202822]">Mechanism:</strong> {act.expectedMechanism}
+                  <p className="text-xs text-[#52645C] leading-relaxed">
+                    <strong className="text-[#344B45]">Mechanism:</strong> {act.expectedMechanism}
                   </p>
-                  <p className="text-xs text-[#727D73] leading-relaxed">
-                    <strong className="text-[#202822]">Evidence:</strong> {act.supportingEvidence}
+                  <p className="text-xs text-[#52645C] leading-relaxed">
+                    <strong className="text-[#344B45]">Evidence:</strong> {act.supportingEvidence}
                   </p>
 
-                  <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#202822] pt-1">
-                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5D9]">
+                  <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#344B45] pt-1">
+                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
                       Users: {act.involvedRoadUsers.join(', ')}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5D9]">
+                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
                       Complexity: {act.implementationComplexity}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5D9]">
+                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
                       Evidence: {act.evidenceSufficiency}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5D9]">
+                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
                       Timestamps: {act.relevantTimestampsSec.map((t) => `${t}s`).join(', ')}
                     </span>
                   </div>
 
-                  <ul className="text-[11px] text-[#727D73] space-y-0.5 pt-1">
+                  <ul className="text-[11px] text-[#52645C] space-y-0.5 pt-1">
                     {act.limitations.map((lim, i) => (
                       <li key={i}>• {lim}</li>
                     ))}
@@ -312,11 +312,11 @@ export function RecommendationsPage() {
                 </div>
 
                 {canCreate && (
-                  <div className="pt-2 border-t border-[#DCE5D9] flex items-center justify-end gap-2">
+                  <div className="pt-2 border-t border-[#DCE5DC] flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => void handlePromoteActionRec(act)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-xs font-semibold"
                     >
                       <Save className="w-3.5 h-3.5" />
                       Save to Workspace Recommendations
@@ -333,11 +333,11 @@ export function RecommendationsPage() {
         <div className="xl:col-span-5 space-y-4">
           <form
             onSubmit={handleManualAdd}
-            className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4"
+            className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#527B61]" />
+              <h2 className="text-base font-semibold text-[#344B45] flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#398B78]" />
                 Add Recommendation
               </h2>
               {canCreate && (
@@ -345,7 +345,7 @@ export function RecommendationsPage() {
                   type="button"
                   disabled={aiBusy}
                   onClick={handleGenerateFromFingerprints}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#E4ECE0] border border-[#0F3D2E]/50 text-[#527B61] text-xs font-medium rounded-full hover:bg-[#D5E0D0]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EDF4EC] border border-[#344B45]/50 text-[#398B78] text-xs font-medium rounded-full hover:bg-[#D5E0D0]"
                 >
                   {aiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cpu className="w-3.5 h-3.5" />}
                   Draft with Gemini
@@ -354,21 +354,21 @@ export function RecommendationsPage() {
             </div>
 
             {aiError && (
-              <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 text-xs text-[#202822] flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
+              <div role="alert" className="p-3 rounded-md bg-[#D97868]/10 border border-[#D97868]/40 text-xs text-[#344B45] flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-[#D97868] shrink-0 mt-0.5" />
                 <span>{aiError}</span>
               </div>
             )}
 
             <div>
-              <label htmlFor="rec-loc" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rec-loc" className="block text-xs text-[#52645C] mb-1">
                 Target Road Location
               </label>
               <select
                 id="rec-loc"
                 value={locationId}
                 onChange={(e) => setLocationId(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               >
                 {(scopedLocations.length > 0 ? scopedLocations : locations).map((l) => (
                   <option key={l.id} value={l.id}>
@@ -379,7 +379,7 @@ export function RecommendationsPage() {
             </div>
 
             <div>
-              <label htmlFor="rec-title" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rec-title" className="block text-xs text-[#52645C] mb-1">
                 Intervention Title *
               </label>
               <input
@@ -388,20 +388,20 @@ export function RecommendationsPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Install Raised Table-Top Crosswalk"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="rec-cat" className="block text-xs text-[#727D73] mb-1">
+                <label htmlFor="rec-cat" className="block text-xs text-[#52645C] mb-1">
                   Category
                 </label>
                 <select
                   id="rec-cat"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as SafetyRecommendation['category'])}
-                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                  className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -411,14 +411,14 @@ export function RecommendationsPage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="rec-prio" className="block text-xs text-[#727D73] mb-1">
+                <label htmlFor="rec-prio" className="block text-xs text-[#52645C] mb-1">
                   Priority
                 </label>
                 <select
                   id="rec-prio"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as RiskCategory)}
-                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                  className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
                 >
                   {(['Critical', 'High', 'Medium', 'Low'] as const).map((p) => (
                     <option key={p} value={p}>
@@ -430,7 +430,7 @@ export function RecommendationsPage() {
             </div>
 
             <div>
-              <label htmlFor="rec-rationale" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rec-rationale" className="block text-xs text-[#52645C] mb-1">
                 Engineering Rationale *
               </label>
               <textarea
@@ -438,12 +438,12 @@ export function RecommendationsPage() {
                 rows={3}
                 value={rationale}
                 onChange={(e) => setRationale(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
 
             <div>
-              <label htmlFor="rec-evidence" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rec-evidence" className="block text-xs text-[#52645C] mb-1">
                 Evidence Summary
               </label>
               <input
@@ -452,12 +452,12 @@ export function RecommendationsPage() {
                 value={evidenceSummary}
                 onChange={(e) => setEvidenceSummary(e.target.value)}
                 placeholder="e.g. 5 morning peak conflicts observed across 2 weeks"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
 
             <div>
-              <label htmlFor="rec-steps" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rec-steps" className="block text-xs text-[#52645C] mb-1">
                 Implementation Steps (one per line)
               </label>
               <textarea
@@ -465,12 +465,12 @@ export function RecommendationsPage() {
                 rows={3}
                 value={stepsText}
                 onChange={(e) => setStepsText(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
 
             {formError && (
-              <p role="alert" className="text-xs text-[#D64545]">
+              <p role="alert" className="text-xs text-[#D97868]">
                 {formError}
               </p>
             )}
@@ -478,7 +478,7 @@ export function RecommendationsPage() {
             <button
               type="submit"
               disabled={!canCreate}
-              className="w-full px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
+              className="w-full px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full"
             >
               Save Recommendation
             </button>
@@ -487,7 +487,7 @@ export function RecommendationsPage() {
 
         <div className="xl:col-span-7 space-y-4">
           {scoped.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-10 text-center text-sm text-[#727D73]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No safety recommendations documented for this project yet.
             </div>
           ) : (
@@ -496,23 +496,23 @@ export function RecommendationsPage() {
               return (
                 <div
                   key={rec.id}
-                  className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3"
+                  className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-[#727D73]">
-                        <Lightbulb className="w-3.5 h-3.5 text-[#527B61]" />
+                      <div className="flex items-center gap-2 text-xs text-[#52645C]">
+                        <Lightbulb className="w-3.5 h-3.5 text-[#398B78]" />
                         <span>{rec.category}</span>
                         <span aria-hidden="true">·</span>
                         <span>{loc?.name || rec.locationId}</span>
                         {rec.generatedByAi && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#527B61]">Gemini-Assisted Draft</span>
+                            <span className="text-[#398B78]">Gemini-Assisted Draft</span>
                           </>
                         )}
                       </div>
-                      <h3 className="text-base font-semibold text-[#202822] mt-1">{rec.title}</h3>
+                      <h3 className="text-base font-semibold text-[#344B45] mt-1">{rec.title}</h3>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -527,7 +527,7 @@ export function RecommendationsPage() {
                               e.target.value as SafetyRecommendation['status']
                             )
                           }
-                          className="bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-2.5 py-1 text-xs text-[#202822]"
+                          className="bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-2.5 py-1 text-xs text-[#344B45]"
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -536,20 +536,20 @@ export function RecommendationsPage() {
                           ))}
                         </select>
                       ) : (
-                        <span className="text-xs font-mono text-[#202822]">{rec.status}</span>
+                        <span className="text-xs font-mono text-[#344B45]">{rec.status}</span>
                       )}
                     </div>
                   </div>
 
-                  <p className="text-sm text-[#727D73] leading-relaxed">{rec.rationale}</p>
-                  <p className="text-xs text-[#202822]">
-                    <span className="text-[#727D73]">Supporting Evidence:</span> {rec.evidenceSummary}
+                  <p className="text-sm text-[#52645C] leading-relaxed">{rec.rationale}</p>
+                  <p className="text-xs text-[#344B45]">
+                    <span className="text-[#52645C]">Supporting Evidence:</span> {rec.evidenceSummary}
                   </p>
 
                   {rec.implementationSteps.length > 0 && (
-                    <div className="pt-2 border-t border-[#DCE5D9] text-xs">
-                      <p className="font-medium text-[#202822] mb-1">Implementation Steps</p>
-                      <ol className="list-decimal list-inside space-y-1 text-[#727D73]">
+                    <div className="pt-2 border-t border-[#DCE5DC] text-xs">
+                      <p className="font-medium text-[#344B45] mb-1">Implementation Steps</p>
+                      <ol className="list-decimal list-inside space-y-1 text-[#52645C]">
                         {rec.implementationSteps.map((step, i) => (
                           <li key={i}>{step}</li>
                         ))}

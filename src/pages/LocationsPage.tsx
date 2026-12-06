@@ -97,7 +97,7 @@ export function LocationsPage() {
       } else {
         pickerMarkerRef.current = L.circleMarker([lat, lng], {
           radius: 8,
-          color: '#202822',
+          color: '#344B45',
           weight: 2,
           fillColor: '#F28C38',
           fillOpacity: 0.9,
@@ -168,8 +168,8 @@ export function LocationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Location Management</h1>
-        <p className="text-sm text-[#727D73] mt-1">
+        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Location Management</h1>
+        <p className="text-sm text-[#52645C] mt-1">
           Register monitored intersections, school zones, highway merges, and pedestrian crossings with validated GPS coordinates.
         </p>
       </div>
@@ -178,15 +178,15 @@ export function LocationsPage() {
         {/* Left: Add Location Form + Interactive Map Picker */}
         <form
           onSubmit={handleCreate}
-          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4"
+          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
         >
           <div className="flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#527B61]" />
-            <h2 className="text-base font-semibold text-[#202822]">Register Road Location</h2>
+            <Plus className="w-4 h-4 text-[#398B78]" />
+            <h2 className="text-base font-semibold text-[#344B45]">Register Road Location</h2>
           </div>
 
           <div>
-            <label htmlFor="loc-name" className="block text-xs text-[#727D73] mb-1">
+            <label htmlFor="loc-name" className="block text-xs text-[#52645C] mb-1">
               Location Name *
             </label>
             <input
@@ -195,20 +195,20 @@ export function LocationsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Borsad Chokdi Four-Way Junction"
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="loc-project" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-project" className="block text-xs text-[#52645C] mb-1">
                 Project *
               </label>
               <select
                 id="loc-project"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -218,14 +218,14 @@ export function LocationsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="loc-type" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-type" className="block text-xs text-[#52645C] mb-1">
                 Location Type *
               </label>
               <select
                 id="loc-type"
                 value={locationType}
                 onChange={(e) => setLocationType(e.target.value as LocationType)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               >
                 {LOCATION_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -237,7 +237,7 @@ export function LocationsPage() {
           </div>
 
           <div>
-            <label htmlFor="loc-addr" className="block text-xs text-[#727D73] mb-1">
+            <label htmlFor="loc-addr" className="block text-xs text-[#52645C] mb-1">
               Street Address / Landmark
             </label>
             <input
@@ -246,13 +246,13 @@ export function LocationsPage() {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="e.g. Ring Road & Station Approach"
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label htmlFor="loc-city" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-city" className="block text-xs text-[#52645C] mb-1">
                 City
               </label>
               <input
@@ -260,11 +260,11 @@ export function LocationsPage() {
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-2.5 py-1.5 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-2.5 py-1.5 text-sm text-[#344B45]"
               />
             </div>
             <div>
-              <label htmlFor="loc-state" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-state" className="block text-xs text-[#52645C] mb-1">
                 State
               </label>
               <input
@@ -272,11 +272,11 @@ export function LocationsPage() {
                 type="text"
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-2.5 py-1.5 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-2.5 py-1.5 text-sm text-[#344B45]"
               />
             </div>
             <div>
-              <label htmlFor="loc-country" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-country" className="block text-xs text-[#52645C] mb-1">
                 Country
               </label>
               <input
@@ -284,14 +284,14 @@ export function LocationsPage() {
                 type="text"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-2.5 py-1.5 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-2.5 py-1.5 text-sm text-[#344B45]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="loc-lat" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-lat" className="block text-xs text-[#52645C] mb-1">
                 Latitude * (Click map or enter)
               </label>
               <input
@@ -300,11 +300,11 @@ export function LocationsPage() {
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
                 placeholder="22.5645"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
               />
             </div>
             <div>
-              <label htmlFor="loc-lng" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="loc-lng" className="block text-xs text-[#52645C] mb-1">
                 Longitude *
               </label>
               <input
@@ -313,24 +313,24 @@ export function LocationsPage() {
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value)}
                 placeholder="72.9289"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
               />
             </div>
           </div>
 
           {/* Click-to-pick OpenStreetMap selector */}
           <div className="space-y-1">
-            <p className="text-xs text-[#727D73]">
+            <p className="text-xs text-[#52645C]">
               Click anywhere on the map to set verified coordinates:
             </p>
             <div
               ref={pickerMapEl}
-              className="h-44 w-full rounded-md overflow-hidden border border-[#DCE5D9] z-10 relative"
+              className="h-44 w-full rounded-md overflow-hidden border border-[#DCE5DC] z-10 relative"
             />
           </div>
 
           <div>
-            <label htmlFor="loc-desc" className="block text-xs text-[#727D73] mb-1">
+            <label htmlFor="loc-desc" className="block text-xs text-[#52645C] mb-1">
               Site Description
             </label>
             <textarea
@@ -339,13 +339,13 @@ export function LocationsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Signalized arms, lane markings, school/hospital proximity..."
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             />
           </div>
 
           {formError && (
-            <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 text-xs text-[#202822] flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
+            <div role="alert" className="p-3 rounded-md bg-[#D97868]/10 border border-[#D97868]/40 text-xs text-[#344B45] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-[#D97868] shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
           )}
@@ -353,7 +353,7 @@ export function LocationsPage() {
           <button
             type="submit"
             disabled={!canManage || saving}
-            className="w-full px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
+            className="w-full px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full"
           >
             {saving ? 'Saving Location...' : 'Save Road Location'}
           </button>
@@ -362,7 +362,7 @@ export function LocationsPage() {
         {/* Right: Locations Directory */}
         <div className="xl:col-span-7 space-y-3">
           {scopedLocations.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-10 text-center text-sm text-[#727D73]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No locations registered for this project yet. Use the form on the left to add your first monitored road site.
             </div>
           ) : (
@@ -376,19 +376,19 @@ export function LocationsPage() {
                 <div
                   key={loc.id}
                   className={`bg-[#FFFFFF] border rounded-lg p-5 transition-colors ${
-                    isHighlighted ? 'border-[#0F3D2E]' : 'border-[#DCE5D9]'
+                    isHighlighted ? 'border-[#344B45]' : 'border-[#DCE5DC]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-[#527B61]">
+                      <div className="flex items-center gap-2 text-xs text-[#398B78]">
                         <MapPin className="w-3.5 h-3.5" />
                         <span>{loc.locationType}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#727D73]">{proj?.name || loc.projectId}</span>
+                        <span className="text-[#52645C]">{proj?.name || loc.projectId}</span>
                       </div>
-                      <h3 className="text-base font-semibold text-[#202822] mt-1">{loc.name}</h3>
-                      <p className="text-xs text-[#727D73] mt-0.5">
+                      <h3 className="text-base font-semibold text-[#344B45] mt-1">{loc.name}</h3>
+                      <p className="text-xs text-[#52645C] mt-0.5">
                         {loc.address ? `${loc.address}, ` : ''}
                         {loc.city}, {loc.state}, {loc.country}
                       </p>
@@ -399,7 +399,7 @@ export function LocationsPage() {
                         type="button"
                         onClick={() => setDeleteTargetId(loc.id)}
                         aria-label={`Delete location ${loc.name}`}
-                        className="p-2 text-[#727D73] hover:text-[#D64545] rounded-md hover:bg-[#E4ECE0]"
+                        className="p-2 text-[#52645C] hover:text-[#D97868] rounded-md hover:bg-[#EDF4EC]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -407,21 +407,21 @@ export function LocationsPage() {
                   </div>
 
                   {loc.description && (
-                    <p className="text-xs text-[#727D73] mt-2 leading-relaxed">
+                    <p className="text-xs text-[#52645C] mt-2 leading-relaxed">
                       {loc.description}
                     </p>
                   )}
 
-                  <div className="mt-3 pt-3 border-t border-[#DCE5D9] flex flex-wrap items-center gap-4 text-xs text-[#727D73]">
+                  <div className="mt-3 pt-3 border-t border-[#DCE5DC] flex flex-wrap items-center gap-4 text-xs text-[#52645C]">
                     <span className="font-mono tabular-nums">
                       GPS: {loc.latitude.toFixed(4)}, {loc.longitude.toFixed(4)}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-[#202822]">
+                    <span className="font-mono tabular-nums text-[#344B45]">
                       {camCount} Camera{camCount === 1 ? '' : 's'}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-[#202822]">
+                    <span className="font-mono tabular-nums text-[#344B45]">
                       {evCount} Conflict Event{evCount === 1 ? '' : 's'}
                     </span>
                   </div>

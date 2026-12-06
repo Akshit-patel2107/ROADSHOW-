@@ -6,29 +6,54 @@ import type { Transition, Variants } from 'motion/react';
  */
 
 export const MOTION_DURATIONS = {
-  micro: 0.18, // 180ms small UI feedback
-  page: 0.3, // 300ms route transition
-  standard: 0.42, // cards & panels
-  reveal: 0.56, // scroll storytelling reveals
-  hero: 0.9, // cinematic entrance / parallax settle
+  micro: 0.18,
+  buttonHover: 0.2, // 200ms button hover
+  cardHover: 0.25, // 250ms card hover
+  page: 0.3,
+  standard: 0.42,
+  reveal: 0.56,
+  sceneCrossfade: 0.8, // 800ms smooth scene crossfade
+  hero: 0.9,
+} as const;
+
+export const AMBIENT_CYCLE_SECONDS = {
+  grassMin: 3.2,
+  grassMax: 4.8,
+  windChime: 6.4,
+  particleMin: 6.5,
+  particleMax: 11.5,
+  cloudDriftSlow: 36,
+  cloudDriftMid: 24,
 } as const;
 
 export const MOTION_EASINGS = {
+  gentleInOut: [0.45, 0, 0.55, 1] as const,
   outCubic: [0.22, 1, 0.36, 1] as const,
   inOutCubic: [0.65, 0, 0.35, 1] as const,
   springGentle: { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 } as const,
 };
 
 export const MOTION_STAGGER = {
-  cards: 0.06, // ~60ms stagger between dashboard stat cards
+  cards: 0.06,
   list: 0.04,
   chapters: 0.1,
 } as const;
 
-export const TRANSITION_PRESETS: Record<'micro' | 'page' | 'reveal' | 'hero', Transition> = {
+export const TRANSITION_PRESETS: Record<
+  'micro' | 'button' | 'card' | 'page' | 'reveal' | 'scene' | 'hero',
+  Transition
+> = {
   micro: {
     duration: MOTION_DURATIONS.micro,
     ease: MOTION_EASINGS.outCubic,
+  },
+  button: {
+    duration: MOTION_DURATIONS.buttonHover,
+    ease: MOTION_EASINGS.gentleInOut,
+  },
+  card: {
+    duration: MOTION_DURATIONS.cardHover,
+    ease: MOTION_EASINGS.gentleInOut,
   },
   page: {
     duration: MOTION_DURATIONS.page,
@@ -37,6 +62,10 @@ export const TRANSITION_PRESETS: Record<'micro' | 'page' | 'reveal' | 'hero', Tr
   reveal: {
     duration: MOTION_DURATIONS.reveal,
     ease: MOTION_EASINGS.outCubic,
+  },
+  scene: {
+    duration: MOTION_DURATIONS.sceneCrossfade,
+    ease: MOTION_EASINGS.gentleInOut,
   },
   hero: {
     duration: MOTION_DURATIONS.hero,

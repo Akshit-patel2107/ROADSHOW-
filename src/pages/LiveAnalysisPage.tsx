@@ -84,23 +84,23 @@ export function LiveAnalysisPage() {
   return (
     <div className="space-y-6 max-w-5xl">
       <div>
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Live CCTV &amp; RTSP Analysis Adapter</h1>
-        <p className="text-sm text-[#727D73] mt-1">
+        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Live CCTV &amp; RTSP Analysis Adapter</h1>
+        <p className="text-sm text-[#52645C] mt-1">
           Secure server-side RTSP-to-Processing-Service architecture. ROADSHADOW never renders fake live CCTV feeds or exposes camera credentials to browsers.
         </p>
       </div>
 
       {/* Honest Worker Connection State */}
-      <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-6 space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-6 space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex items-start gap-3">
             <Radio
               className={`w-5 h-5 mt-0.5 shrink-0 ${
-                serverHealth.cvAdapter.rtspIngestionReady ? 'text-[#237A4B]' : 'text-[#C68A12]'
+                serverHealth.cvAdapter.rtspIngestionReady ? 'text-[#398B78]' : 'text-[#7A5810]'
               }`}
             />
             <div>
-              <h2 className="text-base font-semibold text-[#202822]">
+              <h2 className="text-base font-semibold text-[#344B45]">
                 Live RTSP Stream Ingestion Status:{' '}
                 {serverHealth.cvAdapter.rtspIngestionReady
                   ? 'Connected'
@@ -108,7 +108,7 @@ export function LiveAnalysisPage() {
                     ? 'Python YOLOv8 + ByteTrack Worker Active (Upload Mode)'
                     : 'Upload Analysis Pipeline Ready'}
               </h2>
-              <p className="text-sm text-[#727D73] mt-1 leading-relaxed">
+              <p className="text-sm text-[#52645C] mt-1 leading-relaxed">
                 ROADSHADOW runs real YOLOv8 + ByteTrack computer vision ({serverHealth.cvWorker?.modelVersion || 'yolov8n.pt'} · {serverHealth.cvWorker?.status || 'checked'}) and optional Gemini AI summarization on uploaded traffic footage (MP4/MOV/AVI/WebM). Continuous live RTSP stream decoding requires a dedicated stream relay worker; use Upload Video to analyse recorded junction clips.
               </p>
             </div>
@@ -126,7 +126,7 @@ export function LiveAnalysisPage() {
                   setRefreshing(false);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#E4ECE0] hover:bg-[#D5E0D0] border border-[#DCE5D9] text-[#202822] text-xs font-medium rounded-full whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EDF4EC] hover:bg-[#D5E0D0] border border-[#DCE5DC] text-[#344B45] text-xs font-medium rounded-full whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh Status
@@ -134,7 +134,7 @@ export function LiveAnalysisPage() {
             <button
               type="button"
               onClick={() => navigate('/upload')}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full whitespace-nowrap"
             >
               <Upload className="w-4 h-4" />
               Analyse Uploaded Video
@@ -142,16 +142,16 @@ export function LiveAnalysisPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-4 border-t border-[#DCE5D9] text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-4 border-t border-[#DCE5DC] text-xs">
           {[
             { step: '01. Traffic Footage', detail: 'Upload recorded MP4, MOV, AVI, or WebM clips from roadside cameras or NVR exports.' },
             { step: '02. Metadata & Calibration', detail: 'Server probes clip FPS/dimensions and validates optional Mode B ground-plane homography points.' },
             { step: '03. YOLOv8 + ByteTrack CV', detail: 'Python worker detects road users, assigns persistent IDs, calculates TTC/PET, and exports annotated MP4.' },
             { step: '04. Intelligence & Storage', detail: 'Persists tracks, spatial hotspots, Priority Index, and optional Gemini explanations safely.' },
           ].map((item) => (
-            <div key={item.step} className="p-3 rounded-md bg-[#E4ECE0] border border-[#DCE5D9]">
-              <p className="font-semibold text-[#202822]">{item.step}</p>
-              <p className="text-[#727D73] mt-1 leading-relaxed">{item.detail}</p>
+            <div key={item.step} className="p-3 rounded-md bg-[#EDF4EC] border border-[#DCE5DC]">
+              <p className="font-semibold text-[#344B45]">{item.step}</p>
+              <p className="text-[#52645C] mt-1 leading-relaxed">{item.detail}</p>
             </div>
           ))}
         </div>
@@ -161,27 +161,27 @@ export function LiveAnalysisPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form
           onSubmit={handleValidateRtsp}
-          className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4"
+          className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
         >
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#527B61]" />
-            <h2 className="text-base font-semibold text-[#202822]">
+            <ShieldCheck className="w-5 h-5 text-[#398B78]" />
+            <h2 className="text-base font-semibold text-[#344B45]">
               Validate RTSP Stream Policy
             </h2>
           </div>
-          <p className="text-xs text-[#727D73]">
+          <p className="text-xs text-[#52645C]">
             Checks camera stream host security policy on the server without persisting or returning credentials to client state.
           </p>
 
           <div>
-            <label htmlFor="rtsp-cam" className="block text-xs font-medium text-[#727D73] mb-1.5">
+            <label htmlFor="rtsp-cam" className="block text-xs font-medium text-[#52645C] mb-1.5">
               Registered Camera
             </label>
             <select
               id="rtsp-cam"
               value={selectedCameraId}
               onChange={(e) => setSelectedCameraId(e.target.value)}
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             >
               {(scopedCameras.length > 0 ? scopedCameras : cameras).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -193,21 +193,21 @@ export function LiveAnalysisPage() {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label htmlFor="rtsp-proto" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="rtsp-proto" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Protocol
               </label>
               <select
                 id="rtsp-proto"
                 value={protocol}
                 onChange={(e) => setProtocol(e.target.value as 'rtsp' | 'rtsps')}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono"
               >
                 <option value="rtsps">rtsps://</option>
                 <option value="rtsp">rtsp://</option>
               </select>
             </div>
             <div className="col-span-2">
-              <label htmlFor="rtsp-host" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="rtsp-host" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Stream Gateway Hostname
               </label>
               <input
@@ -216,7 +216,7 @@ export function LiveAnalysisPage() {
                 value={streamHost}
                 onChange={(e) => setStreamHost(e.target.value)}
                 placeholder="cctv-gateway.smartcity.gov.in"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono"
               />
             </div>
           </div>
@@ -226,14 +226,14 @@ export function LiveAnalysisPage() {
               role="status"
               className={`p-3 rounded-md border text-xs flex items-start gap-2 ${
                 testResult.ok
-                  ? 'bg-[#237A4B]/10 border-[#237A4B]/40 text-[#202822]'
-                  : 'bg-[#C68A12]/10 border-[#C68A12]/40 text-[#202822]'
+                  ? 'bg-[#398B78]/10 border-[#398B78]/40 text-[#344B45]'
+                  : 'bg-[#E9B94D]/10 border-[#E9B94D]/40 text-[#344B45]'
               }`}
             >
               {testResult.ok ? (
-                <CheckCircle2 className="w-4 h-4 text-[#237A4B] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#398B78] shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-[#C68A12] shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-[#E9B94D] shrink-0 mt-0.5" />
               )}
               <span className="leading-relaxed">{testResult.message}</span>
             </div>
@@ -242,43 +242,43 @@ export function LiveAnalysisPage() {
           <button
             type="submit"
             disabled={testing}
-            className="px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
+            className="px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full"
           >
             {testing ? 'Validating...' : 'Validate & Probe RTSP Adapter'}
           </button>
         </form>
 
         {/* Registered Cameras Readiness */}
-        <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3">
+        <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#202822]">
+            <h2 className="text-base font-semibold text-[#344B45]">
               Camera Stream Readiness ({scopedCameras.length})
             </h2>
             <button
               type="button"
               onClick={() => navigate('/cameras')}
-              className="text-xs text-[#527B61] hover:underline"
+              className="text-xs text-[#398B78] hover:underline"
             >
               Manage Cameras
             </button>
           </div>
           {scopedCameras.length === 0 ? (
-            <p className="text-xs text-[#727D73] py-4">
+            <p className="text-xs text-[#52645C] py-4">
               No cameras registered under the currently selected project.
             </p>
           ) : (
-            <div className="divide-y divide-[#DCE5D9]">
+            <div className="divide-y divide-[#DCE5DC]">
               {scopedCameras.map((cam) => {
                 const loc = locations.find((l) => l.id === cam.locationId);
                 return (
                   <div key={cam.id} className="py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#202822] truncate">{cam.name}</p>
-                      <p className="text-xs text-[#727D73] truncate">
+                      <p className="text-sm font-medium text-[#344B45] truncate">{cam.name}</p>
+                      <p className="text-xs text-[#52645C] truncate">
                         {loc?.name || cam.locationId} · {cam.resolution} · {cam.status}
                       </p>
                     </div>
-                    <span className="text-xs font-mono text-[#727D73] whitespace-nowrap">
+                    <span className="text-xs font-mono text-[#52645C] whitespace-nowrap">
                       {cam.rtspAdapterEnabled
                         ? serverHealth.cvAdapter.rtspIngestionReady
                           ? 'RTSP Ready'

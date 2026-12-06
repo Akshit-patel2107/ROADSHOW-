@@ -424,10 +424,10 @@ export function CamerasPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Road Camera &amp; Source Selection</h1>
-          <p className="text-sm text-[#727D73] mt-1">
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Road Camera &amp; Source Selection</h1>
+          <p className="text-sm text-[#52645C] mt-1">
             Select an active road camera, uploaded traffic clip, authorized RTSP endpoint, or labelled Demo Camera feed for{' '}
-            <strong className="text-[#202822]">
+            <strong className="text-[#344B45]">
               {activeProject ? activeProject.name : 'All Active Projects'}
             </strong>
             .
@@ -441,7 +441,7 @@ export function CamerasPage() {
             setActiveTab('registered');
             setShowRegisterForm((v) => !v);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Register Camera
@@ -452,10 +452,10 @@ export function CamerasPage() {
       <section
         aria-label="Selected camera source summary"
         data-testid="selected-camera-summary"
-        className="bg-[#FFFFFF] border border-[#0F3D2E]/50 rounded-lg p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center"
+        className="bg-[#FFFFFF] border border-[#344B45]/50 rounded-lg p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center"
       >
         <div className="lg:col-span-3">
-          <div className="relative aspect-[16/9] rounded-md overflow-hidden bg-[#F4F7F1] border border-[#DCE5D9]">
+          <div className="relative aspect-[16/9] rounded-md overflow-hidden bg-[#F5F8F2] border border-[#DCE5DC]">
             {selectedSource?.previewUrl ? (
               <img
                 src={selectedSource.previewUrl}
@@ -464,13 +464,13 @@ export function CamerasPage() {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#727D73] p-3 text-center">
-                <CameraIcon className="w-6 h-6 text-[#527B61] mb-1.5" />
+              <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#52645C] p-3 text-center">
+                <CameraIcon className="w-6 h-6 text-[#398B78] mb-1.5" />
                 <span>No source selected yet</span>
               </div>
             )}
             {selectedSource?.sourceMode === 'demo_camera' && (
-              <span className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#F4F7F1]/90 border border-[#0F3D2E] text-[#527B61] rounded">
+              <span className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#F5F8F2]/90 border border-[#344B45] text-[#398B78] rounded">
                 DEMO CAMERA
               </span>
             )}
@@ -478,41 +478,41 @@ export function CamerasPage() {
         </div>
 
         <div className="lg:col-span-6 space-y-1.5 min-w-0">
-          <p className="text-xs font-mono uppercase text-[#527B61]">
+          <p className="text-xs font-mono uppercase text-[#398B78]">
             {selectedSource
               ? `Selected Source · ${selectedSource.sourceMode.replace('_', ' ')}`
               : 'No Road Camera or Footage Selected'}
           </p>
-          <h2 className="text-lg font-semibold text-[#202822] truncate">
+          <h2 className="text-lg font-semibold text-[#344B45] truncate">
             {selectedSource ? selectedSource.label : 'Choose a source below to enable analysis'}
           </h2>
           {selectedSource ? (
             <>
-              <p className="text-xs text-[#727D73]">
+              <p className="text-xs text-[#52645C]">
                 {selectedSource.locationName} · Source ID:{' '}
-                <span className="font-mono text-[#202822]">{selectedSource.sourceId}</span>
+                <span className="font-mono text-[#344B45]">{selectedSource.sourceId}</span>
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                 <span
                   className={`font-mono font-medium ${
-                    selectedSource.isSelectable ? 'text-[#237A4B]' : 'text-[#D64545]'
+                    selectedSource.isSelectable ? 'text-[#398B78]' : 'text-[#D97868]'
                   }`}
                 >
                   Status: {selectedSource.status}
                 </span>
-                <span className="text-[#727D73]">
+                <span className="text-[#52645C]">
                   · Remembered for {activeProject ? activeProject.name : 'Workspace'}
                 </span>
               </div>
               {!selectedSource.isSelectable && selectedSource.disabledReason && (
-                <p role="alert" className="text-xs text-[#D64545] pt-1 flex items-start gap-1.5">
+                <p role="alert" className="text-xs text-[#D97868] pt-1 flex items-start gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>{selectedSource.disabledReason}</span>
                 </p>
               )}
             </>
           ) : (
-            <p className="text-xs text-[#727D73]">
+            <p className="text-xs text-[#52645C]">
               Pick an Active registered camera, an uploaded project video, or a Demo Camera feed below. Your choice is remembered per project.
             </p>
           )}
@@ -532,9 +532,9 @@ export function CamerasPage() {
           <button
             type="button"
             onClick={() => navigate('/upload')}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#E4ECE0] hover:bg-[#D5E0D0] border border-[#DCE5D9] text-xs font-medium text-[#202822] rounded-md"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#EDF4EC] hover:bg-[#D5E0D0] border border-[#DCE5DC] text-xs font-medium text-[#344B45] rounded-md"
           >
-            <Upload className="w-3.5 h-3.5 text-[#527B61]" />
+            <Upload className="w-3.5 h-3.5 text-[#398B78]" />
             Upload New Traffic Clip
           </button>
         </div>
@@ -544,7 +544,7 @@ export function CamerasPage() {
       <div
         role="tablist"
         aria-label="Camera and video source modes"
-        className="flex flex-wrap gap-2 border-b border-[#DCE5D9] pb-3"
+        className="flex flex-wrap gap-2 border-b border-[#DCE5DC] pb-3"
       >
         {(
           [
@@ -565,8 +565,8 @@ export function CamerasPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-full transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-[#0F3D2E] text-white'
-                  : 'bg-[#FFFFFF] border border-[#DCE5D9] text-[#727D73] hover:text-[#202822]'
+                  ? 'bg-[#2F7565] text-white'
+                  : 'bg-[#FFFFFF] border border-[#DCE5DC] text-[#52645C] hover:text-[#344B45]'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -582,12 +582,12 @@ export function CamerasPage() {
           {showRegisterForm && (
             <form
               onSubmit={handleCreate}
-              className="bg-[#FFFFFF] border border-[#0F3D2E]/50 rounded-lg p-5 space-y-4"
+              className="bg-[#FFFFFF] border border-[#344B45]/50 rounded-lg p-5 space-y-4"
             >
-              <h2 className="text-base font-semibold text-[#202822]">Register New Traffic Camera</h2>
+              <h2 className="text-base font-semibold text-[#344B45]">Register New Traffic Camera</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label htmlFor="cam-name" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-name" className="block text-xs text-[#52645C] mb-1">
                     Camera Name / Asset ID *
                   </label>
                   <input
@@ -596,18 +596,18 @@ export function CamerasPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. CAM-TH-SW02 (West Arm)"
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cam-loc" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-loc" className="block text-xs text-[#52645C] mb-1">
                     Associated Location *
                   </label>
                   <select
                     id="cam-loc"
                     value={locationId}
                     onChange={(e) => setLocationId(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
                   >
                     {(scopedLocations.length > 0 ? scopedLocations : locations).map((l) => (
                       <option key={l.id} value={l.id}>
@@ -617,14 +617,14 @@ export function CamerasPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="cam-status" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-status" className="block text-xs text-[#52645C] mb-1">
                     Connection Status
                   </label>
                   <select
                     id="cam-status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as CameraStatus)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
                   >
                     {CAMERA_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -637,7 +637,7 @@ export function CamerasPage() {
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div>
-                  <label htmlFor="cam-type" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-type" className="block text-xs text-[#52645C] mb-1">
                     Camera Type
                   </label>
                   <input
@@ -645,11 +645,11 @@ export function CamerasPage() {
                     type="text"
                     value={cameraType}
                     onChange={(e) => setCameraType(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cam-dir" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-dir" className="block text-xs text-[#52645C] mb-1">
                     Viewing Direction
                   </label>
                   <input
@@ -657,11 +657,11 @@ export function CamerasPage() {
                     type="text"
                     value={direction}
                     onChange={(e) => setDirection(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cam-res" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-res" className="block text-xs text-[#52645C] mb-1">
                     Resolution
                   </label>
                   <input
@@ -669,11 +669,11 @@ export function CamerasPage() {
                     type="text"
                     value={resolution}
                     onChange={(e) => setResolution(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cam-fps" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-fps" className="block text-xs text-[#52645C] mb-1">
                     FPS
                   </label>
                   <input
@@ -683,14 +683,14 @@ export function CamerasPage() {
                     max={120}
                     value={frameRate}
                     onChange={(e) => setFrameRate(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="cam-install" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-install" className="block text-xs text-[#52645C] mb-1">
                     Installation Date
                   </label>
                   <input
@@ -698,11 +698,11 @@ export function CamerasPage() {
                     type="date"
                     value={installationDate}
                     onChange={(e) => setInstallationDate(e.target.value)}
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cam-desc" className="block text-xs text-[#727D73] mb-1">
+                  <label htmlFor="cam-desc" className="block text-xs text-[#52645C] mb-1">
                     Field Notes
                   </label>
                   <input
@@ -711,12 +711,12 @@ export function CamerasPage() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Pole height, field of view, occlusion notes..."
-                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                    className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-[#727D73] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#52645C] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={rtspAdapterEnabled}
@@ -727,7 +727,7 @@ export function CamerasPage() {
               </label>
 
               {formError && (
-                <p role="alert" className="text-xs text-[#D64545]">
+                <p role="alert" className="text-xs text-[#D97868]">
                   {formError}
                 </p>
               )}
@@ -736,13 +736,13 @@ export function CamerasPage() {
                 <button
                   type="button"
                   onClick={() => setShowRegisterForm(false)}
-                  className="px-3 py-1.5 bg-[#E4ECE0] border border-[#DCE5D9] text-xs text-[#727D73] rounded-md"
+                  className="px-3 py-1.5 bg-[#EDF4EC] border border-[#DCE5DC] text-xs text-[#52645C] rounded-md"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-xs font-medium rounded-full"
+                  className="px-4 py-1.5 bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-xs font-medium rounded-full"
                 >
                   Save &amp; Select Camera
                 </button>
@@ -751,7 +751,7 @@ export function CamerasPage() {
           )}
 
           {scopedCameras.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-10 text-center text-sm text-[#727D73]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No road cameras registered for this project yet. Click &ldquo;Register Camera&rdquo; or switch to Demo Camera Mode.
             </div>
           ) : (
@@ -770,19 +770,19 @@ export function CamerasPage() {
                     data-testid={`camera-card-${cam.id}`}
                     className={`bg-[#FFFFFF] rounded-lg p-5 space-y-3 border transition-colors ${
                       isSelected
-                        ? 'border-[#0F3D2E] ring-1 ring-[#F28C38]/40'
-                        : 'border-[#DCE5D9] hover:border-[#A9BDA8]/50'
+                        ? 'border-[#344B45] ring-1 ring-[#F28C38]/40'
+                        : 'border-[#DCE5DC] hover:border-[#B9D9CC]/50'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-mono text-[#727D73]">
+                        <p className="text-[11px] font-mono text-[#52645C]">
                           ID: {cam.id} · {proj?.name || cam.projectId}
                         </p>
-                        <h3 className="text-base font-semibold text-[#202822] mt-0.5">
+                        <h3 className="text-base font-semibold text-[#344B45] mt-0.5">
                           {cam.name}
                         </h3>
-                        <p className="text-xs text-[#727D73] mt-0.5">
+                        <p className="text-xs text-[#52645C] mt-0.5">
                           {loc?.name || cam.locationId} · {cam.direction}
                         </p>
                       </div>
@@ -795,7 +795,7 @@ export function CamerasPage() {
                             onChange={(e) =>
                               void updateCamera(cam.id, { status: e.target.value as CameraStatus })
                             }
-                            className="bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-2 py-1 text-xs text-[#202822]"
+                            className="bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-2 py-1 text-xs text-[#344B45]"
                           >
                             {CAMERA_STATUSES.map((s) => (
                               <option key={s} value={s}>
@@ -804,7 +804,7 @@ export function CamerasPage() {
                             ))}
                           </select>
                         ) : (
-                          <span className="text-xs font-mono text-[#202822]">{cam.status}</span>
+                          <span className="text-xs font-mono text-[#344B45]">{cam.status}</span>
                         )}
 
                         {canManage && (
@@ -812,7 +812,7 @@ export function CamerasPage() {
                             type="button"
                             onClick={() => setDeleteId(cam.id)}
                             aria-label={`Delete camera ${cam.name}`}
-                            className="p-1.5 text-[#727D73] hover:text-[#D64545] rounded hover:bg-[#E4ECE0]"
+                            className="p-1.5 text-[#52645C] hover:text-[#D97868] rounded hover:bg-[#EDF4EC]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -821,13 +821,13 @@ export function CamerasPage() {
                     </div>
 
                     {cam.description && (
-                      <p className="text-xs text-[#727D73] leading-relaxed">{cam.description}</p>
+                      <p className="text-xs text-[#52645C] leading-relaxed">{cam.description}</p>
                     )}
 
-                    <div className="pt-2.5 border-t border-[#DCE5D9] flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs font-mono text-[#727D73]">
+                    <div className="pt-2.5 border-t border-[#DCE5DC] flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-[#52645C]">
                         {cam.resolution} · {cam.frameRate ?? 25} fps ·{' '}
-                        <span className={usable ? 'text-[#237A4B]' : 'text-[#C68A12]'}>
+                        <span className={usable ? 'text-[#398B78]' : 'text-[#7A5810]'}>
                           {cam.status}
                         </span>
                         {cam.rtspAdapterEnabled
@@ -842,8 +842,8 @@ export function CamerasPage() {
                         onClick={() => void handleSelectRegisteredCamera(cam)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
                           isSelected
-                            ? 'bg-[#E4ECE0] border border-[#0F3D2E] text-[#527B61]'
-                            : 'bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C]'
+                            ? 'bg-[#EDF4EC] border border-[#344B45] text-[#398B78]'
+                            : 'bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032]'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -862,15 +862,15 @@ export function CamerasPage() {
       {activeTab === 'uploaded' && (
         <div className="space-y-4">
           {scopedVideos.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-10 text-center space-y-3">
-              <p className="text-sm font-medium text-[#202822]">No Uploaded Road Footage Yet</p>
-              <p className="text-xs text-[#727D73]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-[#344B45]">No Uploaded Road Footage Yet</p>
+              <p className="text-xs text-[#52645C]">
                 Upload an MP4, MOV, or WebM traffic clip to preview and analyse it here.
               </p>
               <button
                 type="button"
                 onClick={() => navigate('/upload')}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-xs font-medium rounded-full"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-xs font-medium rounded-full"
               >
                 <Upload className="w-4 h-4" />
                 Go to Video Upload Centre
@@ -888,25 +888,25 @@ export function CamerasPage() {
                     key={vid.id}
                     className={`bg-[#FFFFFF] rounded-lg overflow-hidden border transition-colors flex flex-col justify-between ${
                       isSelected
-                        ? 'border-[#0F3D2E] ring-1 ring-[#F28C38]/40'
-                        : 'border-[#DCE5D9] hover:border-[#A9BDA8]/50'
+                        ? 'border-[#344B45] ring-1 ring-[#F28C38]/40'
+                        : 'border-[#DCE5DC] hover:border-[#B9D9CC]/50'
                     }`}
                   >
-                    <div className="aspect-[16/9] bg-[#F4F7F1] relative">
+                    <div className="aspect-[16/9] bg-[#F5F8F2] relative">
                       <img
                         src={vid.posterUrl || DEMO_IMAGES.intersection}
                         alt={vid.title}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 text-[10px] font-mono bg-[#F4F7F1]/90 text-[#202822] rounded">
+                      <span className="absolute bottom-2 right-2 px-2 py-0.5 text-[10px] font-mono bg-[#F5F8F2]/90 text-[#344B45] rounded">
                         {vid.durationSec}s · {vid.status}
                       </span>
                     </div>
                     <div className="p-4 space-y-3">
                       <div>
-                        <p className="text-sm font-semibold text-[#202822] truncate">{vid.title}</p>
-                        <p className="text-xs text-[#727D73] mt-0.5 truncate">
+                        <p className="text-sm font-semibold text-[#344B45] truncate">{vid.title}</p>
+                        <p className="text-xs text-[#52645C] mt-0.5 truncate">
                           {loc?.name || vid.locationId} · {vid.recordingDate}
                         </p>
                       </div>
@@ -915,8 +915,8 @@ export function CamerasPage() {
                         onClick={() => void handleSelectUploadedVideo(vid.id)}
                         className={`w-full px-3 py-1.5 text-xs font-medium rounded-full ${
                           isSelected
-                            ? 'bg-[#E4ECE0] border border-[#0F3D2E] text-[#527B61]'
-                            : 'bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C]'
+                            ? 'bg-[#EDF4EC] border border-[#344B45] text-[#398B78]'
+                            : 'bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032]'
                         }`}
                       >
                         {isSelected ? 'Selected Footage' : 'Select Uploaded Footage'}
@@ -934,12 +934,12 @@ export function CamerasPage() {
       {activeTab === 'rtsp' && (
         <form
           onSubmit={handleSaveRtsp}
-          className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4 max-w-3xl"
+          className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4 max-w-3xl"
         >
-          <div className="flex items-start gap-3 p-3.5 rounded-md bg-[#E4ECE0] border border-[#DCE5D9]">
-            <ShieldCheck className="w-5 h-5 text-[#527B61] shrink-0 mt-0.5" />
-            <div className="text-xs text-[#727D73] leading-relaxed">
-              <p className="text-sm font-semibold text-[#202822]">
+          <div className="flex items-start gap-3 p-3.5 rounded-md bg-[#EDF4EC] border border-[#DCE5DC]">
+            <ShieldCheck className="w-5 h-5 text-[#398B78] shrink-0 mt-0.5" />
+            <div className="text-xs text-[#52645C] leading-relaxed">
+              <p className="text-sm font-semibold text-[#344B45]">
                 Server-Isolated RTSP / RTSPS Configuration
               </p>
               <p className="mt-1">
@@ -952,14 +952,14 @@ export function CamerasPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="rtsp-cam" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-cam" className="block text-xs text-[#52645C] mb-1">
                 Target Registered Camera
               </label>
               <select
                 id="rtsp-cam"
                 value={rtspCameraId}
                 onChange={(e) => setRtspCameraId(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               >
                 {(scopedCameras.length > 0 ? scopedCameras : cameras).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -969,14 +969,14 @@ export function CamerasPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="rtsp-proto" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-proto" className="block text-xs text-[#52645C] mb-1">
                 Stream Protocol
               </label>
               <select
                 id="rtsp-proto"
                 value={rtspProtocol}
                 onChange={(e) => setRtspProtocol(e.target.value as 'rtsp' | 'rtsps')}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm font-mono text-[#344B45]"
               >
                 <option value="rtsps">RTSPS (TLS Encrypted)</option>
                 <option value="rtsp">RTSP (Authorised Private Relay)</option>
@@ -986,7 +986,7 @@ export function CamerasPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-6">
-              <label htmlFor="rtsp-host" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-host" className="block text-xs text-[#52645C] mb-1">
                 Authorised Stream Host / Domain *
               </label>
               <input
@@ -995,11 +995,11 @@ export function CamerasPage() {
                 value={rtspHost}
                 onChange={(e) => setRtspHost(e.target.value)}
                 placeholder="e.g. cctv-gateway.smartcity.gov.in"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm font-mono text-[#344B45]"
               />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="rtsp-port" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-port" className="block text-xs text-[#52645C] mb-1">
                 Port
               </label>
               <input
@@ -1007,11 +1007,11 @@ export function CamerasPage() {
                 type="number"
                 value={rtspPort}
                 onChange={(e) => setRtspPort(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm font-mono text-[#344B45]"
               />
             </div>
             <div className="sm:col-span-4">
-              <label htmlFor="rtsp-path" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-path" className="block text-xs text-[#52645C] mb-1">
                 Stream Path
               </label>
               <input
@@ -1019,14 +1019,14 @@ export function CamerasPage() {
                 type="text"
                 value={rtspPath}
                 onChange={(e) => setRtspPath(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm font-mono text-[#344B45]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="rtsp-user" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-user" className="block text-xs text-[#52645C] mb-1">
                 Optional Stream Username (Server Vault Only)
               </label>
               <input
@@ -1035,11 +1035,11 @@ export function CamerasPage() {
                 autoComplete="off"
                 value={rtspUser}
                 onChange={(e) => setRtspUser(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
             <div>
-              <label htmlFor="rtsp-pass" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rtsp-pass" className="block text-xs text-[#52645C] mb-1">
                 Optional Stream Password (Cleared After Submit)
               </label>
               <input
@@ -1048,7 +1048,7 @@ export function CamerasPage() {
                 autoComplete="new-password"
                 value={rtspPass}
                 onChange={(e) => setRtspPass(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
               />
             </div>
           </div>
@@ -1058,8 +1058,8 @@ export function CamerasPage() {
               role="status"
               className={`p-3 rounded-md border text-xs ${
                 rtspStatusMsg.ok
-                  ? 'bg-[#237A4B]/10 border-[#237A4B]/40 text-[#202822]'
-                  : 'bg-[#C68A12]/10 border-[#C68A12]/40 text-[#202822]'
+                  ? 'bg-[#398B78]/10 border-[#398B78]/40 text-[#344B45]'
+                  : 'bg-[#E9B94D]/10 border-[#E9B94D]/40 text-[#344B45]'
               }`}
             >
               {rtspStatusMsg.text}
@@ -1069,7 +1069,7 @@ export function CamerasPage() {
           <button
             type="submit"
             disabled={!canManage || rtspBusy}
-            className="px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
+            className="px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full"
           >
             {rtspBusy ? 'Validating Endpoint...' : 'Validate & Save RTSP Configuration'}
           </button>
@@ -1079,8 +1079,8 @@ export function CamerasPage() {
       {/* TAB D: Demo Camera Mode */}
       {activeTab === 'demo' && (
         <div className="space-y-4">
-          <div className="p-3.5 rounded-md bg-[#E4ECE0] border border-[#0F3D2E]/40 text-xs text-[#727D73]">
-            <strong className="text-[#527B61]">DEMO CAMERA MODE:</strong> These feeds use clearly labelled sample Indian traffic footage so reviewers and municipal teams can evaluate selection, trajectory playback, and risk analytics without connecting live CCTV hardware.
+          <div className="p-3.5 rounded-md bg-[#EDF4EC] border border-[#344B45]/40 text-xs text-[#52645C]">
+            <strong className="text-[#398B78]">DEMO CAMERA MODE:</strong> These feeds use clearly labelled sample Indian traffic footage so reviewers and municipal teams can evaluate selection, trajectory playback, and risk analytics without connecting live CCTV hardware.
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1094,26 +1094,26 @@ export function CamerasPage() {
                   data-testid={`demo-camera-${preset.id}`}
                   className={`bg-[#FFFFFF] rounded-lg overflow-hidden border transition-colors flex flex-col justify-between ${
                     isSelected
-                      ? 'border-[#0F3D2E] ring-1 ring-[#F28C38]/40'
-                      : 'border-[#DCE5D9] hover:border-[#A9BDA8]/50'
+                      ? 'border-[#344B45] ring-1 ring-[#F28C38]/40'
+                      : 'border-[#DCE5DC] hover:border-[#B9D9CC]/50'
                   }`}
                 >
-                  <div className="relative aspect-[16/9] bg-[#F4F7F1]">
+                  <div className="relative aspect-[16/9] bg-[#F5F8F2]">
                     <img
                       src={preset.previewUrl}
                       alt={preset.name}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#F4F7F1]/90 border border-[#0F3D2E] text-[#527B61] rounded">
+                    <span className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#F5F8F2]/90 border border-[#344B45] text-[#398B78] rounded">
                       DEMO CAMERA
                     </span>
                   </div>
                   <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="text-sm font-semibold text-[#202822]">{preset.name}</h3>
-                      <p className="text-xs text-[#527B61] mt-0.5">{preset.locationName}</p>
-                      <p className="text-xs text-[#727D73] mt-1.5 leading-relaxed">
+                      <h3 className="text-sm font-semibold text-[#344B45]">{preset.name}</h3>
+                      <p className="text-xs text-[#398B78] mt-0.5">{preset.locationName}</p>
+                      <p className="text-xs text-[#52645C] mt-1.5 leading-relaxed">
                         {preset.description}
                       </p>
                     </div>
@@ -1122,8 +1122,8 @@ export function CamerasPage() {
                       onClick={() => void handleSelectDemoCamera(preset)}
                       className={`w-full px-3 py-2 text-xs font-medium rounded-full transition-colors ${
                         isSelected
-                          ? 'bg-[#E4ECE0] border border-[#0F3D2E] text-[#527B61]'
-                          : 'bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C]'
+                          ? 'bg-[#EDF4EC] border border-[#344B45] text-[#398B78]'
+                          : 'bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032]'
                       }`}
                     >
                       {isSelected ? 'Selected Demo Camera' : 'Select Demo Camera'}

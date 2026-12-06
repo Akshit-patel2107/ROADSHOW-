@@ -733,15 +733,15 @@ export function UploadVideoPage() {
     <div className="space-y-6 max-w-6xl">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Video Upload &amp; Processing Centre</h1>
-          <p className="text-sm text-[#727D73] mt-1">
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Video Upload &amp; Processing Centre</h1>
+          <p className="text-sm text-[#52645C] mt-1">
             Upload MP4, MOV, or WebM traffic footage to a selected project for trajectory tracking and near-miss extraction.
           </p>
         </div>
         <button
           type="button"
           onClick={() => navigate('/projects')}
-          className="px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#E4ECE0] border border-[#DCE5D9] rounded-md text-xs font-medium text-[#202822] whitespace-nowrap shrink-0 transition-colors"
+          className="px-3.5 py-2 bg-[#FFFFFF] hover:bg-[#EDF4EC] border border-[#DCE5DC] rounded-md text-xs font-medium text-[#344B45] whitespace-nowrap shrink-0 transition-colors"
         >
           Manage Projects
         </button>
@@ -752,20 +752,20 @@ export function UploadVideoPage() {
         data-testid="cv-engine-status-banner"
         className={`p-4 rounded-lg bg-[#FFFFFF] border flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
           serverHealth.cvWorker?.workerReachable || serverHealth.cvAdapter.status === 'available'
-            ? 'border-[#237A4B]/40'
-            : 'border-[#C68A12]/40'
+            ? 'border-[#398B78]/40'
+            : 'border-[#E9B94D]/40'
         }`}
       >
         <div className="flex items-start gap-3">
           <Info
             className={`w-5 h-5 mt-0.5 shrink-0 ${
               serverHealth.cvWorker?.workerReachable || serverHealth.cvAdapter.status === 'available'
-                ? 'text-[#237A4B]'
-                : 'text-[#C68A12]'
+                ? 'text-[#398B78]'
+                : 'text-[#7A5810]'
             }`}
           />
-          <div className="text-xs text-[#727D73] leading-relaxed space-y-1">
-            <p className="text-sm font-medium text-[#202822]">
+          <div className="text-xs text-[#52645C] leading-relaxed space-y-1">
+            <p className="text-sm font-medium text-[#344B45]">
               Computer Vision Engine (YOLOv8 + ByteTrack):{' '}
               {serverHealth.cvWorker?.workerReachable
                 ? `Connected (${serverHealth.cvWorker.modelVersion || 'YOLOv8'} · ${serverHealth.cvWorker.device || 'cpu'}${
@@ -780,11 +780,11 @@ export function UploadVideoPage() {
             <p>
               {serverHealth.cvWorker?.message || serverHealth.cvAdapter.message}{' '}
               Gemini Explanation Layer:{' '}
-              <strong className="text-[#202822]">
+              <strong className="text-[#344B45]">
                 {serverHealth.geminiConfigured ? 'Ready' : 'Not configured (CV works standalone)'}
               </strong>
-              . Permitted formats: <strong className="text-[#202822]">MP4, MOV, WebM</strong> · Max{' '}
-              <strong className="text-[#202822] font-mono tabular-nums">{maxUploadMb} MB</strong>.
+              . Permitted formats: <strong className="text-[#344B45]">MP4, MOV, WebM</strong> · Max{' '}
+              <strong className="text-[#344B45] font-mono tabular-nums">{maxUploadMb} MB</strong>.
             </p>
           </div>
         </div>
@@ -799,7 +799,7 @@ export function UploadVideoPage() {
               setRefreshingHealth(false);
             }
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E4ECE0] hover:bg-[#1B3A5E] border border-[#DCE5D9] rounded-md text-xs text-[#202822] whitespace-nowrap shrink-0 self-start"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#1B3A5E] border border-[#DCE5DC] rounded-md text-xs text-[#344B45] whitespace-nowrap shrink-0 self-start"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshingHealth ? 'animate-spin' : ''}`} />
           Check Worker Status
@@ -807,18 +807,18 @@ export function UploadVideoPage() {
       </div>
 
       {!canUpload && (
-        <div role="alert" className="p-4 rounded-lg bg-[#D64545]/10 border border-[#D64545]/40 text-sm text-[#202822]">
+        <div role="alert" className="p-4 rounded-lg bg-[#D97868]/10 border border-[#D97868]/40 text-sm text-[#344B45]">
           Your current role (<span className="font-mono">{currentUser?.role}</span>) is read-only. Switch to an Analyst or Administrator account to upload and process traffic footage.
         </div>
       )}
 
       <form onSubmit={startUploadAndProcess} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Metadata Form */}
-        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4">
-          <h2 className="text-base font-semibold text-[#202822]">Footage Metadata</h2>
+        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4">
+          <h2 className="text-base font-semibold text-[#344B45]">Footage Metadata</h2>
 
           <div>
-            <label htmlFor="vid-title" className="block text-xs font-medium text-[#727D73] mb-1.5">
+            <label htmlFor="vid-title" className="block text-xs font-medium text-[#52645C] mb-1.5">
               Video Title *
             </label>
             <input
@@ -828,13 +828,13 @@ export function UploadVideoPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Town Hall Junction — Morning Peak 09:00 AM"
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="vid-project" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-project" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Project *
               </label>
               <select
@@ -847,7 +847,7 @@ export function UploadVideoPage() {
                   const firstLoc = locations.find((l) => l.projectId === nextProj);
                   if (firstLoc) setLocationId(firstLoc.id);
                 }}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -858,7 +858,7 @@ export function UploadVideoPage() {
             </div>
 
             <div>
-              <label htmlFor="vid-location" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-location" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Road Location *
               </label>
               <select
@@ -869,7 +869,7 @@ export function UploadVideoPage() {
                   const firstCam = cameras.find((c) => c.locationId === e.target.value);
                   if (firstCam) setCameraId(firstCam.id);
                 }}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               >
                 {(filteredLocations.length > 0 ? filteredLocations : locations).map((l) => (
                   <option key={l.id} value={l.id}>
@@ -882,14 +882,14 @@ export function UploadVideoPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="vid-camera" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-camera" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Camera *
               </label>
               <select
                 id="vid-camera"
                 value={cameraId}
                 onChange={(e) => setCameraId(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               >
                 {(filteredCameras.length > 0 ? filteredCameras : cameras).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -900,14 +900,14 @@ export function UploadVideoPage() {
             </div>
 
             <div>
-              <label htmlFor="vid-roadtype" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-roadtype" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Road Type
               </label>
               <select
                 id="vid-roadtype"
                 value={roadType}
                 onChange={(e) => setRoadType(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               >
                 {[
                   'Intersection',
@@ -929,7 +929,7 @@ export function UploadVideoPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="vid-date" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-date" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Recording Date *
               </label>
               <input
@@ -937,12 +937,12 @@ export function UploadVideoPage() {
                 type="date"
                 value={recordingDate}
                 onChange={(e) => setRecordingDate(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               />
             </div>
 
             <div>
-              <label htmlFor="vid-time" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-time" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Recording Time *
               </label>
               <input
@@ -950,14 +950,14 @@ export function UploadVideoPage() {
                 type="time"
                 value={recordingTime}
                 onChange={(e) => setRecordingTime(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="vid-lat" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-lat" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Optional GPS Latitude
               </label>
               <input
@@ -966,11 +966,11 @@ export function UploadVideoPage() {
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
                 placeholder="e.g. 22.5645"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               />
             </div>
             <div>
-              <label htmlFor="vid-lng" className="block text-xs font-medium text-[#727D73] mb-1.5">
+              <label htmlFor="vid-lng" className="block text-xs font-medium text-[#52645C] mb-1.5">
                 Optional GPS Longitude
               </label>
               <input
@@ -979,13 +979,13 @@ export function UploadVideoPage() {
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value)}
                 placeholder="e.g. 72.9289"
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] font-mono focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] font-mono focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="vid-desc" className="block text-xs font-medium text-[#727D73] mb-1.5">
+            <label htmlFor="vid-desc" className="block text-xs font-medium text-[#52645C] mb-1.5">
               Field Notes &amp; Conditions
             </label>
             <textarea
@@ -994,15 +994,15 @@ export function UploadVideoPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Weather, lighting, traffic police presence, or special road work conditions..."
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45] focus:outline-none focus:ring-2 focus:ring-[#344B45]/20"
             />
           </div>
         </div>
 
         {/* Right File Dropzone, Preview & Live Processing Status */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4">
-            <h2 className="text-base font-semibold text-[#202822]">Video File &amp; Preview</h2>
+          <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4">
+            <h2 className="text-base font-semibold text-[#344B45]">Video File &amp; Preview</h2>
 
             <div
               onDragOver={(e) => {
@@ -1018,15 +1018,15 @@ export function UploadVideoPage() {
               }}
               className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
                 dragActive
-                  ? 'border-[#0F3D2E] bg-[#F28C38]/10'
-                  : 'border-[#DCE5D9] bg-[#E4ECE0]'
+                  ? 'border-[#344B45] bg-[#F28C38]/10'
+                  : 'border-[#DCE5DC] bg-[#EDF4EC]'
               }`}
             >
-              <FileVideo className="w-8 h-8 text-[#527B61] mx-auto" />
-              <p className="text-sm font-medium text-[#202822] mt-3">
+              <FileVideo className="w-8 h-8 text-[#398B78] mx-auto" />
+              <p className="text-sm font-medium text-[#344B45] mt-3">
                 Drag and drop traffic video here
               </p>
-              <p className="text-xs text-[#727D73] mt-1">
+              <p className="text-xs text-[#52645C] mt-1">
                 MP4, MOV, or WebM up to {maxUploadMb} MB
               </p>
 
@@ -1042,7 +1042,7 @@ export function UploadVideoPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 py-1.5 bg-[#FFFFFF] hover:bg-[#1B3A5E] border border-[#DCE5D9] rounded-md text-xs font-medium text-[#202822] transition-colors whitespace-nowrap"
+                  className="px-3.5 py-1.5 bg-[#FFFFFF] hover:bg-[#EDF4EC] border border-[#DCE5DC] rounded-full text-xs font-medium text-[#344B45] transition-colors whitespace-nowrap"
                 >
                   Browse Files
                 </button>
@@ -1050,7 +1050,7 @@ export function UploadVideoPage() {
                   type="button"
                   disabled={sampleLoading}
                   onClick={() => void handleGenerateTestClip()}
-                  className="px-3.5 py-1.5 bg-[#F4F7F1] hover:bg-[#FFFFFF] disabled:opacity-50 border border-[#0F3D2E]/40 rounded-md text-xs font-medium text-[#527B61] transition-colors whitespace-nowrap"
+                  className="px-3.5 py-1.5 bg-[#F5F8F2] hover:bg-[#FFFFFF] disabled:opacity-50 border border-[#344B45]/40 rounded-md text-xs font-medium text-[#398B78] transition-colors whitespace-nowrap"
                 >
                   {sampleLoading ? 'Loading Sample MP4...' : 'Attach Demo Sample Clip (.mp4)'}
                 </button>
@@ -1059,10 +1059,10 @@ export function UploadVideoPage() {
 
             {file && (
               <div className="space-y-3">
-                <div className="p-3 rounded-md bg-[#E4ECE0] border border-[#DCE5D9] flex items-center justify-between gap-2">
+                <div className="p-3 rounded-md bg-[#EDF4EC] border border-[#DCE5DC] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#202822] truncate">{file.name}</p>
-                    <p className="text-[11px] font-mono tabular-nums text-[#727D73]">
+                    <p className="text-xs font-medium text-[#344B45] truncate">{file.name}</p>
+                    <p className="text-[11px] font-mono tabular-nums text-[#52645C]">
                       {(file.size / (1024 * 1024)).toFixed(2)} MB · {file.type}
                     </p>
                   </div>
@@ -1072,7 +1072,7 @@ export function UploadVideoPage() {
                       setFile(null);
                       setDuplicateWarning(null);
                     }}
-                    className="text-xs text-[#727D73] hover:text-[#D64545] whitespace-nowrap"
+                    className="text-xs text-[#52645C] hover:text-[#D97868] whitespace-nowrap"
                   >
                     Remove
                   </button>
@@ -1082,8 +1082,8 @@ export function UploadVideoPage() {
                   <div className="space-y-2">
                     <div
                       onClick={handleCalibrationFrameClick}
-                      className={`relative rounded-md overflow-hidden border border-[#DCE5D9] bg-[#F4F7F1] ${
-                        calibrationMode === 'calibrated' ? 'cursor-crosshair ring-1 ring-[#527B61]/60' : ''
+                      className={`relative rounded-md overflow-hidden border border-[#DCE5DC] bg-[#F5F8F2] ${
+                        calibrationMode === 'calibrated' ? 'cursor-crosshair ring-1 ring-[#398B78]/60' : ''
                       }`}
                     >
                       <video
@@ -1110,7 +1110,7 @@ export function UploadVideoPage() {
                         ))}
                     </div>
                     {calibrationMode === 'calibrated' && (
-                      <p className="text-[11px] text-[#527B61]">
+                      <p className="text-[11px] text-[#398B78]">
                         Click 4+ points on the road surface in the preview frame above to place calibration anchors ({calibrationPoints.length} placed).
                       </p>
                     )}
@@ -1120,23 +1120,23 @@ export function UploadVideoPage() {
             )}
 
             {duplicateWarning && (
-              <div role="status" className="p-3 rounded-md bg-[#C68A12]/10 border border-[#C68A12]/40 text-xs text-[#202822]">
+              <div role="status" className="p-3 rounded-md bg-[#E9B94D]/10 border border-[#E9B94D]/40 text-xs text-[#344B45]">
                 {duplicateWarning}
               </div>
             )}
 
             {validationError && (
-              <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 flex items-start gap-2 text-xs text-[#202822]">
-                <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
+              <div role="alert" className="p-3 rounded-md bg-[#D97868]/10 border border-[#D97868]/40 flex items-start gap-2 text-xs text-[#344B45]">
+                <AlertCircle className="w-4 h-4 text-[#D97868] shrink-0 mt-0.5" />
                 <span>{validationError}</span>
               </div>
             )}
 
             {/* Analysis Engine Selector */}
-            <div className="space-y-2 pt-1 border-t border-[#DCE5D9]" data-testid="analysis-engine-selector">
+            <div className="space-y-2 pt-1 border-t border-[#DCE5DC]" data-testid="analysis-engine-selector">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#727D73]">Analysis Engine</span>
-                <span className="text-[11px] font-mono text-[#527B61]">
+                <span className="text-xs font-medium text-[#52645C]">Analysis Engine</span>
+                <span className="text-[11px] font-mono text-[#398B78]">
                   {selectedEngine === 'CV_SERVICE' ? 'YOLOv8 + ByteTrack + TTC/PET' : 'Gemini Multimodal'}
                 </span>
               </div>
@@ -1147,8 +1147,8 @@ export function UploadVideoPage() {
                   onClick={() => setSelectedEngine('CV_SERVICE')}
                   className={`px-3 py-2 rounded-md border text-xs font-medium text-left transition-colors disabled:opacity-50 ${
                     selectedEngine === 'CV_SERVICE'
-                      ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#202822]'
-                      : 'bg-[#E4ECE0] border-[#DCE5D9] text-[#727D73]'
+                      ? 'bg-[#F28C38]/20 border-[#344B45] text-[#344B45]'
+                      : 'bg-[#EDF4EC] border-[#DCE5DC] text-[#52645C]'
                   }`}
                 >
                   <div>CV Engine (YOLOv8 + ByteTrack)</div>
@@ -1162,8 +1162,8 @@ export function UploadVideoPage() {
                   onClick={() => setSelectedEngine('GEMINI_AI')}
                   className={`px-3 py-2 rounded-md border text-xs font-medium text-left transition-colors disabled:opacity-50 ${
                     selectedEngine === 'GEMINI_AI'
-                      ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#202822]'
-                      : 'bg-[#E4ECE0] border-[#DCE5D9] text-[#727D73]'
+                      ? 'bg-[#F28C38]/20 border-[#344B45] text-[#344B45]'
+                      : 'bg-[#EDF4EC] border-[#DCE5DC] text-[#52645C]'
                   }`}
                 >
                   <div>Gemini Multimodal</div>
@@ -1175,11 +1175,11 @@ export function UploadVideoPage() {
             </div>
 
             {selectedEngine === 'CV_SERVICE' && (
-              <div className="p-3 rounded-md bg-[#E4ECE0] border border-[#DCE5D9] space-y-3 text-xs">
-                <p className="font-semibold text-[#202822]">YOLOv8 &amp; ByteTrack Parameters</p>
+              <div className="p-3 rounded-md bg-[#EDF4EC] border border-[#DCE5DC] space-y-3 text-xs">
+                <p className="font-semibold text-[#344B45]">YOLOv8 &amp; ByteTrack Parameters</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label htmlFor="cv-conf" className="block text-[11px] text-[#727D73] mb-1">
+                    <label htmlFor="cv-conf" className="block text-[11px] text-[#52645C] mb-1">
                       Confidence ({confThreshold.toFixed(2)})
                     </label>
                     <input
@@ -1194,7 +1194,7 @@ export function UploadVideoPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="cv-iou" className="block text-[11px] text-[#727D73] mb-1">
+                    <label htmlFor="cv-iou" className="block text-[11px] text-[#52645C] mb-1">
                       IoU ({iouThreshold.toFixed(2)})
                     </label>
                     <input
@@ -1209,7 +1209,7 @@ export function UploadVideoPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="cv-mintrack" className="block text-[11px] text-[#727D73] mb-1">
+                    <label htmlFor="cv-mintrack" className="block text-[11px] text-[#52645C] mb-1">
                       Min Track Frames
                     </label>
                     <input
@@ -1219,18 +1219,18 @@ export function UploadVideoPage() {
                       max={60}
                       value={minTrackLength}
                       onChange={(e) => setMinTrackLength(Math.max(2, Number(e.target.value) || 10))}
-                      className="w-full bg-[#FFFFFF] border border-[#DCE5D9] rounded px-2 py-1 font-mono text-[#202822]"
+                      className="w-full bg-[#FFFFFF] border border-[#DCE5DC] rounded px-2 py-1 font-mono text-[#344B45]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="cv-stride" className="block text-[11px] text-[#727D73] mb-1">
+                    <label htmlFor="cv-stride" className="block text-[11px] text-[#52645C] mb-1">
                       Frame Stride &amp; Width
                     </label>
                     <div className="flex gap-1.5">
                       <select
                         value={sampleStride}
                         onChange={(e) => setSampleStride(Number(e.target.value))}
-                        className="w-1/2 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1.5 py-1 font-mono text-[#202822]"
+                        className="w-1/2 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1.5 py-1 font-mono text-[#344B45]"
                       >
                         <option value={1}>1x (All)</option>
                         <option value={2}>2x</option>
@@ -1239,7 +1239,7 @@ export function UploadVideoPage() {
                       <select
                         value={targetWidth}
                         onChange={(e) => setTargetWidth(Number(e.target.value))}
-                        className="w-1/2 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1.5 py-1 font-mono text-[#202822]"
+                        className="w-1/2 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1.5 py-1 font-mono text-[#344B45]"
                       >
                         <option value={640}>640px</option>
                         <option value={960}>960px</option>
@@ -1250,9 +1250,9 @@ export function UploadVideoPage() {
                 </div>
 
                 {/* Camera Calibration Mode A / Mode B */}
-                <div className="pt-2 border-t border-[#DCE5D9] space-y-2">
+                <div className="pt-2 border-t border-[#DCE5DC] space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#202822]">
+                    <span className="text-[11px] font-semibold text-[#344B45]">
                       Camera Calibration Mode
                     </span>
                     <div className="flex gap-1">
@@ -1261,8 +1261,8 @@ export function UploadVideoPage() {
                         onClick={() => setCalibrationMode('uncalibrated')}
                         className={`px-2 py-0.5 rounded text-[11px] border ${
                           calibrationMode === 'uncalibrated'
-                            ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#202822]'
-                            : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#727D73]'
+                            ? 'bg-[#F28C38]/20 border-[#344B45] text-[#344B45]'
+                            : 'bg-[#FFFFFF] border-[#DCE5DC] text-[#52645C]'
                         }`}
                       >
                         Mode A: Uncalibrated (px)
@@ -1272,8 +1272,8 @@ export function UploadVideoPage() {
                         onClick={() => setCalibrationMode('calibrated')}
                         className={`px-2 py-0.5 rounded text-[11px] border ${
                           calibrationMode === 'calibrated'
-                            ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#202822]'
-                            : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#727D73]'
+                            ? 'bg-[#F28C38]/20 border-[#344B45] text-[#344B45]'
+                            : 'bg-[#FFFFFF] border-[#DCE5DC] text-[#52645C]'
                         }`}
                       >
                         Mode B: Calibrated (m)
@@ -1282,8 +1282,8 @@ export function UploadVideoPage() {
                   </div>
 
                   {calibrationMode === 'calibrated' && (
-                    <div className="p-2.5 rounded bg-[#F4F7F1] border border-[#DCE5D9] space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#727D73]">
+                    <div className="p-2.5 rounded bg-[#F5F8F2] border border-[#DCE5DC] space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52645C]">
                         <span>Next Point Ground Coords (m):</span>
                         <div className="flex items-center gap-1.5">
                           <input
@@ -1292,7 +1292,7 @@ export function UploadVideoPage() {
                             value={calWorldX}
                             onChange={(e) => setCalWorldX(e.target.value)}
                             aria-label="Calibration world X meters"
-                            className="w-16 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1.5 py-0.5 font-mono text-[#202822]"
+                            className="w-16 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1.5 py-0.5 font-mono text-[#344B45]"
                             placeholder="X (m)"
                           />
                           <input
@@ -1301,7 +1301,7 @@ export function UploadVideoPage() {
                             value={calWorldY}
                             onChange={(e) => setCalWorldY(e.target.value)}
                             aria-label="Calibration world Y meters"
-                            className="w-16 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1.5 py-0.5 font-mono text-[#202822]"
+                            className="w-16 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1.5 py-0.5 font-mono text-[#344B45]"
                             placeholder="Y (m)"
                           />
                         </div>
@@ -1309,7 +1309,7 @@ export function UploadVideoPage() {
                       {calibrationPoints.length > 0 && (
                         <div className="space-y-1 max-h-24 overflow-y-auto text-[10px] font-mono">
                           {calibrationPoints.map((pt, idx) => (
-                            <div key={idx} className="flex items-center justify-between gap-2 text-[#727D73]">
+                            <div key={idx} className="flex items-center justify-between gap-2 text-[#52645C]">
                               <span>
                                 P{idx + 1}: img({pt.image_xy[0].toFixed(2)}, {pt.image_xy[1].toFixed(2)}) →
                               </span>
@@ -1327,7 +1327,7 @@ export function UploadVideoPage() {
                                     );
                                     setCalibrationValidation(null);
                                   }}
-                                  className="w-14 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1 py-0.5 text-[#202822]"
+                                  className="w-14 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1 py-0.5 text-[#344B45]"
                                 />
                                 <input
                                   type="number"
@@ -1342,7 +1342,7 @@ export function UploadVideoPage() {
                                     );
                                     setCalibrationValidation(null);
                                   }}
-                                  className="w-14 bg-[#FFFFFF] border border-[#DCE5D9] rounded px-1 py-0.5 text-[#202822]"
+                                  className="w-14 bg-[#FFFFFF] border border-[#DCE5DC] rounded px-1 py-0.5 text-[#344B45]"
                                 />
                                 <span>m</span>
                               </div>
@@ -1357,7 +1357,7 @@ export function UploadVideoPage() {
                             setCalibrationPoints([]);
                             setCalibrationValidation(null);
                           }}
-                          className="text-[11px] text-[#727D73] hover:text-[#D64545]"
+                          className="text-[11px] text-[#52645C] hover:text-[#D97868]"
                         >
                           Clear Points
                         </button>
@@ -1365,7 +1365,7 @@ export function UploadVideoPage() {
                           type="button"
                           disabled={validatingCal || calibrationPoints.length < 4}
                           onClick={() => void handleValidateCalibration()}
-                          className="px-2.5 py-1 bg-[#FFFFFF] hover:bg-[#1B3A5E] disabled:opacity-40 border border-[#0F3D2E]/50 rounded text-[11px] text-[#527B61]"
+                          className="px-2.5 py-1 bg-[#FFFFFF] hover:bg-[#EDF4EC] disabled:opacity-40 border border-[#344B45]/50 rounded-full text-[11px] text-[#344B45] font-medium"
                         >
                           {validatingCal ? 'Validating...' : 'Validate Homography'}
                         </button>
@@ -1373,7 +1373,7 @@ export function UploadVideoPage() {
                       {calibrationValidation && (
                         <p
                           className={`text-[11px] ${
-                            calibrationValidation.valid ? 'text-[#237A4B]' : 'text-[#C68A12]'
+                            calibrationValidation.valid ? 'text-[#398B78]' : 'text-[#7A5810]'
                           }`}
                         >
                           {calibrationValidation.message}
@@ -1383,7 +1383,7 @@ export function UploadVideoPage() {
                   )}
                 </div>
 
-                <label className="flex items-center gap-2 text-[11px] text-[#727D73] cursor-pointer pt-1">
+                <label className="flex items-center gap-2 text-[11px] text-[#52645C] cursor-pointer pt-1">
                   <input
                     type="checkbox"
                     checked={includeGeminiSummary}
@@ -1398,8 +1398,8 @@ export function UploadVideoPage() {
             {/* Analysis Quality Mode Selector */}
             <div className="space-y-1.5 pt-1" data-testid="analysis-quality-selector">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#727D73]">Analysis Mode</span>
-                <span className="text-[11px] text-[#727D73]">
+                <span className="text-xs font-medium text-[#52645C]">Analysis Mode</span>
+                <span className="text-[11px] text-[#52645C]">
                   {analysisQuality === 'fast'
                     ? 'Single-pass fast scan (lowest latency)'
                     : analysisQuality === 'detailed'
@@ -1425,8 +1425,8 @@ export function UploadVideoPage() {
                       onClick={() => setAnalysisQuality(mode.id)}
                       className={`px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors disabled:opacity-50 ${
                         selected
-                          ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#202822]'
-                          : 'bg-[#E4ECE0] border-[#DCE5D9] text-[#727D73] hover:border-[#527B61]/50'
+                          ? 'bg-[#F28C38]/20 border-[#344B45] text-[#344B45]'
+                          : 'bg-[#EDF4EC] border-[#DCE5DC] text-[#52645C] hover:border-[#398B78]/50'
                       }`}
                     >
                       {mode.label}
@@ -1440,7 +1440,7 @@ export function UploadVideoPage() {
               <button
                 type="submit"
                 disabled={!canUpload || isPipelineActive(workflowStatus)}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full transition-colors whitespace-nowrap"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full transition-colors whitespace-nowrap"
               >
                 <Upload className="w-4 h-4" />
                 Upload &amp; Start Analysis
@@ -1449,7 +1449,7 @@ export function UploadVideoPage() {
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="px-3 py-2.5 bg-[#E4ECE0] border border-[#D64545]/50 text-[#D64545] text-xs font-medium rounded-full hover:bg-[#D64545]/10 whitespace-nowrap"
+                  className="px-3 py-2.5 bg-[#EDF4EC] border border-[#D97868]/50 text-[#D97868] text-xs font-medium rounded-full hover:bg-[#D97868]/10 whitespace-nowrap"
                 >
                   Cancel
                 </button>
@@ -1460,20 +1460,20 @@ export function UploadVideoPage() {
           {/* Pipeline Status Stepper & Job Progress Panel */}
           <div
             data-testid="upload-pipeline-stepper"
-            className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3"
+            className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[#202822]">Processing Pipeline Status</h3>
+              <h3 className="text-sm font-semibold text-[#344B45]">Processing Pipeline Status</h3>
               <span
                 data-testid="pipeline-current-status"
                 className={`text-xs font-mono ${
                   workflowStatus === 'Completed'
-                    ? 'text-[#237A4B]'
+                    ? 'text-[#398B78]'
                     : workflowStatus === 'Failed' || workflowStatus === 'Cancelled'
-                      ? 'text-[#D64545]'
+                      ? 'text-[#D97868]'
                       : workflowStatus === 'Draft'
-                        ? 'text-[#727D73]'
-                        : 'text-[#527B61]'
+                        ? 'text-[#52645C]'
+                        : 'text-[#398B78]'
                 }`}
               >
                 {workflowStatus}
@@ -1524,12 +1524,12 @@ export function UploadVideoPage() {
                       key={step}
                       className={`px-2 py-1 rounded border text-center whitespace-nowrap ${
                         isFailedTerminal
-                          ? 'bg-[#D64545]/15 border-[#D64545]/50 text-[#D64545]'
+                          ? 'bg-[#D97868]/15 border-[#D97868]/50 text-[#D97868]'
                           : isDone
-                            ? 'bg-[#237A4B]/15 border-[#237A4B]/40 text-[#237A4B]'
+                            ? 'bg-[#398B78]/15 border-[#398B78]/40 text-[#398B78]'
                             : isCurrent
-                              ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#527B61]'
-                              : 'bg-[#E4ECE0] border-[#DCE5D9] text-[#727D73]'
+                              ? 'bg-[#F28C38]/20 border-[#344B45] text-[#398B78]'
+                              : 'bg-[#EDF4EC] border-[#DCE5DC] text-[#52645C]'
                       }`}
                     >
                       {label}
@@ -1541,13 +1541,13 @@ export function UploadVideoPage() {
 
             {workflowStatus !== 'Draft' && (
               <>
-                <div className="w-full h-2 bg-[#F4F7F1] rounded overflow-hidden">
+                <div className="w-full h-2 bg-[#F5F8F2] rounded overflow-hidden">
                   <div
                     className={`h-full transition-all duration-300 ${
                       workflowStatus === 'Failed' || workflowStatus === 'Cancelled'
-                        ? 'bg-[#D64545]'
+                        ? 'bg-[#D97868]'
                         : workflowStatus === 'Completed'
-                          ? 'bg-[#237A4B]'
+                          ? 'bg-[#398B78]'
                           : 'bg-[#F28C38]'
                     }`}
                     style={{
@@ -1565,8 +1565,8 @@ export function UploadVideoPage() {
                 </div>
 
                 {isPipelineActive(workflowStatus) && (
-                  <div className="flex items-center gap-2 text-xs text-[#727D73]">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#527B61] shrink-0" />
+                  <div className="flex items-center gap-2 text-xs text-[#52645C]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#398B78] shrink-0" />
                     <span>
                       {workflowStatus === 'Uploading'
                         ? `Uploading footage to server (${uploadProgress}%)...`
@@ -1584,12 +1584,12 @@ export function UploadVideoPage() {
                         key={seg.segmentIndex}
                         className={`px-2 py-0.5 rounded border text-[10px] font-mono ${
                           seg.status === 'completed'
-                            ? 'bg-[#237A4B]/15 border-[#237A4B]/40 text-[#237A4B]'
+                            ? 'bg-[#398B78]/15 border-[#398B78]/40 text-[#398B78]'
                             : seg.status === 'failed'
-                              ? 'bg-[#D64545]/15 border-[#D64545]/40 text-[#D64545]'
+                              ? 'bg-[#D97868]/15 border-[#D97868]/40 text-[#D97868]'
                               : seg.status === 'processing'
-                                ? 'bg-[#F28C38]/20 border-[#0F3D2E] text-[#527B61]'
-                                : 'bg-[#E4ECE0] border-[#DCE5D9] text-[#727D73]'
+                                ? 'bg-[#F28C38]/20 border-[#344B45] text-[#398B78]'
+                                : 'bg-[#EDF4EC] border-[#DCE5DC] text-[#52645C]'
                         }`}
                       >
                         Seg {seg.segmentIndex + 1} ({seg.startSec.toFixed(0)}–{seg.endSec.toFixed(0)}s)
@@ -1611,7 +1611,7 @@ export function UploadVideoPage() {
                 {isPipelineActive(workflowStatus) &&
                   activeJob?.resultPayload?.geminiAnalysis &&
                   activeJob.resultPayload.geminiAnalysis.events.length > 0 && (
-                    <p className="text-[11px] text-[#527B61] font-mono">
+                    <p className="text-[11px] text-[#398B78] font-mono">
                       Progressive scan: {activeJob.resultPayload.geminiAnalysis.events.length} timeline observation(s) captured so far...
                     </p>
                   )}
@@ -1619,14 +1619,14 @@ export function UploadVideoPage() {
             )}
 
             {workflowStatus === 'Draft' && (
-              <p className="text-xs text-[#727D73]">
+              <p className="text-xs text-[#52645C]">
                 Ready: footage uploads to server storage, extracts deduplicated keyframes via FFmpeg, runs fast segmented Gemini AI analysis (with selective deep review of elevated-risk moments), and saves verified timeline events.
               </p>
             )}
 
             {workflowStatus === 'Completed' && completedVideoId && (
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs text-[#237A4B]">
+                <div className="flex items-center gap-2 text-xs text-[#398B78]">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
                     Analysis complete ({activeJob?.modelVersion || 'gemini-3.1-flash-lite'}) ·{' '}
@@ -1637,19 +1637,19 @@ export function UploadVideoPage() {
                 {activeJob?.timings && (
                   <div
                     data-testid="pipeline-timings-summary"
-                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono text-[#727D73]"
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono text-[#52645C]"
                   >
-                    <div className="px-2 py-1 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
-                      Prep: <span className="text-[#202822]">{(activeJob.timings.preparationMs / 1000).toFixed(2)}s</span>
+                    <div className="px-2 py-1 rounded bg-[#EDF4EC] border border-[#DCE5DC]">
+                      Prep: <span className="text-[#344B45]">{(activeJob.timings.preparationMs / 1000).toFixed(2)}s</span>
                     </div>
-                    <div className="px-2 py-1 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
-                      Fast Scan: <span className="text-[#202822]">{(activeJob.timings.fastScanMs / 1000).toFixed(2)}s</span>
+                    <div className="px-2 py-1 rounded bg-[#EDF4EC] border border-[#DCE5DC]">
+                      Fast Scan: <span className="text-[#344B45]">{(activeJob.timings.fastScanMs / 1000).toFixed(2)}s</span>
                     </div>
-                    <div className="px-2 py-1 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
-                      Detailed: <span className="text-[#202822]">{(activeJob.timings.detailedAnalysisMs / 1000).toFixed(2)}s</span>
+                    <div className="px-2 py-1 rounded bg-[#EDF4EC] border border-[#DCE5DC]">
+                      Detailed: <span className="text-[#344B45]">{(activeJob.timings.detailedAnalysisMs / 1000).toFixed(2)}s</span>
                     </div>
-                    <div className="px-2 py-1 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
-                      Total: <span className="text-[#237A4B]">{(activeJob.timings.totalMs / 1000).toFixed(2)}s</span>
+                    <div className="px-2 py-1 rounded bg-[#EDF4EC] border border-[#DCE5DC]">
+                      Total: <span className="text-[#398B78]">{(activeJob.timings.totalMs / 1000).toFixed(2)}s</span>
                       {activeJob.timings.cacheHit ? ' (cache)' : ''}
                     </div>
                   </div>
@@ -1657,7 +1657,7 @@ export function UploadVideoPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/video-analysis/${completedVideoId}`)}
-                  className="w-full px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-xs font-medium rounded-full transition-colors whitespace-nowrap"
+                  className="w-full px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-xs font-medium rounded-full transition-colors whitespace-nowrap"
                 >
                   Open Video Analysis Results
                 </button>
@@ -1666,12 +1666,12 @@ export function UploadVideoPage() {
 
             {workflowStatus === 'Failed' && (
               <div className="space-y-3">
-                <div className="flex items-start gap-2 text-xs text-[#D64545]">
+                <div className="flex items-start gap-2 text-xs text-[#D97868]">
                   <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{errorDetail || 'Gemini AI video analysis did not complete.'}</span>
                 </div>
                 {completedVideoId && (
-                  <p className="text-[11px] text-[#727D73]">
+                  <p className="text-[11px] text-[#52645C]">
                     Your uploaded video file is safely stored in the project and can be played immediately or re-analysed (retrying failed segments only) without uploading again.
                   </p>
                 )}
@@ -1705,7 +1705,7 @@ export function UploadVideoPage() {
                             setRetryingVideoId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E4ECE0] border border-[#0F3D2E]/50 text-xs font-medium text-[#527B61] rounded-md hover:bg-[#D5E0D0] disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] border border-[#344B45]/50 text-xs font-medium text-[#398B78] rounded-md hover:bg-[#D5E0D0] disabled:opacity-50 whitespace-nowrap"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${retryingVideoId === completedVideoId ? 'animate-spin' : ''}`}
@@ -1715,7 +1715,7 @@ export function UploadVideoPage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/video-analysis/${completedVideoId}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] text-xs font-medium rounded-full whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] text-xs font-medium rounded-full whitespace-nowrap"
                       >
                         Open Stored Video
                       </button>
@@ -1724,7 +1724,7 @@ export function UploadVideoPage() {
                     <button
                       type="button"
                       onClick={() => void startUploadAndProcess()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E4ECE0] border border-[#DCE5D9] text-xs font-medium text-[#202822] rounded-md hover:border-[#A9BDA8] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] border border-[#DCE5DC] text-xs font-medium text-[#344B45] rounded-md hover:border-[#B9D9CC] whitespace-nowrap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Retry Upload
@@ -1738,18 +1738,18 @@ export function UploadVideoPage() {
       </form>
 
       {/* Persistent Processing Jobs Queue & History */}
-      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] overflow-hidden">
-        <div className="p-4 border-b border-[#DCE5D9] flex items-center justify-between gap-3">
+      <section className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] overflow-hidden">
+        <div className="p-4 border-b border-[#DCE5DC] flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-[#202822]">Recent Processing Jobs</h2>
-            <p className="text-xs text-[#727D73]">
+            <h2 className="text-base font-semibold text-[#344B45]">Recent Processing Jobs</h2>
+            <p className="text-xs text-[#52645C]">
               Persisted upload and trajectory-processing history for the selected project
             </p>
           </div>
           <button
             type="button"
             onClick={() => void loadBackendJobs()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E4ECE0] hover:bg-[#1B3A5E] border border-[#DCE5D9] rounded-md text-xs text-[#202822] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#1B3A5E] border border-[#DCE5DC] rounded-md text-xs text-[#344B45] transition-colors whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingJobs ? 'animate-spin' : ''}`} />
             Refresh Jobs
@@ -1757,14 +1757,14 @@ export function UploadVideoPage() {
         </div>
 
         {mergedJobs.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#727D73]">
+          <div className="p-6 text-center text-xs text-[#52645C]">
             No processing jobs recorded for this project yet. Upload a clip above to enqueue analysis.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#DCE5D9] bg-[#E4ECE0] text-xs text-[#727D73]">
+                <tr className="border-b border-[#DCE5DC] bg-[#EDF4EC] text-xs text-[#52645C]">
                   <th className="py-2.5 px-4 font-medium">Job ID</th>
                   <th className="py-2.5 px-4 font-medium">Video</th>
                   <th className="py-2.5 px-4 font-medium">Engine</th>
@@ -1773,18 +1773,18 @@ export function UploadVideoPage() {
                   <th className="py-2.5 px-4 font-medium text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DCE5D9] text-xs">
+              <tbody className="divide-y divide-[#DCE5DC] text-xs">
                 {mergedJobs.map((job) => {
                   const matchedVideo = videos.find((v) => v.id === job.videoId);
                   return (
-                    <tr key={job.id} className="hover:bg-[#E4ECE0]/60">
-                      <td className="py-2.5 px-4 font-mono text-[#727D73] whitespace-nowrap">
+                    <tr key={job.id} className="hover:bg-[#EDF4EC]/60">
+                      <td className="py-2.5 px-4 font-mono text-[#52645C] whitespace-nowrap">
                         {job.id}
                       </td>
-                      <td className="py-2.5 px-4 text-[#202822] font-medium">
+                      <td className="py-2.5 px-4 text-[#344B45] font-medium">
                         {matchedVideo?.title || job.videoId}
                       </td>
-                      <td className="py-2.5 px-4 text-[#727D73] whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-[#52645C] whitespace-nowrap">
                         {job.engineMode === 'GEMINI_AI'
                           ? `Gemini AI (${job.modelVersion || 'gemini-3.1-flash-lite'}${job.analysisQuality ? ` · ${job.analysisQuality}` : ''})`
                           : job.engineMode === 'DEMONSTRATION'
@@ -1797,10 +1797,10 @@ export function UploadVideoPage() {
                         <span
                           className={`inline-flex items-center gap-1.5 font-mono ${
                             job.status === 'Completed'
-                              ? 'text-[#237A4B]'
+                              ? 'text-[#398B78]'
                               : job.status === 'Failed' || job.status === 'Cancelled'
-                                ? 'text-[#D64545]'
-                                : 'text-[#527B61]'
+                                ? 'text-[#D97868]'
+                                : 'text-[#398B78]'
                           }`}
                         >
                           <Clock className="w-3.5 h-3.5" />
@@ -1810,7 +1810,7 @@ export function UploadVideoPage() {
                             : ` (${job.progress}%)`}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#202822]">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#344B45]">
                         {job.conflictCount}
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
@@ -1831,7 +1831,7 @@ export function UploadVideoPage() {
                                   setRetryingVideoId(null);
                                 }
                               }}
-                              className="text-[#C68A12] hover:underline font-medium disabled:opacity-50"
+                              className="text-[#7A5810] hover:underline font-medium disabled:opacity-50"
                             >
                               Retry
                             </button>
@@ -1840,12 +1840,12 @@ export function UploadVideoPage() {
                             <button
                               type="button"
                               onClick={() => navigate(`/video-analysis/${matchedVideo.id}`)}
-                              className="text-[#527B61] hover:underline font-medium"
+                              className="text-[#398B78] hover:underline font-medium"
                             >
                               {job.status === 'Completed' ? 'Inspect' : 'Open Video'}
                             </button>
                           ) : (
-                            <span className="text-[#727D73]">—</span>
+                            <span className="text-[#52645C]">—</span>
                           )}
                         </div>
                       </td>

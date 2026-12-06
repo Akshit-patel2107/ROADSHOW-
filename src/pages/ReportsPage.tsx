@@ -621,8 +621,8 @@ export function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Automated Safety Reports</h1>
-        <p className="text-sm text-[#727D73] mt-1">
+        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Automated Safety Reports</h1>
+        <p className="text-sm text-[#52645C] mt-1">
           Generate municipal audit briefs with verified metrics snapshots, optional Gemini executive summaries, and PDF/CSV/JSON/Print export.
         </p>
       </div>
@@ -630,16 +630,16 @@ export function ReportsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <form
           onSubmit={handleCreate}
-          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4"
+          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#202822]">Generate Report</h2>
+            <h2 className="text-base font-semibold text-[#344B45]">Generate Report</h2>
             {canCreate && (
               <button
                 type="button"
                 disabled={aiBusy}
                 onClick={handleGenerateAiSummary}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#E4ECE0] border border-[#0F3D2E]/50 text-[#527B61] text-xs font-medium rounded-full hover:bg-[#D5E0D0]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EDF4EC] border border-[#344B45]/50 text-[#398B78] text-xs font-medium rounded-full hover:bg-[#D5E0D0]"
               >
                 {aiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cpu className="w-3.5 h-3.5" />}
                 Summarize with Gemini
@@ -648,14 +648,14 @@ export function ReportsPage() {
           </div>
 
           {aiError && (
-            <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 text-xs text-[#202822] flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
+            <div role="alert" className="p-3 rounded-md bg-[#D97868]/10 border border-[#D97868]/40 text-xs text-[#344B45] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-[#D97868] shrink-0 mt-0.5" />
               <span>{aiError}</span>
             </div>
           )}
 
           <div>
-            <label htmlFor="rep-title" className="block text-xs text-[#727D73] mb-1">
+            <label htmlFor="rep-title" className="block text-xs text-[#52645C] mb-1">
               Report Title *
             </label>
             <input
@@ -664,20 +664,20 @@ export function ReportsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Anand Municipal Safety Review — Q4"
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rep-proj" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rep-proj" className="block text-xs text-[#52645C] mb-1">
                 Project
               </label>
               <select
                 id="rep-proj"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -687,14 +687,14 @@ export function ReportsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="rep-type" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rep-type" className="block text-xs text-[#52645C] mb-1">
                 Report Type
               </label>
               <select
                 id="rep-type"
                 value={reportType}
                 onChange={(e) => setReportType(e.target.value as SafetyReport['reportType'])}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm text-[#344B45]"
               >
                 {REPORT_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -707,7 +707,7 @@ export function ReportsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rep-start" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rep-start" className="block text-xs text-[#52645C] mb-1">
                 Start Date
               </label>
               <input
@@ -715,11 +715,11 @@ export function ReportsPage() {
                 type="date"
                 value={dateRangeStart}
                 onChange={(e) => setDateRangeStart(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
               />
             </div>
             <div>
-              <label htmlFor="rep-end" className="block text-xs text-[#727D73] mb-1">
+              <label htmlFor="rep-end" className="block text-xs text-[#52645C] mb-1">
                 End Date
               </label>
               <input
@@ -727,13 +727,13 @@ export function ReportsPage() {
                 type="date"
                 value={dateRangeEnd}
                 onChange={(e) => setDateRangeEnd(e.target.value)}
-                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm font-mono text-[#202822]"
+                className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-1.5 text-sm font-mono text-[#344B45]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="rep-summary" className="block text-xs text-[#727D73] mb-1">
+            <label htmlFor="rep-summary" className="block text-xs text-[#52645C] mb-1">
               Analyst Summary
             </label>
             <textarea
@@ -742,18 +742,18 @@ export function ReportsPage() {
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Document key location findings, field observations, and provisional risk caveats..."
-              className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
+              className="w-full bg-[#EDF4EC] border border-[#DCE5DC] rounded-md px-3 py-2 text-sm text-[#344B45]"
             />
           </div>
 
           {aiExecutiveSummary && (
-            <div className="p-3 rounded-md bg-[#E4ECE0] border border-[#0F3D2E]/40 text-xs text-[#202822] whitespace-pre-line">
+            <div className="p-3 rounded-md bg-[#EDF4EC] border border-[#344B45]/40 text-xs text-[#344B45] whitespace-pre-line">
               {aiExecutiveSummary}
             </div>
           )}
 
           {formError && (
-            <p role="alert" className="text-xs text-[#D64545]">
+            <p role="alert" className="text-xs text-[#D97868]">
               {formError}
             </p>
           )}
@@ -761,7 +761,7 @@ export function ReportsPage() {
           <button
             type="submit"
             disabled={!canCreate}
-            className="w-full px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
+            className="w-full px-4 py-2 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-50 text-[#344B45] border border-[#CFA032] text-sm font-medium rounded-full"
           >
             Save Safety Report
           </button>
@@ -769,26 +769,26 @@ export function ReportsPage() {
 
         <div className="xl:col-span-7 space-y-4">
           {scopedReports.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-10 text-center text-sm text-[#727D73]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No road safety reports generated yet.
             </div>
           ) : (
             scopedReports.map((rep) => (
               <div
                 key={rep.id}
-                className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4"
+                className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-[#527B61]">
+                    <div className="flex items-center gap-2 text-xs text-[#398B78]">
                       <FileText className="w-3.5 h-3.5" />
                       <span>{rep.reportType}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono text-[#727D73]">
+                      <span className="font-mono text-[#52645C]">
                         {rep.dateRangeStart} to {rep.dateRangeEnd}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold text-[#202822] mt-1">{rep.title}</h3>
+                    <h3 className="text-base font-semibold text-[#344B45] mt-1">{rep.title}</h3>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -803,7 +803,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => downloadCsv(rep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E4ECE0] border border-[#DCE5D9] hover:border-[#A9BDA8] text-xs text-[#202822] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#EDF4EC] border border-[#DCE5DC] hover:border-[#B9D9CC] text-xs text-[#344B45] rounded-md whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       CSV
@@ -811,7 +811,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => downloadJson(rep)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E4ECE0] border border-[#DCE5D9] hover:border-[#A9BDA8] text-xs text-[#202822] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#EDF4EC] border border-[#DCE5DC] hover:border-[#B9D9CC] text-xs text-[#344B45] rounded-md whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       JSON
@@ -819,7 +819,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E4ECE0] border border-[#DCE5D9] hover:border-[#A9BDA8] text-xs text-[#202822] rounded-md whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#EDF4EC] border border-[#DCE5DC] hover:border-[#B9D9CC] text-xs text-[#344B45] rounded-md whitespace-nowrap"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       Print
@@ -827,52 +827,52 @@ export function ReportsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-md bg-[#E4ECE0] border border-[#DCE5D9] text-xs">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 rounded-md bg-[#EDF4EC] border border-[#DCE5DC] text-xs">
                   <div>
-                    <p className="text-[#727D73]">Videos</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#52645C]">Videos</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.videosAnalyzed ??
                         (rep.metricsSnapshot as Record<string, unknown> | undefined)?.processedVideos ??
                         '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#727D73]">Events</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#52645C]">Events</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.totalEvents ?? '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#D64545]">Critical</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#D97868]">Critical</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.criticalEvents ?? '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#527B61]">High</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#398B78]">High</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.highEvents ?? '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#237A4B]">Verified</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#398B78]">Verified</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.verifiedEvents ?? '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#527B61]">Patterns</p>
-                    <p className="font-mono font-semibold text-[#202822]">
+                    <p className="text-[#398B78]">Patterns</p>
+                    <p className="font-mono font-semibold text-[#344B45]">
                       {rep.metricsSnapshot?.fingerprintsIdentified ?? '—'}
                     </p>
                   </div>
                 </div>
 
-                <p className="text-sm text-[#727D73] leading-relaxed">{rep.summary}</p>
+                <p className="text-sm text-[#52645C] leading-relaxed">{rep.summary}</p>
 
                 {rep.aiExecutiveSummary && (
-                  <div className="p-3.5 rounded-md bg-[#E4ECE0] border border-[#0F3D2E]/35 text-xs text-[#202822] whitespace-pre-line leading-relaxed">
-                    <p className="font-semibold text-[#527B61] mb-1">Gemini Executive Brief</p>
+                  <div className="p-3.5 rounded-md bg-[#EDF4EC] border border-[#344B45]/35 text-xs text-[#344B45] whitespace-pre-line leading-relaxed">
+                    <p className="font-semibold text-[#398B78] mb-1">Gemini Executive Brief</p>
                     {rep.aiExecutiveSummary}
                   </div>
                 )}

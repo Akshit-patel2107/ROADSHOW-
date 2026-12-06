@@ -26,25 +26,25 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#DCE5D9] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#DCE5DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#202822]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#344B45]">
             Notifications
           </h1>
-          <p className="text-sm text-[#727D73] mt-1">
+          <p className="text-sm text-[#52645C] mt-1">
             Processing job completions, critical near-miss alerts, and recurring conflict fingerprint notices.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex rounded-md border border-[#DCE5D9] bg-[#E4ECE0] p-0.5">
+          <div className="inline-flex rounded-md border border-[#DCE5DC] bg-[#EDF4EC] p-0.5">
             <button
               type="button"
               onClick={() => setFilter('all')}
               className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                 filter === 'all'
-                  ? 'bg-[#0F3D2E] text-white'
-                  : 'text-[#727D73] hover:text-[#202822]'
+                  ? 'bg-[#2F7565] text-white'
+                  : 'text-[#52645C] hover:text-[#344B45]'
               }`}
             >
               All ({notifications.length})
@@ -54,8 +54,8 @@ export function NotificationsPage() {
               onClick={() => setFilter('unread')}
               className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                 filter === 'unread'
-                  ? 'bg-[#0F3D2E] text-white'
-                  : 'text-[#727D73] hover:text-[#202822]'
+                  ? 'bg-[#2F7565] text-white'
+                  : 'text-[#52645C] hover:text-[#344B45]'
               }`}
             >
               Unread ({unreadCount})
@@ -66,21 +66,21 @@ export function NotificationsPage() {
             type="button"
             disabled={unreadCount === 0}
             onClick={() => void markAllNotificationsRead()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-full bg-[#FFFFFF] hover:bg-[#193656] text-[#202822] border border-[#DCE5D9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-full bg-[#FFFFFF] hover:bg-[#193656] text-[#344B45] border border-[#DCE5DC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            <CheckCheck className="w-4 h-4 text-[#527B61]" aria-hidden="true" />
+            <CheckCheck className="w-4 h-4 text-[#398B78]" aria-hidden="true" />
             Mark All Read
           </button>
         </div>
       </div>
 
       {sorted.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-12 text-center">
-          <Bell className="w-8 h-8 text-[#727D73] mx-auto mb-3" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-[#202822]">
+        <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-12 text-center">
+          <Bell className="w-8 h-8 text-[#52645C] mx-auto mb-3" aria-hidden="true" />
+          <h2 className="text-base font-semibold text-[#344B45]">
             {filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
           </h2>
-          <p className="text-sm text-[#727D73] mt-1">
+          <p className="text-sm text-[#52645C] mt-1">
             {filter === 'unread'
               ? 'All safety alerts and processing job updates have been reviewed.'
               : 'Notifications appear here when video analysis jobs complete or critical conflict events require review.'}
@@ -99,20 +99,20 @@ export function NotificationsPage() {
                     : Info;
             const iconColor =
               item.severity === 'critical'
-                ? 'text-[#D64545]'
+                ? 'text-[#D97868]'
                 : item.severity === 'warning'
-                  ? 'text-[#527B61]'
+                  ? 'text-[#398B78]'
                   : item.severity === 'success'
-                    ? 'text-[#237A4B]'
-                    : 'text-[#527B61]';
+                    ? 'text-[#398B78]'
+                    : 'text-[#398B78]';
 
             return (
               <article
                 key={item.id}
                 className={`p-4 rounded-lg border transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
                   item.read
-                    ? 'bg-[#E4ECE0] border-[#DCE5D9]/70'
-                    : 'bg-[#FFFFFF] border-[#0F3D2E]/50'
+                    ? 'bg-[#EDF4EC] border-[#DCE5DC]/70'
+                    : 'bg-[#FFFFFF] border-[#344B45]/50'
                 }`}
               >
                 <div className="flex items-start gap-3.5 min-w-0">
@@ -121,15 +121,15 @@ export function NotificationsPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-sm font-semibold text-[#202822]">{item.title}</h2>
+                      <h2 className="text-sm font-semibold text-[#344B45]">{item.title}</h2>
                       {!item.read && (
-                        <span className="text-[11px] font-mono text-[#527B61] bg-[#F28C38]/15 border border-[#0F3D2E]/35 px-1.5 py-0.5 rounded">
+                        <span className="text-[11px] font-mono text-[#398B78] bg-[#F28C38]/15 border border-[#344B45]/35 px-1.5 py-0.5 rounded">
                           UNREAD
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-[#727D73] mt-1 leading-relaxed">{item.message}</p>
-                    <p className="text-xs font-mono text-[#727D73]/80 mt-2">
+                    <p className="text-sm text-[#52645C] mt-1 leading-relaxed">{item.message}</p>
+                    <p className="text-xs font-mono text-[#52645C]/80 mt-2">
                       {new Date(item.createdAt).toLocaleString()}
                     </p>
                   </div>
@@ -143,7 +143,7 @@ export function NotificationsPage() {
                         if (!item.read) void markNotificationRead(item.id);
                         navigate(item.linkPath!);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C] rounded-full transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#E9B94D] hover:bg-[#DBA738] text-[#344B45] border border-[#CFA032] rounded-full transition-colors"
                     >
                       Open
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -153,7 +153,7 @@ export function NotificationsPage() {
                     <button
                       type="button"
                       onClick={() => void markNotificationRead(item.id)}
-                      className="px-3 py-1.5 text-xs font-medium bg-[#F4F7F1] hover:bg-[#E4ECE0] text-[#727D73] hover:text-[#202822] border border-[#DCE5D9] rounded-full transition-colors"
+                      className="px-3 py-1.5 text-xs font-medium bg-[#F5F8F2] hover:bg-[#EDF4EC] text-[#52645C] hover:text-[#344B45] border border-[#DCE5DC] rounded-full transition-colors"
                     >
                       Mark Read
                     </button>
