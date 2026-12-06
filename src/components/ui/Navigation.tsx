@@ -1,0 +1,295 @@
+import React from 'react';
+import { NavLink } from 'react-router-dom';
+import {
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Film,
+  Fingerprint,
+  FolderKanban,
+  HardDrive,
+  HelpCircle,
+  LayoutDashboard,
+  Lightbulb,
+  Map as MapIcon,
+  MapPin,
+  Menu,
+  Radio,
+  Settings,
+  Shield,
+  Video,
+  X,
+} from 'lucide-react';
+
+export interface SidebarNavItem {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+}
+
+export interface SidebarNavGroup {
+  label: string;
+  items: SidebarNavItem[];
+}
+
+export const SIDEBAR_NAV_GROUPS: SidebarNavGroup[] = [
+  {
+    label: 'OVERVIEW',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/projects', label: 'Projects', icon: FolderKanban },
+    ],
+  },
+  {
+    label: 'MONITORING',
+    items: [
+      { to: '/cameras', label: 'Cameras', icon: Camera },
+      { to: '/locations', label: 'Locations', icon: MapPin },
+      { to: '/live-analysis', label: 'Live Analysis', icon: Radio },
+    ],
+  },
+  {
+    label: 'INTELLIGENCE',
+    items: [
+      { to: '/videos', label: 'Video Library', icon: Film },
+      { to: '/video-analysis', label: 'Video Analysis', icon: Video },
+      { to: '/events', label: 'Conflict Events', icon: AlertTriangle },
+      { to: '/fingerprints', label: 'Conflict Fingerprints', icon: Fingerprint },
+      { to: '/risk-map', label: 'Risk Map', icon: MapIcon },
+    ],
+  },
+  {
+    label: 'INSIGHTS',
+    items: [
+      { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+      { to: '/recommendations', label: 'Recommendations', icon: Lightbulb },
+      { to: '/reports', label: 'Reports', icon: FileText },
+    ],
+  },
+  {
+    label: 'SYSTEM',
+    items: [
+      { to: '/notifications', label: 'Notifications', icon: Bell },
+      { to: '/system-health', label: 'System Health', icon: HardDrive },
+      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/help', label: 'Help', icon: HelpCircle },
+    ],
+  },
+];
+
+/* ---------------- Floating / Pill Navbar ---------------- */
+export function Navbar({
+  scrolled = false,
+  left,
+  center,
+  right,
+  className = '',
+}: {
+  scrolled?: boolean;
+  left: React.ReactNode;
+  center?: React.ReactNode;
+  right: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <header
+      className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
+        scrolled ? 'pt-2.5 px-3 sm:px-6' : 'pt-4 px-3 sm:px-6'
+      } ${className}`}
+    >
+      <div
+        className={`mx-auto transition-all duration-300 rounded-full border flex items-center justify-between gap-4 ${
+          scrolled
+            ? 'max-w-5xl px-4 sm:px-5 h-13 bg-[#FFFFFF]/88 backdrop-blur-md border-[#DCE5D9] shadow-[0_14px_36px_-12px_rgba(15,61,46,0.16)]'
+            : 'max-w-6xl px-5 sm:px-6 h-15 bg-[#FFFFFF]/92 backdrop-blur-sm border-[#DCE5D9]/90 shadow-[0_10px_28px_-10px_rgba(15,61,46,0.12)]'
+        }`}
+      >
+        <div className="shrink-0 flex items-center">{left}</div>
+        {center && <nav className="hidden lg:flex items-center gap-1">{center}</nav>}
+        <div className="shrink-0 flex items-center gap-2">{right}</div>
+      </div>
+    </header>
+  );
+}
+
+/* ---------------- Collapsible Sidebar ---------------- */
+export function Sidebar({
+  collapsed = false,
+  onToggleCollapse,
+  onBrandClick,
+  onCloseMobile,
+  unreadCount = 0,
+  footer,
+  banner,
+}: {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onBrandClick: () => void;
+  onCloseMobile?: () => void;
+  unreadCount?: number;
+  footer?: React.ReactNode;
+  banner?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#DCE5D9] select-none">
+      <div
+        className={`h-16 px-4 flex items-center border-b border-[#DCE5D9] shrink-0 ${
+          collapsed ? 'justify-center' : 'justify-between'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onBrandClick}
+          className="flex items-center gap-2.5 text-left rounded-full focus-visible:outline-none cursor-pointer"
+          title="ROADSHADOW 2.0 Overview"
+        >
+          <span className="w-9 h-9 rounded-full bg-[#0F3D2E] flex items-center justify-center shrink-0 shadow-xs">
+            <Shield className="w-4 h-4 text-[#B6F03C]" aria-hidden="true" />
+          </span>
+          {!collapsed && (
+            <span className="leading-tight">
+              <span className="block font-medium tracking-tight text-sm text-[#202822] whitespace-nowrap">
+                ROADSHADOW
+              </span>
+              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#527B61]">
+                Safety Intelligence
+              </span>
+            </span>
+          )}
+        </button>
+
+        {onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation drawer"
+            className="lg:hidden p-1.5 rounded-full text-[#727D73] hover:text-[#202822] hover:bg-[#E4ECE0]/60"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+
+        {onToggleCollapse && !onCloseMobile && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden lg:inline-flex w-7 h-7 rounded-full border border-[#DCE5D9] bg-[#F4F7F1] hover:bg-[#E4ECE0] text-[#527B61] items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+          </button>
+        )}
+      </div>
+
+      {!collapsed && banner}
+
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {SIDEBAR_NAV_GROUPS.map((group) => (
+          <div key={group.label}>
+            {!collapsed && (
+              <p className="px-3.5 mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#727D73]">
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/'}
+                      onClick={() => onCloseMobile?.()}
+                      title={collapsed ? item.label : undefined}
+                      className={({ isActive }) =>
+                        `flex items-center ${
+                          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3.5 py-2'
+                        } rounded-full text-[13px] font-medium transition-colors whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#E4ECE0] text-[#0F3D2E]'
+                            : 'text-[#727D73] hover:text-[#202822] hover:bg-[#F4F7F1]'
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon
+                              className={`w-4 h-4 shrink-0 ${
+                                isActive ? 'text-[#0F3D2E]' : 'text-[#527B61]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {!collapsed && <span className="truncate">{item.label}</span>}
+                          </span>
+                          {!collapsed && item.to === '/notifications' && unreadCount > 0 && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-[#D64545] text-white rounded-full">
+                              {unreadCount}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {!collapsed && footer && (
+        <div className="p-3 border-t border-[#DCE5D9] shrink-0 bg-[#F4F7F1]/65">{footer}</div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Mobile BottomTabBar ---------------- */
+export function BottomTabBar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
+  const tabs = [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/videos', label: 'Videos', icon: Film, end: false },
+    { to: '/video-analysis', label: 'Analysis', icon: Video, end: false },
+    { to: '/risk-map', label: 'Map', icon: MapIcon, end: false },
+  ];
+
+  return (
+    <nav
+      aria-label="Mobile primary navigation"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#DCE5D9] px-2 py-1.5 grid grid-cols-5 gap-1"
+    >
+      {tabs.map((tab) => {
+        const Icon = tab.icon;
+        return (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-medium transition-colors ${
+                isActive ? 'bg-[#E4ECE0] text-[#0F3D2E]' : 'text-[#727D73] hover:text-[#202822]'
+              }`
+            }
+          >
+            <Icon className="w-4 h-4" aria-hidden="true" />
+            <span>{tab.label}</span>
+          </NavLink>
+        );
+      })}
+      <button
+        type="button"
+        onClick={onOpenDrawer}
+        aria-label="More navigation routes"
+        className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-medium text-[#727D73] hover:text-[#202822] hover:bg-[#F4F7F1] cursor-pointer"
+      >
+        <Menu className="w-4 h-4" aria-hidden="true" />
+        <span>More</span>
+      </button>
+    </nav>
+  );
+}

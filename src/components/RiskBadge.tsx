@@ -6,26 +6,26 @@ const RISK_META: Record<
   { colorClass: string; pillClass: string; Icon: typeof AlertOctagon; label: string }
 > = {
   Critical: {
-    colorClass: 'text-[#DC5555]',
-    pillClass: 'bg-[#DC5555]/10 text-[#DC5555] border-[#DC5555]/25',
+    colorClass: 'text-[#D64545]',
+    pillClass: 'bg-[#FDF0F0] text-[#A82727] border-[#F3C4C4]',
     Icon: AlertOctagon,
     label: 'Critical risk',
   },
   High: {
-    colorClass: 'text-[#F28C38]',
-    pillClass: 'bg-[#F28C38]/12 text-[#C86512] border-[#F28C38]/30',
+    colorClass: 'text-[#D96B27]',
+    pillClass: 'bg-[#FDF3EC] text-[#A74B12] border-[#F3D2BA]',
     Icon: AlertTriangle,
     label: 'High risk',
   },
   Medium: {
-    colorClass: 'text-[#C67F14]',
-    pillClass: 'bg-[#E8A23B]/15 text-[#9B630C] border-[#E8A23B]/35',
+    colorClass: 'text-[#C68A12]',
+    pillClass: 'bg-[#FCF7E8] text-[#8E6108] border-[#EDD89E]',
     Icon: Info,
     label: 'Medium risk',
   },
   Low: {
-    colorClass: 'text-[#279B69]',
-    pillClass: 'bg-[#279B69]/10 text-[#1E7C53] border-[#279B69]/30',
+    colorClass: 'text-[#237A4B]',
+    pillClass: 'bg-[#ECF6EF] text-[#1D643D] border-[#BEDCC8]',
     Icon: ShieldCheck,
     label: 'Low risk',
   },
@@ -43,7 +43,7 @@ export function RiskIndicator({
   const { pillClass, Icon, label } = RISK_META[category];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap ${pillClass}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap ${pillClass}`}
       aria-label={score !== undefined ? `${label}, provisional score ${score} of 100` : label}
     >
       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -58,12 +58,12 @@ export function RiskIndicator({
 export function getRiskColorHex(category: RiskCategory): string {
   switch (category) {
     case 'Critical':
-      return '#DC5555';
+      return '#D64545';
     case 'High':
-      return '#F28C38';
+      return '#D96B27';
     case 'Medium':
-      return '#E8A23B';
+      return '#C68A12';
     case 'Low':
-      return '#279B69';
+      return '#237A4B';
   }
 }

@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Layers, MapPin, Search } from 'lucide-react';
+import { Camera, Layers, MapPin, Navigation } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { getRiskColorHex, RiskIndicator } from '../components/RiskBadge';
+import { Button, Card, Chip, PageHeader, SearchBar } from '../components/ui';
 import type { RiskCategory } from '../types/roadshadow';
 
 const ALL_RISKS: RiskCategory[] = ['Critical', 'High', 'Medium', 'Low'];
 
 export function RiskMapPage() {
-  const { locations, conflictEvents, selectedProjectId } = useRoadshadow();
+  const { locations, cameras, conflictEvents, selectedProjectId } = useRoadshadow();
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -65,7 +66,6 @@ export function RiskMapPage() {
     );
   };
 
-  // Initialize Leaflet Map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
     const map = L.map(mapContainerRef.current, {
@@ -87,7 +87,6 @@ export function RiskMapPage() {
     };
   }, []);
 
-  // Render location markers, conflict cluster markers, and risk density heat circles
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
@@ -108,65 +107,59 @@ export function RiskMapPage() {
       for (const ev of locEvents) {
         if (riskRank[ev.riskCategory] > riskRank[topRisk]) topRisk = ev.riskCategory;
       }
-      const hex = locEvents.length > 0 ? getRiskColorHex(topRisk) : '#16A6B6';
+      const hex = locEvents.length > 0 ? getRiskColorHex(topRisk) : '#527B61';
       bounds.push([loc.latitude, loc.longitude]);
 
-      // Heat density circle overlay
       if (showHeatmap && locEvents.length > 0) {
         L.circle([loc.latitude, loc.longitude], {
           radius: Math.min(480, 120 + locEvents.length * 45),
           color: hex,
           fillColor: hex,
-          fillOpacity: 0.2,
-          weight: 1,
+          fillOpacity: 0.18,
+          weight: 1.25,
         }).addTo(group);
       }
 
-      // Clustered hotspot marker vs individual event markers
       if (showClusters) {
         const icon = L.divIcon({
           className: 'roadshadow-cluster-icon',
-          html: `<div style="background:${hex};color:#F4F7FA;font-family:JetBrains Mono,monospace;font-weight:700;font-size:12px;width:32px;height:32px;border-radius:6px;border:2px solid #25364A;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.45);">${locEvents.length}</div>`,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
+          html: `<div style="background:${hex};color:#FFFFFF;font-family:JetBrains Mono,monospace;font-weight:600;font-size:12px;width:34px;height:34px;border-radius:9999px;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(15,61,46,0.34);">${locEvents.length}</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
         });
         const marker = L.marker([loc.latitude, loc.longitude], { icon }).addTo(group);
         marker.on('click', () => setSelectedLocationId(loc.id));
         marker.bindTooltip(`${loc.name} (${locEvents.length} events)`, { direction: 'top' });
       } else {
         const marker = L.circleMarker([loc.latitude, loc.longitude], {
-          radius: 8,
-          color: '#25364A',
-          weight: 2,
+          radius: 9,
+          color: '#FFFFFF',
+          weight: 2.5,
           fillColor: hex,
-          fillOpacity: 0.9,
+          fillOpacity: 0.95,
         }).addTo(group);
         marker.on('click', () => setSelectedLocationId(loc.id));
         marker.bindTooltip(`${loc.name} · ${locEvents.length} events`, { direction: 'top' });
 
-        // Plot slightly offset individual conflict event points around the site
         locEvents.forEach((ev, idx) => {
           const angle = (idx / Math.max(1, locEvents.length)) * Math.PI * 2;
           const offsetLat = loc.latitude + Math.sin(angle) * 0.0012;
           const offsetLng = loc.longitude + Math.cos(angle) * 0.0012;
           const evMarker = L.circleMarker([offsetLat, offsetLng], {
             radius: 5,
-            color: '#F4F7FA',
-            weight: 1,
+            color: '#FFFFFF',
+            weight: 1.5,
             fillColor: getRiskColorHex(ev.riskCategory),
             fillOpacity: 0.95,
           }).addTo(group);
-          evMarker.bindTooltip(
-            `${ev.conflictType} (${ev.riskCategory} ${ev.riskScore}/100)`,
-            { direction: 'top' }
-          );
+          evMarker.bindTooltip(`${ev.conflictType} (${ev.riskCategory} ${ev.riskScore}/100)`, { direction: 'top' });
           evMarker.on('click', () => setSelectedLocationId(loc.id));
         });
       }
     }
 
     if (bounds.length > 0) {
-      map.fitBounds(L.latLngBounds(bounds), { padding: [48, 48], maxZoom: 14 });
+      map.fitBounds(L.latLngBounds(bounds), { padding: [52, 52], maxZoom: 14 });
     }
   }, [scopedLocations, filteredEvents, showHeatmap, showClusters]);
 
@@ -175,107 +168,107 @@ export function RiskMapPage() {
   const activeLocationEvents = activeLocation
     ? filteredEvents.filter((e) => e.locationId === activeLocation.id)
     : [];
+  const activeLocationCameras = activeLocation
+    ? cameras.filter((c) => c.locationId === activeLocation.id)
+    : [];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#25364A]">Interactive Risk Map</h1>
-        <p className="text-sm text-[#5E7185] mt-1">
-          OpenStreetMap corridor visualization displaying monitored road locations, clustered conflict counts, and provisional risk density overlays.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Spatial Road Intelligence"
+        title="Corridor Risk Map"
+        description="Full-corridor OpenStreetMap monitoring showing camera sites, density rings, and provisional conflict clusters."
+        actions={
+          <div className="flex items-center gap-2">
+            <Chip tone="neutral">{scopedLocations.length} corridors</Chip>
+            <Chip tone="forest">{filteredEvents.length} events shown</Chip>
+          </div>
+        }
+      />
 
-      {/* Filter Bar */}
-      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="w-4 h-4 text-[#5E7185] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search locations or cities..."
-            aria-label="Search map locations"
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md pl-9 pr-3 py-1.5 text-sm text-[#25364A]"
-          />
-        </div>
+      {/* Main Spatial Canvas + Floating Controls + Location Side Inspector */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div className="xl:col-span-8 rounded-[26px] bg-[#FFFFFF] border border-[#DCE5D9] overflow-hidden shadow-[0_6px_24px_-10px_rgba(15,61,46,0.08)] flex flex-col relative">
+          {/* Floating Map Controls Pill Bar */}
+          <div className="p-3 sm:p-4 bg-[#F4F7F1]/90 border-b border-[#DCE5D9] flex flex-wrap items-center justify-between gap-3">
+            <SearchBar
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search corridors or cities..."
+              ariaLabel="Search map locations"
+              className="flex-1 min-w-[200px] max-w-xs"
+            />
 
-        {/* Risk level toggles */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by risk level">
-          {ALL_RISKS.map((cat) => {
-            const active = selectedRisks.includes(cat);
-            return (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by risk level">
+              {ALL_RISKS.map((cat) => {
+                const active = selectedRisks.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleRisk(cat)}
+                    aria-pressed={active}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FFFFFF]'
+                        : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#727D73] hover:text-[#202822]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Map date filter"
+                value={dateDays}
+                onChange={(e) => setDateDays(e.target.value as 'all' | '7' | '14' | '30')}
+                className="h-8 bg-[#FFFFFF] border border-[#DCE5D9] rounded-full px-3 text-xs font-medium text-[#202822]"
+              >
+                <option value="all">All Dates</option>
+                <option value="30">Last 30 Days</option>
+                <option value="14">Last 14 Days</option>
+                <option value="7">Last 7 Days</option>
+              </select>
+
               <button
-                key={cat}
                 type="button"
-                onClick={() => toggleRisk(cat)}
-                aria-pressed={active}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
-                  active
-                    ? 'bg-[#E9EEF3] border-[#F28C38] text-[#25364A]'
-                    : 'bg-[#F4F7FA] border-[#D5DEE7] text-[#5E7185] opacity-60'
+                onClick={() => setShowHeatmap((v) => !v)}
+                className={`h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-full border cursor-pointer transition-colors ${
+                  showHeatmap
+                    ? 'bg-[#E4ECE0] border-[#527B61] text-[#0F3D2E]'
+                    : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#727D73]'
                 }`}
               >
-                {cat}
+                <Layers className="w-3.5 h-3.5" />
+                Density
               </button>
-            );
-          })}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Map date filter"
-            value={dateDays}
-            onChange={(e) => setDateDays(e.target.value as 'all' | '7' | '14' | '30')}
-            className="bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-2.5 py-1.5 text-xs text-[#25364A]"
-          >
-            <option value="all">All Dates</option>
-            <option value="30">Last 30 Days</option>
-            <option value="14">Last 14 Days</option>
-            <option value="7">Last 7 Days</option>
-          </select>
+              <button
+                type="button"
+                onClick={() => setShowClusters((v) => !v)}
+                className={`h-8 px-3 text-xs font-medium rounded-full border cursor-pointer transition-colors ${
+                  showClusters
+                    ? 'bg-[#E4ECE0] border-[#527B61] text-[#0F3D2E]'
+                    : 'bg-[#FFFFFF] border-[#DCE5D9] text-[#727D73]'
+                }`}
+              >
+                {showClusters ? 'Clustered' : 'Individual Pins'}
+              </button>
+            </div>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setShowHeatmap((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border ${
-              showHeatmap
-                ? 'bg-[#F28C38]/20 border-[#F28C38] text-[#25364A]'
-                : 'bg-[#E9EEF3] border-[#D5DEE7] text-[#5E7185]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            Heatmap
-          </button>
+          {/* Dominant Map View */}
+          <div className="relative flex-1 min-h-[500px] lg:min-h-[580px]">
+            <div ref={mapContainerRef} data-testid="risk-map-canvas" className="h-full min-h-[500px] lg:min-h-[580px] w-full z-10 relative" />
 
-          <button
-            type="button"
-            onClick={() => setShowClusters((v) => !v)}
-            className={`px-2.5 py-1.5 text-xs font-medium rounded-md border ${
-              showClusters
-                ? 'bg-[#F28C38]/20 border-[#F28C38] text-[#25364A]'
-                : 'bg-[#E9EEF3] border-[#D5DEE7] text-[#5E7185]'
-            }`}
-          >
-            {showClusters ? 'Clustered' : 'Individual Pins'}
-          </button>
-        </div>
-      </div>
-
-      {/* Map + Selected Location Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
-          <div
-            ref={mapContainerRef}
-            data-testid="risk-map-canvas"
-            className="h-[460px] w-full z-10 relative"
-          />
-          <div className="px-4 py-2.5 bg-[#E9EEF3] border-t border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7185]">
-            <span>
-              Showing <strong className="font-mono text-[#25364A]">{scopedLocations.length}</strong>{' '}
-              locations and <strong className="font-mono text-[#25364A]">{filteredEvents.length}</strong>{' '}
-              matching conflict events
-            </span>
-            <div className="flex items-center gap-3">
+            {/* Compact Floating Legend */}
+            <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFFFF]/95 backdrop-blur border border-[#DCE5D9] shadow-md absolute bottom-4 left-4 z-20">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#727D73] mr-1">
+                Legend
+              </span>
               {ALL_RISKS.map((cat) => (
                 <RiskIndicator key={cat} category={cat} compact />
               ))}
@@ -283,61 +276,93 @@ export function RiskMapPage() {
           </div>
         </div>
 
-        <div className="xl:col-span-4 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
+        {/* Corridor Side Panel */}
+        <Card tone="white" padding="md" className="xl:col-span-4 flex flex-col justify-between space-y-5">
           {activeLocation ? (
-            <>
-              <div>
-                <div className="flex items-center gap-1.5 text-xs text-[#16A6B6]">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{activeLocation.locationType}</span>
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#527B61]">
+                    <MapPin className="w-3.5 h-3.5" />
+                    {activeLocation.locationType}
+                  </span>
+                  <h2 className="text-xl font-medium text-[#202822] mt-1">{activeLocation.name}</h2>
+                  <p className="text-xs text-[#727D73] mt-0.5">
+                    {activeLocation.address}, {activeLocation.city}, {activeLocation.state}
+                  </p>
+                  <p className="text-xs font-mono tabular-nums text-[#527B61] mt-1">
+                    {activeLocation.latitude.toFixed(4)}, {activeLocation.longitude.toFixed(4)}
+                  </p>
                 </div>
-                <h2 className="text-lg font-semibold text-[#25364A] mt-1">
-                  {activeLocation.name}
-                </h2>
-                <p className="text-xs text-[#5E7185] mt-0.5">
-                  {activeLocation.address}, {activeLocation.city}, {activeLocation.state}
-                </p>
-                <p className="text-xs font-mono tabular-nums text-[#5E7185] mt-1">
-                  GPS: {activeLocation.latitude.toFixed(4)}, {activeLocation.longitude.toFixed(4)}
-                </p>
               </div>
 
-              <p className="text-xs text-[#5E7185] leading-relaxed">
-                {activeLocation.description || 'No field notes documented.'}
-              </p>
+              <div className="p-3.5 rounded-[18px] bg-[#F4F7F1] border border-[#DCE5D9] space-y-2">
+                <p className="text-xs text-[#202822] leading-relaxed">
+                  {activeLocation.description || 'Active monitored intersection corridor.'}
+                </p>
+                <div className="flex items-center gap-2 flex-wrap pt-1 text-[11px] font-mono text-[#727D73]">
+                  <span className="inline-flex items-center gap-1 text-[#0F3D2E]">
+                    <Camera className="w-3.5 h-3.5" /> {activeLocationCameras.length} cameras
+                  </span>
+                  <span>· {activeLocationEvents.length} matching events</span>
+                </div>
+              </div>
 
-              <div className="pt-3 border-t border-[#D5DEE7] space-y-2">
+              {/* Quick Corridor Switcher */}
+              {scopedLocations.length > 1 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#727D73]">
+                    Select Corridor
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {scopedLocations.map((loc) => (
+                      <button
+                        key={loc.id}
+                        type="button"
+                        onClick={() => setSelectedLocationId(loc.id)}
+                        className={`px-3 py-1 rounded-full text-xs border transition-colors cursor-pointer ${
+                          loc.id === activeLocation.id
+                            ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
+                            : 'bg-[#F4F7F1] text-[#202822] border-[#DCE5D9] hover:border-[#A9BDA8]'
+                        }`}
+                      >
+                        {loc.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-[#DCE5D9] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold text-[#25364A]">
+                  <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-[#727D73]">
                     Matching Conflict Events ({activeLocationEvents.length})
                   </h3>
                   <button
                     type="button"
                     onClick={() => navigate(`/locations?selected=${activeLocation.id}`)}
-                    className="text-xs text-[#16A6B6] hover:underline"
+                    className="text-xs font-medium text-[#0F3D2E] hover:underline cursor-pointer"
                   >
-                    Location Details
+                    Corridor Details &rarr;
                   </button>
                 </div>
 
                 {activeLocationEvents.length === 0 ? (
-                  <p className="text-xs text-[#5E7185]">
-                    No events match the active risk/date filters for this location.
+                  <p className="text-xs text-[#727D73] py-4">
+                    No events match the active risk/date filters at this corridor.
                   </p>
                 ) : (
-                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                    {activeLocationEvents.map((ev) => (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                    {activeLocationEvents.slice(0, 12).map((ev) => (
                       <button
                         key={ev.id}
                         type="button"
                         onClick={() => navigate(`/events?eventId=${ev.id}`)}
-                        className="w-full text-left p-2.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38]/60"
+                        className="w-full text-left p-3 rounded-[16px] bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#A9BDA8] transition-colors cursor-pointer"
                       >
                         <RiskIndicator category={ev.riskCategory} score={ev.riskScore} compact />
-                        <p className="text-xs font-medium text-[#25364A] mt-1">
-                          {ev.conflictType}
-                        </p>
-                        <p className="text-[11px] font-mono text-[#5E7185]">
+                        <p className="text-xs font-medium text-[#202822] mt-1.5">{ev.conflictType}</p>
+                        <p className="text-[11px] font-mono text-[#727D73] mt-0.5">
                           {ev.occurredAt.slice(0, 10)} · {ev.validationStatus}
                         </p>
                       </button>
@@ -345,11 +370,20 @@ export function RiskMapPage() {
                   </div>
                 )}
               </div>
-            </>
+            </div>
           ) : (
-            <p className="text-sm text-[#5E7185]">No monitored locations found.</p>
+            <p className="text-sm text-[#727D73]">No monitored corridors found.</p>
           )}
-        </div>
+
+          <div className="pt-2 border-t border-[#DCE5D9] flex items-center justify-between">
+            <Button variant="secondary" size="sm" leftIcon={<Navigation className="w-3.5 h-3.5" />} onClick={() => navigate('/locations')}>
+              Manage Locations
+            </Button>
+            <Button variant="forest" size="sm" onClick={() => navigate('/events')}>
+              Inspect All Events
+            </Button>
+          </div>
+        </Card>
       </div>
     </div>
   );

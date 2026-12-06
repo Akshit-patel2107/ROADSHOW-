@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { AlertTriangle, Shield } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RoadshadowProvider, useRoadshadow } from './context/RoadshadowContext';
@@ -44,12 +45,12 @@ function RoadshadowAppContent() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F7FA] text-[#25364A] flex flex-col items-center justify-center p-6">
-        <div className="w-10 h-10 rounded-lg bg-[#F28C38] flex items-center justify-center mb-4 shadow-sm">
-          <Shield className="w-5 h-5 text-white" aria-hidden="true" />
+      <div className="min-h-screen bg-[#F4F7F1] text-[#202822] flex flex-col items-center justify-center p-6">
+        <div className="w-11 h-11 rounded-full bg-[#0F3D2E] flex items-center justify-center mb-4 shadow-sm">
+          <Shield className="w-5 h-5 text-[#B6F03C]" aria-hidden="true" />
         </div>
-        <p className="text-sm font-semibold text-[#25364A]">Initializing ROADSHADOW 2.0 Workspace</p>
-        <p className="text-xs text-[#5E7185] mt-1">Restoring Firebase Auth session and database configuration...</p>
+        <p className="text-sm font-medium text-[#202822]">Initializing ROADSHADOW 2.0 Workspace</p>
+        <p className="text-xs text-[#727D73] mt-1">Restoring workspace authentication and SQLite intelligence store...</p>
       </div>
     );
   }
@@ -109,13 +110,13 @@ function RoadshadowAppContent() {
         {needsEmailVerification && (
           <div
             role="alert"
-            className="mb-6 p-4 rounded-xl bg-[#FFFFFF] border border-[#E8A23B]/60 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="mb-6 p-4 rounded-[20px] bg-[#FFFFFF] border border-[#EDD89E] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" aria-hidden="true" />
+              <AlertTriangle className="w-5 h-5 text-[#C68A12] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="text-sm">
-                <p className="font-semibold text-[#25364A]">Email Verification Required for Cloud Firestore Access</p>
-                <p className="text-xs text-[#5E7185] mt-0.5">
+                <p className="font-medium text-[#202822]">Email Verification Required for Cloud Firestore Access</p>
+                <p className="text-xs text-[#727D73] mt-0.5">
                   Please verify your email address and reload this page to read or write production safety records, or switch to Demonstration Mode to evaluate immediately.
                 </p>
               </div>
@@ -124,21 +125,21 @@ function RoadshadowAppContent() {
               <button
                 type="button"
                 onClick={() => void refreshVerificationStatus()}
-                className="px-3 py-1.5 text-xs font-medium bg-[#16A6B6] hover:bg-[#128C9A] text-white rounded-md"
+                className="px-4 py-1.5 text-xs font-medium bg-[#0F3D2E] hover:bg-[#16523F] text-white rounded-full cursor-pointer"
               >
                 I Verified — Refresh
               </button>
               <button
                 type="button"
                 onClick={() => void handleResendVerification()}
-                className="px-3 py-1.5 text-xs font-medium bg-[#E9EEF3] hover:bg-[#DCE4EC] text-[#25364A] border border-[#D5DEE7] rounded-md"
+                className="px-4 py-1.5 text-xs font-medium bg-[#E4ECE0] hover:bg-[#D7E3D2] text-[#202822] border border-[#DCE5D9] rounded-full cursor-pointer"
               >
                 Resend Link
               </button>
               <button
                 type="button"
                 onClick={() => enterDemoMode('ADMINISTRATOR')}
-                className="px-3 py-1.5 text-xs font-medium bg-[#F28C38] hover:bg-[#D97322] text-white rounded-md"
+                className="px-4 py-1.5 text-xs font-medium bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] rounded-full cursor-pointer"
               >
                 Open Demo Mode
               </button>
@@ -185,12 +186,14 @@ function RoadshadowAppContent() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <RoadshadowProvider>
-        <BrowserRouter>
-          <RoadshadowAppContent />
-        </BrowserRouter>
-      </RoadshadowProvider>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <RoadshadowProvider>
+          <BrowserRouter>
+            <RoadshadowAppContent />
+          </BrowserRouter>
+        </RoadshadowProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }

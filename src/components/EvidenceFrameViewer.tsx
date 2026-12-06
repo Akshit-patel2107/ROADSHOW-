@@ -118,7 +118,7 @@ export function EvidenceFrameViewer({
       const pts = traj.positions.filter((p) => p.timestampSec <= event.timestampSec + 0.3);
       if (pts.length < 2) continue;
       ctx.save();
-      ctx.strokeStyle = traj.objectClass === 'person' ? '#F28C38' : '#16A6B6';
+      ctx.strokeStyle = traj.objectClass === 'person' ? '#F28C38' : '#527B61';
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -135,7 +135,7 @@ export function EvidenceFrameViewer({
       const y = det.bbox.y * ch;
       const w = det.bbox.w * cw;
       const h = det.bbox.h * ch;
-      const color = det.objectClass === 'person' ? '#DC5555' : '#16A6B6';
+      const color = det.objectClass === 'person' ? '#D64545' : '#527B61';
       ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.strokeRect(x, y, w, h);
@@ -153,7 +153,7 @@ export function EvidenceFrameViewer({
       const cx = conflictPointNorm[0] * cw;
       const cy = conflictPointNorm[1] * ch;
       ctx.save();
-      ctx.strokeStyle = '#DC5555';
+      ctx.strokeStyle = '#D64545';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(cx, cy, 18, 0, Math.PI * 2);
@@ -171,18 +171,18 @@ export function EvidenceFrameViewer({
     null;
 
   return (
-    <div className="rounded-xl border border-[#D5DEE7] bg-[#F4F7FA] overflow-hidden space-y-2 p-3">
+    <div className="rounded-xl border border-[#DCE5D9] bg-[#F4F7F1] overflow-hidden space-y-2 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#25364A] flex items-center gap-1.5">
-          <Camera className="w-3.5 h-3.5 text-[#16A6B6]" />
+        <span className="text-xs font-bold text-[#202822] flex items-center gap-1.5">
+          <Camera className="w-3.5 h-3.5 text-[#527B61]" />
           Evidence Frame Viewer (@{event.timestampSec.toFixed(2)}s · #{event.frameNumber})
         </span>
-        <div className="inline-flex rounded-md border border-[#D5DEE7] overflow-hidden text-[11px]">
+        <div className="inline-flex rounded-md border border-[#DCE5D9] overflow-hidden text-[11px]">
           <button
             type="button"
             onClick={() => setViewMode('annotated')}
             className={`px-2 py-1 font-medium ${
-              viewMode === 'annotated' ? 'bg-[#F28C38] text-white' : 'bg-[#FFFFFF] text-[#5E7185]'
+              viewMode === 'annotated' ? 'bg-[#0F3D2E] text-white' : 'bg-[#FFFFFF] text-[#727D73]'
             }`}
           >
             Annotated Frame
@@ -191,7 +191,7 @@ export function EvidenceFrameViewer({
             type="button"
             onClick={() => setViewMode('original')}
             className={`px-2 py-1 font-medium ${
-              viewMode === 'original' ? 'bg-[#25364A] text-white' : 'bg-[#FFFFFF] text-[#5E7185]'
+              viewMode === 'original' ? 'bg-[#202822] text-white' : 'bg-[#FFFFFF] text-[#727D73]'
             }`}
           >
             Original Frame
@@ -199,7 +199,7 @@ export function EvidenceFrameViewer({
         </div>
       </div>
 
-      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-slate-900 border border-[#D5DEE7]">
+      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-slate-900 border border-[#DCE5D9]">
         {imgSrc ? (
           <img
             src={imgSrc}

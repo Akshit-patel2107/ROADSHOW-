@@ -22,6 +22,7 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { canPerformAction, sanitizeFirestoreId, validateVideoFileMeta } from '../engine/validation';
 import { ConfirmDialog } from '../components/ToastContainer';
+import { Chip, EmptyState, Table, TableCell, TableHead, TableRow } from '../components/ui';
 import { fetchDemoSampleVideoFile, roadshadowFetch, uploadVideoWithProgress } from '../lib/apiClient';
 import type {
   ConflictEvent,
@@ -463,8 +464,8 @@ export function ProjectsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#25364A]">Project Management</h1>
-          <p className="text-sm text-[#5E7185] mt-1">
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">Project Management</h1>
+          <p className="text-sm text-[#727D73] mt-1">
             Create, search, select, and resume road-safety investigation projects with persistent footage and camera associations.
           </p>
         </div>
@@ -473,7 +474,7 @@ export function ProjectsPage() {
           type="button"
           disabled={!canManage}
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           New Project
@@ -484,16 +485,16 @@ export function ProjectsPage() {
       {showCreateForm && (
         <form
           onSubmit={handleCreateProject}
-          className="bg-[#FFFFFF] border border-[#F28C38]/50 rounded-lg p-5 space-y-5"
+          className="bg-[#FFFFFF] border border-[#0F3D2E]/50 rounded-lg p-5 space-y-5"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-[#D5DEE7] pb-3">
+          <div className="flex items-center justify-between gap-3 border-b border-[#DCE5D9] pb-3">
             <div>
-              <h2 className="text-base font-semibold text-[#25364A]">
+              <h2 className="text-base font-semibold text-[#202822]">
                 {pendingProjectContext
                   ? 'Retry Initial Video Upload (Project Already Saved)'
                   : 'Create New Road Safety Project'}
               </h2>
-              <p className="text-xs text-[#5E7185] mt-0.5">
+              <p className="text-xs text-[#727D73] mt-0.5">
                 Assign a unique project record, road/junction location, and optional initial traffic clip.
               </p>
             </div>
@@ -501,7 +502,7 @@ export function ProjectsPage() {
               type="button"
               onClick={resetCreateForm}
               aria-label="Close project creation form"
-              className="p-1.5 text-[#5E7185] hover:text-[#25364A] rounded"
+              className="p-1.5 text-[#727D73] hover:text-[#202822] rounded"
             >
               <X className="w-4 h-4" />
             </button>
@@ -510,7 +511,7 @@ export function ProjectsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 space-y-4">
               <div>
-                <label htmlFor="new-proj-name" className="block text-xs font-medium text-[#5E7185] mb-1">
+                <label htmlFor="new-proj-name" className="block text-xs font-medium text-[#727D73] mb-1">
                   Project Name *
                 </label>
                 <input
@@ -521,13 +522,13 @@ export function ProjectsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Vadodara Ring Road Junction Audit"
-                  className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A] disabled:opacity-60"
+                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] disabled:opacity-60"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
-                  <label htmlFor="new-proj-junction" className="block text-xs font-medium text-[#5E7185] mb-1">
+                  <label htmlFor="new-proj-junction" className="block text-xs font-medium text-[#727D73] mb-1">
                     Road / Junction Location *
                   </label>
                   <input
@@ -538,11 +539,11 @@ export function ProjectsPage() {
                     value={junctionName}
                     onChange={(e) => setJunctionName(e.target.value)}
                     placeholder="e.g. Genda Circle"
-                    className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A] disabled:opacity-60"
+                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-proj-city" className="block text-xs font-medium text-[#5E7185] mb-1">
+                  <label htmlFor="new-proj-city" className="block text-xs font-medium text-[#727D73] mb-1">
                     City
                   </label>
                   <input
@@ -551,11 +552,11 @@ export function ProjectsPage() {
                     disabled={Boolean(pendingProjectContext)}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A] disabled:opacity-60"
+                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-proj-state" className="block text-xs font-medium text-[#5E7185] mb-1">
+                  <label htmlFor="new-proj-state" className="block text-xs font-medium text-[#727D73] mb-1">
                     State
                   </label>
                   <input
@@ -564,14 +565,14 @@ export function ProjectsPage() {
                     disabled={Boolean(pendingProjectContext)}
                     value={stateName}
                     onChange={(e) => setStateName(e.target.value)}
-                    className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A] disabled:opacity-60"
+                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] disabled:opacity-60"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="new-proj-date" className="block text-xs font-medium text-[#5E7185] mb-1">
+                  <label htmlFor="new-proj-date" className="block text-xs font-medium text-[#727D73] mb-1">
                     Study Start Date
                   </label>
                   <input
@@ -580,13 +581,13 @@ export function ProjectsPage() {
                     disabled={Boolean(pendingProjectContext)}
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm font-mono text-[#25364A] disabled:opacity-60"
+                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822] disabled:opacity-60"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="new-proj-desc" className="block text-xs font-medium text-[#5E7185] mb-1">
+                <label htmlFor="new-proj-desc" className="block text-xs font-medium text-[#727D73] mb-1">
                   Project Description
                 </label>
                 <textarea
@@ -596,17 +597,17 @@ export function ProjectsPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Scope, peak traffic hours, pedestrian concerns, and municipal study goals..."
-                  className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A] disabled:opacity-60"
+                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822] disabled:opacity-60"
                 />
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-[#E9EEF3] border border-[#D5DEE7] rounded-lg p-4 space-y-3">
+            <div className="lg:col-span-5 bg-[#E4ECE0] border border-[#DCE5D9] rounded-lg p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-[#25364A]">
+                <p className="text-xs font-semibold text-[#202822]">
                   Optional Initial Traffic Footage
                 </p>
-                <span className="text-[11px] font-mono text-[#5E7185]">MP4 / MOV / WebM</span>
+                <span className="text-[11px] font-mono text-[#727D73]">MP4 / MOV / WebM</span>
               </div>
 
               <input
@@ -622,7 +623,7 @@ export function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3 py-1.5 bg-[#FFFFFF] hover:bg-[#DFE6EE] border border-[#D5DEE7] rounded-md text-xs text-[#25364A]"
+                  className="px-3 py-1.5 bg-[#FFFFFF] hover:bg-[#DFE6EE] border border-[#DCE5D9] rounded-md text-xs text-[#202822]"
                 >
                   Choose Video File
                 </button>
@@ -630,7 +631,7 @@ export function ProjectsPage() {
                   type="button"
                   disabled={sampleLoading}
                   onClick={() => void attachSampleVideo()}
-                  className="px-3 py-1.5 bg-[#F4F7FA] hover:bg-[#FFFFFF] disabled:opacity-50 border border-[#F28C38]/40 rounded-md text-xs text-[#16A6B6]"
+                  className="px-3 py-1.5 bg-[#F4F7F1] hover:bg-[#FFFFFF] disabled:opacity-50 border border-[#0F3D2E]/40 rounded-md text-xs text-[#527B61]"
                 >
                   {sampleLoading ? 'Loading Sample MP4...' : 'Attach Demo Sample Clip (.mp4)'}
                 </button>
@@ -638,15 +639,15 @@ export function ProjectsPage() {
 
               {initialFile ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs bg-[#FFFFFF] p-2.5 rounded border border-[#D5DEE7]">
+                  <div className="flex items-center justify-between text-xs bg-[#FFFFFF] p-2.5 rounded border border-[#DCE5D9]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <FileVideo className="w-4 h-4 text-[#16A6B6] shrink-0" />
-                      <span className="text-[#25364A] truncate">{initialFile.name}</span>
+                      <FileVideo className="w-4 h-4 text-[#527B61] shrink-0" />
+                      <span className="text-[#202822] truncate">{initialFile.name}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setInitialFile(null)}
-                      className="text-[#5E7185] hover:text-[#DC5555] ml-2 shrink-0"
+                      className="text-[#727D73] hover:text-[#D64545] ml-2 shrink-0"
                     >
                       Remove
                     </button>
@@ -656,24 +657,24 @@ export function ProjectsPage() {
                       src={previewUrl}
                       controls
                       muted
-                      className="w-full h-32 rounded bg-[#F4F7FA] object-contain border border-[#D5DEE7]"
+                      className="w-full h-32 rounded bg-[#F4F7F1] object-contain border border-[#DCE5D9]"
                     />
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-[#5E7185] leading-relaxed">
+                <p className="text-xs text-[#727D73] leading-relaxed">
                   You can attach a traffic video now or upload additional videos later from the Project Workspace or Upload Centre.
                 </p>
               )}
 
               {busyStep && (
-                <div className="space-y-1.5 pt-2 border-t border-[#D5DEE7]">
-                  <div className="flex items-center gap-2 text-xs text-[#16A6B6]">
+                <div className="space-y-1.5 pt-2 border-t border-[#DCE5D9]">
+                  <div className="flex items-center gap-2 text-xs text-[#527B61]">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     <span>{busyStep}</span>
                   </div>
                   {uploadProgress > 0 && (
-                    <div className="w-full h-1.5 bg-[#F4F7FA] rounded overflow-hidden">
+                    <div className="w-full h-1.5 bg-[#F4F7F1] rounded overflow-hidden">
                       <div
                         className="h-full bg-[#F28C38] transition-all"
                         style={{ width: `${uploadProgress}%` }}
@@ -686,24 +687,24 @@ export function ProjectsPage() {
           </div>
 
           {formError && (
-            <div role="alert" className="p-3 rounded-md bg-[#DC5555]/10 border border-[#DC5555]/40 text-xs text-[#25364A] flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-[#DC5555] shrink-0 mt-0.5" />
+            <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 text-xs text-[#202822] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#D5DEE7]">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#DCE5D9]">
             <button
               type="button"
               onClick={resetCreateForm}
-              className="px-4 py-2 bg-[#E9EEF3] border border-[#D5DEE7] text-xs font-medium text-[#5E7185] hover:text-[#25364A] rounded-md"
+              className="px-4 py-2 bg-[#E4ECE0] border border-[#DCE5D9] text-xs font-medium text-[#727D73] hover:text-[#202822] rounded-md"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={Boolean(busyStep)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-sm font-medium rounded-md"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full"
             >
               {pendingProjectContext ? (
                 <>
@@ -722,7 +723,7 @@ export function ProjectsPage() {
       )}
 
       {/* Search & Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-3">
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Project filter tabs">
           {(
             [
@@ -738,10 +739,10 @@ export function ProjectsPage() {
               role="tab"
               aria-selected={filterTab === tab.id}
               onClick={() => setFilterTab(tab.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
                 filterTab === tab.id
-                  ? 'bg-[#F28C38] text-white'
-                  : 'text-[#5E7185] hover:text-[#25364A] hover:bg-[#E9EEF3]'
+                  ? 'bg-[#0F3D2E] text-white'
+                  : 'text-[#727D73] hover:text-[#202822] hover:bg-[#E4ECE0]'
               }`}
             >
               {tab.label}
@@ -750,24 +751,24 @@ export function ProjectsPage() {
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-[#5E7185] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#727D73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by name, junction, or ID..."
             aria-label="Search projects"
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md pl-9 pr-3 py-1.5 text-xs text-[#25364A] placeholder:text-[#5E7185]/60"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md pl-9 pr-3 py-1.5 text-xs text-[#202822] placeholder:text-[#727D73]/60"
           />
         </div>
       </div>
 
       {/* Active Selection Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-[#E9EEF3] border border-[#D5DEE7] text-xs">
-        <div className="flex items-center gap-2 text-[#5E7185]">
-          <FolderKanban className="w-4 h-4 text-[#16A6B6]" />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-[#E4ECE0] border border-[#DCE5D9] text-xs">
+        <div className="flex items-center gap-2 text-[#727D73]">
+          <FolderKanban className="w-4 h-4 text-[#527B61]" />
           <span>Active Workspace Scope:</span>
-          <strong className="text-[#25364A]">
+          <strong className="text-[#202822]">
             {selectedProjectId === 'ALL'
               ? `All Projects (${projects.length})`
               : projects.find((p) => p.id === selectedProjectId)?.name || selectedProjectId}
@@ -777,195 +778,298 @@ export function ProjectsPage() {
           <button
             type="button"
             onClick={() => setSelectedProjectId('ALL')}
-            className="text-[#16A6B6] hover:underline"
+            className="text-[#527B61] hover:underline"
           >
             View All Projects
           </button>
         )}
       </div>
 
-      {/* Project Cards Grid */}
+      {/* Reusable Management Table View (Desktop) + Responsive Cards (Mobile) */}
       {paginatedProjects.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-10 text-center space-y-3">
-          <p className="text-sm font-medium text-[#25364A]">No matching projects found</p>
-          <p className="text-xs text-[#5E7185]">
-            Adjust your search filter or create a new road-safety project to begin uploading footage.
-          </p>
-        </div>
+        <EmptyState
+          icon={<FolderKanban className="w-6 h-6" />}
+          title="No matching projects found"
+          description="Adjust your search filter or create a new road-safety corridor project to begin uploading footage."
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {paginatedProjects.map((proj) => {
-            const isSelected = selectedProjectId === proj.id;
-            const statusColor =
-              proj.processingStatus === 'Completed'
-                ? 'text-[#279B69]'
-                : proj.processingStatus === 'Processing'
-                  ? 'text-[#16A6B6]'
-                  : proj.processingStatus === 'Failed'
-                    ? 'text-[#DC5555]'
-                    : 'text-[#5E7185]';
+        <>
+          <div className="hidden lg:block">
+            <Table>
+              <TableHead>
+                <tr>
+                  <TableCell header>Project</TableCell>
+                  <TableCell header>Corridor</TableCell>
+                  <TableCell header className="text-right">Videos</TableCell>
+                  <TableCell header className="text-right">Conflicts</TableCell>
+                  <TableCell header>Status</TableCell>
+                  <TableCell header className="text-right">Actions</TableCell>
+                </tr>
+              </TableHead>
+              <tbody>
+                {paginatedProjects.map((proj) => {
+                  const isSelected = selectedProjectId === proj.id;
+                  const chipTone =
+                    proj.processingStatus === 'Completed'
+                      ? 'low'
+                      : proj.processingStatus === 'Processing'
+                        ? 'medium'
+                        : proj.processingStatus === 'Failed'
+                          ? 'critical'
+                          : 'neutral';
+                  return (
+                    <TableRow key={proj.id} selected={isSelected}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-[#202822]">{proj.name}</span>
+                          {isSelected && <Chip tone="forest">Active</Chip>}
+                        </div>
+                        <p className="text-xs text-[#727D73] truncate max-w-xs mt-0.5">{proj.description}</p>
+                      </TableCell>
+                      <TableCell className="text-xs text-[#727D73] max-w-[220px]">
+                        <span className="line-clamp-2">{proj.locationText}</span>
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {proj.videoCount}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {proj.eventCount}
+                      </TableCell>
+                      <TableCell>
+                        <Chip tone={chipTone}>{proj.processingStatus}</Chip>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedProjectId(proj.id);
+                              pushToast({
+                                type: 'info',
+                                title: 'Project Selected',
+                                description: `Workspace switched to ${proj.name}.`,
+                              });
+                            }}
+                            className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#E4ECE0] text-[#0F3D2E] border border-[#C6D6C0]'
+                                : 'bg-[#0F3D2E] hover:bg-[#16523F] text-white'
+                            }`}
+                          >
+                            {isSelected ? 'Selected' : 'Select'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedProjectId(proj.id);
+                              navigate(`/projects/${proj.id}`);
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium rounded-full bg-[#FFFFFF] border border-[#DCE5D9] hover:border-[#A9BDA8] text-[#202822] cursor-pointer"
+                          >
+                            Open
+                          </button>
+                          {canManage && (
+                            <>
+                              <button
+                                type="button"
+                                title="Edit Project"
+                                aria-label={`Edit ${proj.name}`}
+                                onClick={() => openEditModal(proj)}
+                                className="p-1.5 rounded-full bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#0F3D2E] text-[#727D73] hover:text-[#202822] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Delete Project"
+                                aria-label={`Delete ${proj.name}`}
+                                onClick={() => setDeleteId(proj.id)}
+                                className="p-1.5 rounded-full text-[#727D73] hover:text-[#D64545] hover:bg-[#FDF0F0] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </div>
 
-            return (
-              <article
-                key={proj.id}
-                data-testid={`project-card-${proj.id}`}
-                className={`bg-[#FFFFFF] rounded-lg p-5 flex flex-col justify-between gap-4 border transition-colors ${
-                  isSelected
-                    ? 'border-[#F28C38] ring-1 ring-[#F28C38]/40'
-                    : 'border-[#D5DEE7] hover:border-[#F28C38]/50'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-mono text-[#5E7185] truncate">
-                        ID: {proj.id}
-                      </p>
-                      <h3 className="text-base font-semibold text-[#25364A] mt-0.5 leading-snug">
-                        {proj.name}
-                      </h3>
+          {/* Mobile Card Layout (<lg) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden">
+            {paginatedProjects.map((proj) => {
+              const isSelected = selectedProjectId === proj.id;
+              const statusColor =
+                proj.processingStatus === 'Completed'
+                  ? 'text-[#237A4B]'
+                  : proj.processingStatus === 'Processing'
+                    ? 'text-[#527B61]'
+                    : proj.processingStatus === 'Failed'
+                      ? 'text-[#D64545]'
+                      : 'text-[#727D73]';
+
+              return (
+                <article
+                  key={proj.id}
+                  data-testid={`project-card-${proj.id}`}
+                  className={`bg-[#FFFFFF] rounded-[22px] p-5 flex flex-col justify-between gap-4 border transition-colors ${
+                    isSelected
+                      ? 'border-[#0F3D2E] ring-1 ring-[#0F3D2E]/30'
+                      : 'border-[#DCE5D9] hover:border-[#A9BDA8]'
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-mono text-[#727D73] truncate">
+                          ID: {proj.id}
+                        </p>
+                        <h3 className="text-base font-medium text-[#202822] mt-0.5 leading-snug">
+                          {proj.name}
+                        </h3>
+                      </div>
+                      {isSelected ? (
+                        <Chip tone="forest">Selected</Chip>
+                      ) : (
+                        <Chip tone="neutral">{proj.status}</Chip>
+                      )}
                     </div>
-                    {isSelected ? (
-                      <span className="text-[11px] font-semibold text-[#16A6B6] bg-[#F28C38]/15 border border-[#F28C38]/40 px-2 py-0.5 rounded shrink-0">
-                        Selected
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-mono text-[#5E7185] uppercase shrink-0">
-                        {proj.status}
-                      </span>
+
+                    <div className="flex items-start gap-1.5 text-xs text-[#727D73]">
+                      <MapPin className="w-3.5 h-3.5 text-[#527B61] shrink-0 mt-0.5" />
+                      <span className="line-clamp-2">{proj.locationText}</span>
+                    </div>
+
+                    <p className="text-xs text-[#727D73] line-clamp-2 leading-relaxed">
+                      {proj.description}
+                    </p>
+
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#DCE5D9] text-xs">
+                      <div>
+                        <p className="text-[11px] text-[#727D73]">Videos</p>
+                        <p className="font-mono tabular-nums font-semibold text-[#202822] flex items-center gap-1 mt-0.5">
+                          <Video className="w-3 h-3 text-[#527B61]" />
+                          {proj.videoCount}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-[#727D73]">Conflicts</p>
+                        <p className="font-mono tabular-nums font-semibold text-[#202822] mt-0.5">
+                          {proj.eventCount}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-[#727D73]">Status</p>
+                        <p className={`font-medium mt-0.5 truncate ${statusColor}`}>
+                          {proj.processingStatus}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-[11px] font-mono text-[#727D73]">
+                      <Calendar className="w-3 h-3" />
+                      <span>Created {proj.createdAt.slice(0, 10)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{proj.cameraCount} camera(s)</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#DCE5D9] flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProjectId(proj.id);
+                        pushToast({
+                          type: 'info',
+                          title: 'Project Selected',
+                          description: `Workspace switched to ${proj.name}.`,
+                        });
+                      }}
+                      className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
+                        isSelected
+                          ? 'bg-[#E4ECE0] border border-[#C6D6C0] text-[#0F3D2E]'
+                          : 'bg-[#0F3D2E] hover:bg-[#16523F] text-white'
+                      }`}
+                    >
+                      {isSelected ? 'Active Project' : 'Select Project'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProjectId(proj.id);
+                        navigate(`/projects/${proj.id}`);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#F4F7F1] hover:bg-[#E4ECE0] border border-[#DCE5D9] text-xs font-medium text-[#202822] rounded-full whitespace-nowrap"
+                    >
+                      Open
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      title="Open Project Dashboard"
+                      aria-label={`Open dashboard for ${proj.name}`}
+                      onClick={() => {
+                        setSelectedProjectId(proj.id);
+                        navigate('/');
+                      }}
+                      className="p-1.5 bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#0F3D2E] text-[#727D73] hover:text-[#202822] rounded-full"
+                    >
+                      <LayoutDashboard className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      title="Upload Video to Project"
+                      aria-label={`Upload video to ${proj.name}`}
+                      onClick={() => {
+                        setSelectedProjectId(proj.id);
+                        navigate(`/upload?projectId=${proj.id}`);
+                      }}
+                      className="p-1.5 bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#0F3D2E] text-[#727D73] hover:text-[#202822] rounded-full"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                    </button>
+
+                    {canManage && (
+                      <button
+                        type="button"
+                        title="Edit Project"
+                        aria-label={`Edit ${proj.name}`}
+                        onClick={() => openEditModal(proj)}
+                        className="p-1.5 bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#0F3D2E] text-[#727D73] hover:text-[#202822] rounded-full"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {canManage && (
+                      <button
+                        type="button"
+                        title="Delete Project"
+                        aria-label={`Delete ${proj.name}`}
+                        onClick={() => setDeleteId(proj.id)}
+                        className="p-1.5 text-[#727D73] hover:text-[#D64545] rounded-full hover:bg-[#FDF0F0]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
-
-                  <div className="flex items-start gap-1.5 text-xs text-[#5E7185]">
-                    <MapPin className="w-3.5 h-3.5 text-[#16A6B6] shrink-0 mt-0.5" />
-                    <span className="line-clamp-2">{proj.locationText}</span>
-                  </div>
-
-                  <p className="text-xs text-[#5E7185] line-clamp-2 leading-relaxed">
-                    {proj.description}
-                  </p>
-
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#D5DEE7] text-xs">
-                    <div>
-                      <p className="text-[11px] text-[#5E7185]">Videos</p>
-                      <p className="font-mono tabular-nums font-semibold text-[#25364A] flex items-center gap-1 mt-0.5">
-                        <Video className="w-3 h-3 text-[#16A6B6]" />
-                        {proj.videoCount}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#5E7185]">Conflicts</p>
-                      <p className="font-mono tabular-nums font-semibold text-[#25364A] mt-0.5">
-                        {proj.eventCount}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#5E7185]">Status</p>
-                      <p className={`font-medium mt-0.5 truncate ${statusColor}`}>
-                        {proj.processingStatus}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-[#5E7185]">
-                    <Calendar className="w-3 h-3" />
-                    <span>Created {proj.createdAt.slice(0, 10)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{proj.cameraCount} camera(s)</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-[#D5DEE7] flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProjectId(proj.id);
-                      pushToast({
-                        type: 'info',
-                        title: 'Project Selected',
-                        description: `Workspace switched to ${proj.name}.`,
-                      });
-                    }}
-                    className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                      isSelected
-                        ? 'bg-[#E9EEF3] border border-[#F28C38] text-[#16A6B6]'
-                        : 'bg-[#F28C38] hover:bg-[#D97322] text-white'
-                    }`}
-                  >
-                    {isSelected ? 'Active Project' : 'Select Project'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProjectId(proj.id);
-                      navigate(`/projects/${proj.id}`);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md whitespace-nowrap"
-                  >
-                    Open
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    title="Open Project Dashboard"
-                    aria-label={`Open dashboard for ${proj.name}`}
-                    onClick={() => {
-                      setSelectedProjectId(proj.id);
-                      navigate('/');
-                    }}
-                    className="p-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-[#5E7185] hover:text-[#25364A] rounded-md"
-                  >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    title="Upload Video to Project"
-                    aria-label={`Upload video to ${proj.name}`}
-                    onClick={() => {
-                      setSelectedProjectId(proj.id);
-                      navigate(`/upload?projectId=${proj.id}`);
-                    }}
-                    className="p-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-[#5E7185] hover:text-[#25364A] rounded-md"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                  </button>
-
-                  {canManage && (
-                    <button
-                      type="button"
-                      title="Edit Project"
-                      aria-label={`Edit ${proj.name}`}
-                      onClick={() => openEditModal(proj)}
-                      className="p-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] text-[#5E7185] hover:text-[#25364A] rounded-md"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-
-                  {canManage && (
-                    <button
-                      type="button"
-                      title="Delete Project"
-                      aria-label={`Delete ${proj.name}`}
-                      onClick={() => setDeleteId(proj.id)}
-                      className="p-1.5 text-[#5E7185] hover:text-[#DC5555] rounded-md hover:bg-[#E9EEF3]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 text-xs text-[#5E7185]">
+        <div className="flex items-center justify-between pt-2 text-xs text-[#727D73]">
           <span>
             Showing {(safePage - 1) * PAGE_SIZE + 1}–
             {Math.min(safePage * PAGE_SIZE, filteredProjects.length)} of {filteredProjects.length} projects
@@ -975,18 +1079,18 @@ export function ProjectsPage() {
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1 bg-[#FFFFFF] border border-[#D5DEE7] rounded disabled:opacity-40 text-[#25364A]"
+              className="px-3 py-1 bg-[#FFFFFF] border border-[#DCE5D9] rounded disabled:opacity-40 text-[#202822]"
             >
               Previous
             </button>
-            <span className="font-mono tabular-nums text-[#25364A]">
+            <span className="font-mono tabular-nums text-[#202822]">
               {safePage} / {totalPages}
             </span>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1 bg-[#FFFFFF] border border-[#D5DEE7] rounded disabled:opacity-40 text-[#25364A]"
+              className="px-3 py-1 bg-[#FFFFFF] border border-[#DCE5D9] rounded disabled:opacity-40 text-[#202822]"
             >
               Next
             </button>
@@ -1004,24 +1108,24 @@ export function ProjectsPage() {
         >
           <form
             onSubmit={(e) => void handleSaveEdit(e)}
-            className="w-full max-w-lg bg-[#FFFFFF] border border-[#F28C38]/60 rounded-lg p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-lg bg-[#FFFFFF] border border-[#0F3D2E]/60 rounded-lg p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#D5DEE7] pb-3">
-              <h2 id="edit-project-title" className="text-base font-semibold text-[#25364A]">
+            <div className="flex items-center justify-between border-b border-[#DCE5D9] pb-3">
+              <h2 id="edit-project-title" className="text-base font-semibold text-[#202822]">
                 Edit Project Details
               </h2>
               <button
                 type="button"
                 onClick={() => setEditingProject(null)}
                 aria-label="Close edit project dialog"
-                className="p-1 text-[#5E7185] hover:text-[#25364A]"
+                className="p-1 text-[#727D73] hover:text-[#202822]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <label htmlFor="edit-proj-name" className="block text-xs text-[#5E7185] mb-1">
+              <label htmlFor="edit-proj-name" className="block text-xs text-[#727D73] mb-1">
                 Project Name *
               </label>
               <input
@@ -1031,12 +1135,12 @@ export function ProjectsPage() {
                 minLength={2}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
+                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
               />
             </div>
 
             <div>
-              <label htmlFor="edit-proj-loc" className="block text-xs text-[#5E7185] mb-1">
+              <label htmlFor="edit-proj-loc" className="block text-xs text-[#727D73] mb-1">
                 Corridor / Junction Summary
               </label>
               <input
@@ -1044,13 +1148,13 @@ export function ProjectsPage() {
                 type="text"
                 value={editLocationSummary}
                 onChange={(e) => setEditLocationSummary(e.target.value)}
-                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
+                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="edit-proj-date" className="block text-xs text-[#5E7185] mb-1">
+                <label htmlFor="edit-proj-date" className="block text-xs text-[#727D73] mb-1">
                   Start Date
                 </label>
                 <input
@@ -1058,18 +1162,18 @@ export function ProjectsPage() {
                   type="date"
                   value={editStartDate}
                   onChange={(e) => setEditStartDate(e.target.value)}
-                  className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm font-mono text-[#25364A]"
+                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm font-mono text-[#202822]"
                 />
               </div>
               <div>
-                <label htmlFor="edit-proj-status" className="block text-xs text-[#5E7185] mb-1">
+                <label htmlFor="edit-proj-status" className="block text-xs text-[#727D73] mb-1">
                   Project Status
                 </label>
                 <select
                   id="edit-proj-status"
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as 'active' | 'archived')}
-                  className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
+                  className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
                 >
                   <option value="active">Active</option>
                   <option value="archived">Archived</option>
@@ -1078,7 +1182,7 @@ export function ProjectsPage() {
             </div>
 
             <div>
-              <label htmlFor="edit-proj-desc" className="block text-xs text-[#5E7185] mb-1">
+              <label htmlFor="edit-proj-desc" className="block text-xs text-[#727D73] mb-1">
                 Description
               </label>
               <textarea
@@ -1086,22 +1190,22 @@ export function ProjectsPage() {
                 rows={3}
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
-                className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
+                className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#D5DEE7]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5D9]">
               <button
                 type="button"
                 onClick={() => setEditingProject(null)}
-                className="px-3.5 py-2 bg-[#E9EEF3] border border-[#D5DEE7] text-xs text-[#5E7185] rounded-md"
+                className="px-3.5 py-2 bg-[#E4ECE0] border border-[#DCE5D9] text-xs text-[#727D73] rounded-md"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={editSaving}
-                className="px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-xs font-medium rounded-md"
+                className="px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-xs font-medium rounded-full"
               >
                 {editSaving ? 'Saving...' : 'Save Changes'}
               </button>

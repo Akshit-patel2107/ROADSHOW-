@@ -215,10 +215,10 @@ export function ConflictEventsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#25364A]">
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#202822]">
             Incident Timeline &amp; Explainable Risk Intelligence
           </h1>
-          <p className="text-sm text-[#5E7185] mt-1">
+          <p className="text-sm text-[#727D73] mt-1">
             Inspect synchronized near-miss events, TTC/PET technical evidence, plain-English risk rationale, and analyst verification without overwriting original AI outputs.
           </p>
         </div>
@@ -229,7 +229,7 @@ export function ConflictEventsPage() {
               s === 'riskDesc' ? 'dateDesc' : s === 'dateDesc' ? 'timestampAsc' : 'riskDesc'
             )
           }
-          className="inline-flex items-center gap-2 px-3 py-2 bg-[#FFFFFF] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md hover:border-[#F28C38] whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-3 py-2 bg-[#FFFFFF] border border-[#DCE5D9] text-xs font-medium text-[#202822] rounded-md hover:border-[#A9BDA8] whitespace-nowrap"
         >
           <ArrowUpDown className="w-3.5 h-3.5" />
           Sort:{' '}
@@ -242,9 +242,9 @@ export function ConflictEventsPage() {
       </div>
 
       {/* Filters Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-4">
         <div>
-          <label htmlFor="ev-risk-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-risk-filter" className="block text-xs text-[#727D73] mb-1">
             Risk Category
           </label>
           <select
@@ -254,7 +254,7 @@ export function ConflictEventsPage() {
               setRiskFilter(e.target.value as 'ALL' | RiskCategory);
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Risk Levels</option>
             <option value="Critical">Critical (75–100)</option>
@@ -265,7 +265,7 @@ export function ConflictEventsPage() {
         </div>
 
         <div>
-          <label htmlFor="ev-status-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-status-filter" className="block text-xs text-[#727D73] mb-1">
             Validation Status
           </label>
           <select
@@ -275,7 +275,7 @@ export function ConflictEventsPage() {
               setStatusFilter(e.target.value as 'ALL' | ValidationStatus);
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Validation States</option>
             {VALIDATION_STATUSES.map((s) => (
@@ -287,7 +287,7 @@ export function ConflictEventsPage() {
         </div>
 
         <div>
-          <label htmlFor="ev-type-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-type-filter" className="block text-xs text-[#727D73] mb-1">
             Conflict Classification
           </label>
           <select
@@ -297,7 +297,7 @@ export function ConflictEventsPage() {
               setTypeFilter(e.target.value as 'ALL' | ConflictType);
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Conflict Types</option>
             {CONFLICT_TYPES.map((t) => (
@@ -309,7 +309,7 @@ export function ConflictEventsPage() {
         </div>
 
         <div>
-          <label htmlFor="ev-user-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-user-filter" className="block text-xs text-[#727D73] mb-1">
             Road User
           </label>
           <select
@@ -319,7 +319,7 @@ export function ConflictEventsPage() {
               setRoadUserFilter(e.target.value as 'ALL' | DetectedObjectClass);
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Road Users</option>
             <option value="person">Pedestrian</option>
@@ -333,7 +333,7 @@ export function ConflictEventsPage() {
         </div>
 
         <div>
-          <label htmlFor="ev-time-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-time-filter" className="block text-xs text-[#727D73] mb-1">
             Time Range
           </label>
           <select
@@ -343,7 +343,7 @@ export function ConflictEventsPage() {
               setTimeRangeFilter(e.target.value as 'ALL' | '24H' | '7D' | '30D');
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Dates</option>
             <option value="24H">Last 24 Hours</option>
@@ -353,7 +353,7 @@ export function ConflictEventsPage() {
         </div>
 
         <div>
-          <label htmlFor="ev-source-filter" className="block text-xs text-[#5E7185] mb-1">
+          <label htmlFor="ev-source-filter" className="block text-xs text-[#727D73] mb-1">
             Data Source
           </label>
           <select
@@ -363,7 +363,7 @@ export function ConflictEventsPage() {
               setSourceFilter(e.target.value as 'ALL' | 'REAL' | 'DEMO');
               setPage(1);
             }}
-            className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+            className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
           >
             <option value="ALL">All Sources (Separated)</option>
             <option value="REAL">Real CV / AI Results Only</option>
@@ -376,24 +376,24 @@ export function ConflictEventsPage() {
       {filtered.length > 0 && (
         <section
           aria-label="Synchronized Incident Timeline"
-          className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4 shadow-2xs space-y-2.5"
+          className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-4 shadow-2xs space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-[#5E7185]">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[#727D73]">
               Chronological Incident Strip ({filtered.length} matching events)
             </h2>
-            <div className="flex items-center gap-3 text-[11px] text-[#5E7185]">
+            <div className="flex items-center gap-3 text-[11px] text-[#727D73]">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#DC5555]" /> Critical
+                <span className="w-2 h-2 rounded-full bg-[#D64545]" /> Critical
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[#F28C38]" /> High / Near-Miss
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#E8A23B]" /> Medium
+                <span className="w-2 h-2 rounded-full bg-[#C68A12]" /> Medium
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#279B69]" /> Low
+                <span className="w-2 h-2 rounded-full bg-[#237A4B]" /> Low
               </span>
             </div>
           </div>
@@ -406,12 +406,12 @@ export function ConflictEventsPage() {
                 const isSel = selectedEvent?.id === ev.id;
                 const dotClass =
                   ev.riskCategory === 'Critical'
-                    ? 'bg-[#DC5555]'
+                    ? 'bg-[#D64545]'
                     : ev.riskCategory === 'High'
                       ? 'bg-[#F28C38]'
                       : ev.riskCategory === 'Medium'
-                        ? 'bg-[#E8A23B]'
-                        : 'bg-[#279B69]';
+                        ? 'bg-[#C68A12]'
+                        : 'bg-[#237A4B]';
                 return (
                   <button
                     key={ev.id}
@@ -419,16 +419,16 @@ export function ConflictEventsPage() {
                     onClick={() => setSearchParams({ eventId: ev.id })}
                     className={`shrink-0 px-3 py-2 rounded-lg border text-left transition-colors ${
                       isSel
-                        ? 'bg-[#F4F7FA] border-[#F28C38] shadow-2xs'
-                        : 'bg-[#FFFFFF] border-[#D5DEE7] hover:border-[#16A6B6]'
+                        ? 'bg-[#F4F7F1] border-[#0F3D2E] shadow-2xs'
+                        : 'bg-[#FFFFFF] border-[#DCE5D9] hover:border-[#527B61]'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#25364A]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#202822]">
                       <span className={`w-2 h-2 rounded-full ${dotClass}`} />
                       <span>@{ev.timestampSec.toFixed(1)}s</span>
-                      <span className="text-[#5E7185]">· {ev.riskScore}/100</span>
+                      <span className="text-[#727D73]">· {ev.riskScore}/100</span>
                     </div>
-                    <p className="text-xs font-medium text-[#25364A] truncate max-w-[155px] mt-0.5">
+                    <p className="text-xs font-medium text-[#202822] truncate max-w-[155px] mt-0.5">
                       {ev.conflictType}
                     </p>
                   </button>
@@ -440,21 +440,21 @@ export function ConflictEventsPage() {
 
       {/* Split Table + Inspection & Validation Panel */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden flex flex-col">
+        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] overflow-hidden flex flex-col">
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#D5DEE7] bg-[#E9EEF3] text-xs text-[#5E7185]">
+                <tr className="border-b border-[#DCE5D9] bg-[#E4ECE0] text-xs text-[#727D73]">
                   <th className="py-3 px-4 font-medium">Conflict, Users &amp; Zone</th>
                   <th className="py-3 px-4 font-medium">TTC / PET</th>
                   <th className="py-3 px-4 font-medium">Provisional Risk</th>
                   <th className="py-3 px-4 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D5DEE7] text-sm">
+              <tbody className="divide-y divide-[#DCE5D9] text-sm">
                 {paginated.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-10 text-center text-sm text-[#5E7185]">
+                    <td colSpan={4} className="py-10 text-center text-sm text-[#727D73]">
                       No conflict events match the active filters.
                     </td>
                   </tr>
@@ -466,7 +466,7 @@ export function ConflictEventsPage() {
                       <tr
                         key={ev.id}
                         className={`transition-colors ${
-                          isSelected ? 'bg-[#F28C38]/15' : 'hover:bg-[#E9EEF3]/60'
+                          isSelected ? 'bg-[#F28C38]/15' : 'hover:bg-[#E4ECE0]/60'
                         }`}
                       >
                         <td className="py-3 px-4">
@@ -474,28 +474,28 @@ export function ConflictEventsPage() {
                             <button
                               type="button"
                               onClick={() => setSearchParams({ eventId: ev.id })}
-                              className="text-left font-medium text-[#25364A] hover:text-[#16A6B6]"
+                              className="text-left font-medium text-[#202822] hover:text-[#527B61]"
                             >
                               {ev.conflictType}
                             </button>
                             {ev.isDemonstration && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#F28C38]/15 text-[#16A6B6] font-mono text-[10px]">
+                              <span className="px-1.5 py-0.5 rounded bg-[#F28C38]/15 text-[#527B61] font-mono text-[10px]">
                                 DEMO
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-[#5E7185] mt-0.5">
+                          <p className="text-xs text-[#727D73] mt-0.5">
                             {ev.roadUsers.map((r) => r.replace('_', ' ')).join(' + ')} ·{' '}
                             {loc?.name || ev.locationId} · T={ev.timestampSec.toFixed(1)}s
                           </p>
-                          <p className="text-[11px] font-mono text-[#5E7185]/80 mt-0.5">
+                          <p className="text-[11px] font-mono text-[#727D73]/80 mt-0.5">
                             ID: {ev.id}
                             {ev.involvedTrackIds?.length ? ` · ${ev.involvedTrackIds.join(' ↔ ')}` : ''}
                           </p>
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#25364A] whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#202822] whitespace-nowrap">
                           <div>TTC: {ev.estimatedTtcSec !== null ? `${ev.estimatedTtcSec}s` : 'N/A'}</div>
-                          <div className="text-[#5E7185]">
+                          <div className="text-[#727D73]">
                             PET:{' '}
                             {ev.estimatedPetSec !== undefined && ev.estimatedPetSec !== null
                               ? `${ev.estimatedPetSec}s`
@@ -504,11 +504,11 @@ export function ConflictEventsPage() {
                         </td>
                         <td className="py-3 px-4">
                           <RiskIndicator category={ev.riskCategory} score={ev.riskScore} compact />
-                          <p className="text-[11px] font-mono text-[#5E7185] mt-0.5">
+                          <p className="text-[11px] font-mono text-[#727D73] mt-0.5">
                             Conf {Math.round(ev.detectionConfidence * 100)}%
                           </p>
                         </td>
-                        <td className="py-3 px-4 text-xs text-[#25364A] whitespace-nowrap">
+                        <td className="py-3 px-4 text-xs text-[#202822] whitespace-nowrap">
                           {ev.validationStatus}
                         </td>
                       </tr>
@@ -520,7 +520,7 @@ export function ConflictEventsPage() {
           </div>
 
           {/* Pagination */}
-          <div className="px-4 py-3 border-t border-[#D5DEE7] bg-[#E9EEF3] flex items-center justify-between text-xs text-[#5E7185]">
+          <div className="px-4 py-3 border-t border-[#DCE5D9] bg-[#E4ECE0] flex items-center justify-between text-xs text-[#727D73]">
             <span className="font-mono tabular-nums">
               Showing {paginated.length} of {filtered.length} events
             </span>
@@ -530,7 +530,7 @@ export function ConflictEventsPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 aria-label="Previous page"
-                className="p-1.5 rounded border border-[#D5DEE7] disabled:opacity-40 text-[#25364A]"
+                className="p-1.5 rounded border border-[#DCE5D9] disabled:opacity-40 text-[#202822]"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -542,7 +542,7 @@ export function ConflictEventsPage() {
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 aria-label="Next page"
-                className="p-1.5 rounded border border-[#D5DEE7] disabled:opacity-40 text-[#25364A]"
+                className="p-1.5 rounded border border-[#DCE5D9] disabled:opacity-40 text-[#202822]"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -553,25 +553,25 @@ export function ConflictEventsPage() {
         {/* Right: Transparent Risk Scoring Breakdown & Human Validation */}
         <div className="xl:col-span-5">
           {selectedEvent ? (
-            <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
+            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-5">
+              <div className="flex flex-col gap-3">
+                <div className="min-w-0 space-y-1">
                   <RiskIndicator
                     category={selectedEvent.riskCategory}
                     score={selectedEvent.riskScore}
                   />
-                  <h2 className="text-lg font-semibold text-[#25364A] mt-1">
+                  <h2 className="text-lg font-medium text-[#202822] pt-1">
                     {selectedEvent.conflictType}
                   </h2>
-                  <p className="text-xs text-[#5E7185] mt-0.5">
+                  <p className="text-xs text-[#727D73]">
                     Original AI Classification:{' '}
-                    <span className="text-[#25364A] font-medium">
+                    <span className="text-[#202822] font-medium">
                       {selectedEvent.originalConflictType}
                     </span>
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     data-testid="replay-event-clip-btn"
@@ -582,7 +582,7 @@ export function ConflictEventsPage() {
                         )}&t=${selectedEvent.timestampSec}&replay=1`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F28C38] hover:bg-[#D97322] rounded-md text-xs font-medium text-white whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#B6F03C] hover:bg-[#A7E22E] border border-[#9FD72C] rounded-full text-xs font-medium text-[#0F3D2E] whitespace-nowrap cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     Replay Clip
@@ -596,7 +596,7 @@ export function ConflictEventsPage() {
                         )}&t=${selectedEvent.timestampSec}`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E9EEF3] border border-[#D5DEE7] hover:border-[#F28C38] rounded-md text-xs font-medium text-[#16A6B6] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#F4F7F1] border border-[#DCE5D9] hover:border-[#A9BDA8] rounded-full text-xs font-medium text-[#0F3D2E] whitespace-nowrap cursor-pointer"
                   >
                     <Video className="w-3.5 h-3.5" />
                     Inspect Frame
@@ -604,58 +604,58 @@ export function ConflictEventsPage() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5E7185]">
+              <div className="p-3 rounded-lg bg-[#F4F7F1] border border-[#DCE5D9] space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#727D73]">
                   Why Classified as Risky
                 </p>
-                <p className="text-sm text-[#25364A] leading-relaxed">
+                <p className="text-sm text-[#202822] leading-relaxed">
                   {selectedEvent.evidenceSummary}
                 </p>
               </div>
               <EvidenceFrameViewer event={selectedEvent} video={selectedEventVideo} />
-              <p className="text-[11px] px-2.5 py-1.5 rounded bg-[#E8A23B]/12 border border-[#E8A23B]/35 text-[#8A5608]">
+              <p className="text-[11px] px-2.5 py-1.5 rounded bg-[#C68A12]/12 border border-[#C68A12]/35 text-[#8A5608]">
                 Incident ID: <span className="font-mono font-semibold">{selectedEvent.id}</span> · Frame #{selectedEvent.frameNumber} · Provisional conflict-risk indicator ONLY, not validated accident probability.
               </p>
               {selectedEvent.involvedTrackIds && selectedEvent.involvedTrackIds.length > 0 && (
-                <p className="text-xs font-mono text-[#16A6B6]">
+                <p className="text-xs font-mono text-[#527B61]">
                   Involved Track IDs: {selectedEvent.involvedTrackIds.join(' ↔ ')} · At T=
                   {selectedEvent.timestampSec.toFixed(1)}s ({selectedEvent.roadUsers.join(', ')})
                 </p>
               )}
 
               {/* Separate Confidence vs Provisional Risk Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7] text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-md bg-[#E4ECE0] border border-[#DCE5D9] text-xs">
                 <div>
-                  <p className="text-[#5E7185]">Provisional Risk</p>
-                  <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-0.5">
+                  <p className="text-[#727D73]">Provisional Risk</p>
+                  <p className="text-sm font-mono tabular-nums font-semibold text-[#202822] mt-0.5">
                     {selectedEvent.riskScore} / 100
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Detection Confidence</p>
-                  <p className="text-sm font-mono tabular-nums font-semibold text-[#16A6B6] mt-0.5">
+                  <p className="text-[#727D73]">Detection Confidence</p>
+                  <p className="text-sm font-mono tabular-nums font-semibold text-[#527B61] mt-0.5">
                     {Math.round(selectedEvent.detectionConfidence * 100)}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Estimated TTC</p>
-                  <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-0.5">
+                  <p className="text-[#727D73]">Estimated TTC</p>
+                  <p className="text-sm font-mono tabular-nums font-semibold text-[#202822] mt-0.5">
                     {selectedEvent.estimatedTtcSec !== null
                       ? `${selectedEvent.estimatedTtcSec}s`
                       : 'Unavailable'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Estimated PET</p>
-                  <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-0.5">
+                  <p className="text-[#727D73]">Estimated PET</p>
+                  <p className="text-sm font-mono tabular-nums font-semibold text-[#202822] mt-0.5">
                     {selectedEvent.estimatedPetSec !== undefined && selectedEvent.estimatedPetSec !== null
                       ? `${selectedEvent.estimatedPetSec}s`
                       : 'Unavailable'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Min Separation</p>
-                  <p className="text-sm font-mono tabular-nums font-semibold text-[#25364A] mt-0.5">
+                  <p className="text-[#727D73]">Min Separation</p>
+                  <p className="text-sm font-mono tabular-nums font-semibold text-[#202822] mt-0.5">
                     {selectedEvent.estimatedMinSeparationMeters !== undefined &&
                     selectedEvent.estimatedMinSeparationMeters !== null
                       ? `${selectedEvent.estimatedMinSeparationMeters} m`
@@ -665,35 +665,35 @@ export function ConflictEventsPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Evasive Action</p>
+                  <p className="text-[#727D73]">Evasive Action</p>
                   <p
                     className={`text-xs font-mono mt-1 ${
-                      selectedEvent.evasiveManeuverDetected ? 'text-[#F28C38]' : 'text-[#5E7185]'
+                      selectedEvent.evasiveManeuverDetected ? 'text-[#527B61]' : 'text-[#727D73]'
                     }`}
                   >
                     {selectedEvent.evasiveManeuverDetected ? 'Detected' : 'Not detected'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#5E7185]">Measurement Quality</p>
-                  <p className="text-xs font-mono text-[#E8A23B] mt-1">
+                  <p className="text-[#727D73]">Measurement Quality</p>
+                  <p className="text-xs font-mono text-[#C68A12] mt-1">
                     {selectedEvent.measurementQuality.replace('_', ' ')}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2 text-xs">
-                <p className="font-semibold text-[#25364A]">Contributing Factors</p>
-                <ul className="space-y-1 text-[#5E7185]">
+                <p className="font-semibold text-[#202822]">Contributing Factors</p>
+                <ul className="space-y-1 text-[#727D73]">
                   {selectedEvent.contributingFactors.map((f, idx) => (
                     <li key={idx}>• {f}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="space-y-2 text-xs p-3 rounded-md bg-[#F4F7FA] border border-[#D5DEE7]">
-                <p className="font-semibold text-[#E8A23B]">Measurement Limitations</p>
-                <ul className="space-y-1 text-[#5E7185]">
+              <div className="space-y-2 text-xs p-3 rounded-md bg-[#F4F7F1] border border-[#DCE5D9]">
+                <p className="font-semibold text-[#C68A12]">Measurement Limitations</p>
+                <ul className="space-y-1 text-[#727D73]">
                   {selectedEvent.measurementLimitations.map((m, idx) => (
                     <li key={idx}>• {m}</li>
                   ))}
@@ -701,12 +701,12 @@ export function ConflictEventsPage() {
               </div>
 
               {/* Gemini Explanation Trigger */}
-              <div className="pt-2 border-t border-[#D5DEE7] space-y-2">
+              <div className="pt-2 border-t border-[#DCE5D9] space-y-2">
                 <button
                   type="button"
                   disabled={aiLoading}
                   onClick={handleAiExplain}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#E9EEF3] hover:bg-[#DCE4EC] border border-[#F28C38]/50 text-[#16A6B6] text-xs font-medium rounded-md transition-colors"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#E4ECE0] hover:bg-[#D5E0D0] border border-[#0F3D2E]/50 text-[#527B61] text-xs font-medium rounded-full transition-colors"
                 >
                   {aiLoading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -717,25 +717,25 @@ export function ConflictEventsPage() {
                 </button>
 
                 {aiError && (
-                  <div role="alert" className="p-3 rounded-md bg-[#DC5555]/10 border border-[#DC5555]/40 text-xs text-[#25364A] flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-[#DC5555] shrink-0 mt-0.5" />
+                  <div role="alert" className="p-3 rounded-md bg-[#D64545]/10 border border-[#D64545]/40 text-xs text-[#202822] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
                     <span>{aiError}</span>
                   </div>
                 )}
 
                 {selectedEvent.aiExplanation && (
-                  <div className="p-3.5 rounded-md bg-[#E9EEF3] border border-[#F28C38]/35 text-xs text-[#25364A] whitespace-pre-line leading-relaxed">
+                  <div className="p-3.5 rounded-md bg-[#E4ECE0] border border-[#0F3D2E]/35 text-xs text-[#202822] whitespace-pre-line leading-relaxed">
                     {selectedEvent.aiExplanation}
                   </div>
                 )}
               </div>
 
               {/* Human Validation Workflow */}
-              <div className="pt-4 border-t border-[#D5DEE7] space-y-3">
-                <h3 className="text-sm font-semibold text-[#25364A]">Human Analyst Validation</h3>
+              <div className="pt-4 border-t border-[#DCE5D9] space-y-3">
+                <h3 className="text-sm font-semibold text-[#202822]">Human Analyst Validation</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="review-status" className="block text-xs text-[#5E7185] mb-1">
+                    <label htmlFor="review-status" className="block text-xs text-[#727D73] mb-1">
                       Validation Status
                     </label>
                     <select
@@ -743,7 +743,7 @@ export function ConflictEventsPage() {
                       disabled={!canReview}
                       value={reviewStatus}
                       onChange={(e) => setReviewStatus(e.target.value as ValidationStatus)}
-                      className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+                      className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
                     >
                       {VALIDATION_STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -754,7 +754,7 @@ export function ConflictEventsPage() {
                   </div>
 
                   <div>
-                    <label htmlFor="review-type" className="block text-xs text-[#5E7185] mb-1">
+                    <label htmlFor="review-type" className="block text-xs text-[#727D73] mb-1">
                       Analyst Classification
                     </label>
                     <select
@@ -762,7 +762,7 @@ export function ConflictEventsPage() {
                       disabled={!canReview}
                       value={reviewType}
                       onChange={(e) => setReviewType(e.target.value as ConflictType)}
-                      className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-sm text-[#25364A]"
+                      className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-sm text-[#202822]"
                     >
                       {CONFLICT_TYPES.map((t) => (
                         <option key={t} value={t}>
@@ -774,7 +774,7 @@ export function ConflictEventsPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="review-notes" className="block text-xs text-[#5E7185] mb-1">
+                  <label htmlFor="review-notes" className="block text-xs text-[#727D73] mb-1">
                     Analyst Notes
                   </label>
                   <textarea
@@ -784,7 +784,7 @@ export function ConflictEventsPage() {
                     value={reviewNotes}
                     onChange={(e) => setReviewNotes(e.target.value)}
                     placeholder="Document visibility obstructions, signal timing observations, or false-positive reasoning..."
-                    className="w-full bg-[#E9EEF3] border border-[#D5DEE7] rounded-md px-3 py-2 text-sm text-[#25364A]"
+                    className="w-full bg-[#E4ECE0] border border-[#DCE5D9] rounded-md px-3 py-2 text-sm text-[#202822]"
                   />
                 </div>
 
@@ -792,7 +792,7 @@ export function ConflictEventsPage() {
                   type="button"
                   disabled={!canReview || saving}
                   onClick={handleSaveReview}
-                  className="w-full px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] disabled:opacity-50 text-white text-sm font-medium rounded-md transition-colors"
+                  className="w-full px-4 py-2 bg-[#B6F03C] hover:bg-[#A7E22E] disabled:opacity-50 text-[#0F3D2E] border border-[#9FD72C] text-sm font-medium rounded-full transition-colors"
                 >
                   {canReview
                     ? saving
@@ -803,7 +803,7 @@ export function ConflictEventsPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-8 text-center text-sm text-[#5E7185]">
+            <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-8 text-center text-sm text-[#727D73]">
               Select a conflict event from the table to inspect its scoring breakdown and review controls.
             </div>
           )}

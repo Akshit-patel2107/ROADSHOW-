@@ -14,44 +14,44 @@ export function HelpDocsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#D5DEE7] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#25364A]">
+      <div className="border-b border-[#DCE5D9] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#202822]">
           Help &amp; Methodology Documentation
         </h1>
-        <p className="text-sm text-[#5E7185] mt-1 max-w-3xl">
+        <p className="text-sm text-[#727D73] mt-1 max-w-3xl">
           Scientific methodology, provisional risk scoring transparency, computer vision worker deployment, and authentication configuration for ROADSHADOW.
         </p>
       </div>
 
       {/* Scientific Boundaries & Non-Probability Disclaimer */}
-      <section className="bg-[#FFFFFF] border border-[#E8A23B]/40 rounded-lg p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-[#E8A23B]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#C68A12]/40 rounded-lg p-5 space-y-3">
+        <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+          <AlertTriangle className="w-5 h-5 text-[#C68A12]" aria-hidden="true" />
           Scientific Boundaries &amp; Risk Score Disclaimer
         </h2>
-        <p className="text-sm text-[#5E7185] leading-relaxed">
-          ROADSHADOW identifies and prioritizes <strong className="text-[#25364A]">potential near-miss conflicts</strong> observed in traffic video footage. It does <strong className="text-[#25364A]">not</strong> claim to predict accidents with certainty, and the provisional 0–100 Risk Score is <strong className="text-[#25364A]">not a statistical probability of an accident</strong>.
+        <p className="text-sm text-[#727D73] leading-relaxed">
+          ROADSHADOW identifies and prioritizes <strong className="text-[#202822]">potential near-miss conflicts</strong> observed in traffic video footage. It does <strong className="text-[#202822]">not</strong> claim to predict accidents with certainty, and the provisional 0–100 Risk Score is <strong className="text-[#202822]">not a statistical probability of an accident</strong>.
         </p>
-        <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#5E7185]">
+        <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#727D73]">
           <li>
-            <strong className="text-[#25364A]">Separation of Metrics:</strong> Detection Confidence (0–100%) reflects object detector certainty in identifying road users, whereas the Provisional Risk Score (0–100) reflects proximity, closing velocity, time-to-collision (TTC), and vulnerable road user vulnerability.
+            <strong className="text-[#202822]">Separation of Metrics:</strong> Detection Confidence (0–100%) reflects object detector certainty in identifying road users, whereas the Provisional Risk Score (0–100) reflects proximity, closing velocity, time-to-collision (TTC), and vulnerable road user vulnerability.
           </li>
           <li>
-            <strong className="text-[#25364A]">Human-in-the-Loop Validation:</strong> Analysts review and confirm or reject flagged events. Original AI classifications are preserved immutably alongside human corrections for auditability.
+            <strong className="text-[#202822]">Human-in-the-Loop Validation:</strong> Analysts review and confirm or reject flagged events. Original AI classifications are preserved immutably alongside human corrections for auditability.
           </li>
           <li>
-            <strong className="text-[#25364A]">Uncalibrated Camera Warnings:</strong> Monocular CCTV footage without homography calibration yields pixel-domain proximity estimates; such events are explicitly tagged as uncalibrated and carry measurement limitations.
+            <strong className="text-[#202822]">Uncalibrated Camera Warnings:</strong> Monocular CCTV footage without homography calibration yields pixel-domain proximity estimates; such events are explicitly tagged as uncalibrated and carry measurement limitations.
           </li>
         </ul>
       </section>
 
       {/* Provisional Risk Scoring Formula */}
-      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-4">
-        <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-          <Scale className="w-5 h-5 text-[#16A6B6]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-4">
+        <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+          <Scale className="w-5 h-5 text-[#527B61]" aria-hidden="true" />
           Provisional Risk Scoring Model (RS-PROVISIONAL-1.0)
         </h2>
-        <p className="text-sm text-[#5E7185] leading-relaxed">
+        <p className="text-sm text-[#727D73] leading-relaxed">
           All numerical scores are calculated deterministically from structured trajectory measurements—never fabricated by a generative text model. Missing metrics (such as absent depth calibration) lower the effective weight and append a measurement limitation note rather than inventing numbers.
         </p>
 
@@ -85,39 +85,39 @@ export function HelpDocsPage() {
           ].map((factor) => (
             <div
               key={factor.title}
-              className="p-3.5 rounded-md bg-[#E9EEF3] border border-[#D5DEE7]"
+              className="p-3.5 rounded-md bg-[#E4ECE0] border border-[#DCE5D9]"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#25364A]">{factor.title}</h3>
-                <span className="text-xs font-mono text-[#16A6B6]">{factor.weight}</span>
+                <h3 className="text-sm font-semibold text-[#202822]">{factor.title}</h3>
+                <span className="text-xs font-mono text-[#527B61]">{factor.weight}</span>
               </div>
-              <p className="text-xs text-[#5E7185] mt-1.5 leading-relaxed">{factor.detail}</p>
+              <p className="text-xs text-[#727D73] mt-1.5 leading-relaxed">{factor.detail}</p>
             </div>
           ))}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-          <div className="p-3 rounded bg-[#F4F7FA] border border-[#279B69]/30">
-            <p className="text-xs font-semibold text-[#279B69]">Low Risk</p>
-            <p className="text-sm font-mono tabular-nums text-[#25364A] mt-0.5">
+          <div className="p-3 rounded bg-[#F4F7F1] border border-[#237A4B]/30">
+            <p className="text-xs font-semibold text-[#237A4B]">Low Risk</p>
+            <p className="text-sm font-mono tabular-nums text-[#202822] mt-0.5">
               0 – {settings.riskBands.lowMax}
             </p>
           </div>
-          <div className="p-3 rounded bg-[#F4F7FA] border border-[#E8A23B]/30">
-            <p className="text-xs font-semibold text-[#E8A23B]">Medium Risk</p>
-            <p className="text-sm font-mono tabular-nums text-[#25364A] mt-0.5">
+          <div className="p-3 rounded bg-[#F4F7F1] border border-[#C68A12]/30">
+            <p className="text-xs font-semibold text-[#C68A12]">Medium Risk</p>
+            <p className="text-sm font-mono tabular-nums text-[#202822] mt-0.5">
               {settings.riskBands.lowMax + 1} – {settings.riskBands.mediumMax}
             </p>
           </div>
-          <div className="p-3 rounded bg-[#F4F7FA] border border-[#F28C38]/30">
-            <p className="text-xs font-semibold text-[#F28C38]">High Risk</p>
-            <p className="text-sm font-mono tabular-nums text-[#25364A] mt-0.5">
+          <div className="p-3 rounded bg-[#F4F7F1] border border-[#0F3D2E]/30">
+            <p className="text-xs font-semibold text-[#527B61]">High Risk</p>
+            <p className="text-sm font-mono tabular-nums text-[#202822] mt-0.5">
               {settings.riskBands.mediumMax + 1} – {settings.riskBands.highMax}
             </p>
           </div>
-          <div className="p-3 rounded bg-[#F4F7FA] border border-[#DC5555]/30">
-            <p className="text-xs font-semibold text-[#DC5555]">Critical Risk</p>
-            <p className="text-sm font-mono tabular-nums text-[#25364A] mt-0.5">
+          <div className="p-3 rounded bg-[#F4F7F1] border border-[#D64545]/30">
+            <p className="text-xs font-semibold text-[#D64545]">Critical Risk</p>
+            <p className="text-sm font-mono tabular-nums text-[#202822] mt-0.5">
               {settings.riskBands.highMax + 1} – 100
             </p>
           </div>
@@ -125,58 +125,58 @@ export function HelpDocsPage() {
       </section>
 
       {/* Conflict Fingerprinting Rules */}
-      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-[#16A6B6]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3">
+        <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+          <BookOpen className="w-5 h-5 text-[#527B61]" aria-hidden="true" />
           Conflict Fingerprinting Criteria
         </h2>
-        <p className="text-sm text-[#5E7185] leading-relaxed">
+        <p className="text-sm text-[#727D73] leading-relaxed">
           Conflict Fingerprints aggregate recurring near-miss interactions sharing the same location, conflict type, road-user combination, movement corridor, and time-of-day window.
         </p>
-        <ul className="list-disc pl-5 space-y-1 text-sm text-[#5E7185]">
-          <li>Events marked as <strong className="text-[#25364A]">False positive</strong> are excluded from fingerprint calculations.</li>
-          <li>A minimum of <strong className="text-[#25364A]">2 matching observations</strong> is required to form a fingerprint.</li>
-          <li>Patterns with <strong className="text-[#25364A]">2–3 observations</strong> are labelled <strong className="text-[#E8A23B]">Preliminary</strong>; patterns with <strong className="text-[#25364A]">4 or more observations</strong> are promoted to <strong className="text-[#16A6B6]">Established</strong>.</li>
+        <ul className="list-disc pl-5 space-y-1 text-sm text-[#727D73]">
+          <li>Events marked as <strong className="text-[#202822]">False positive</strong> are excluded from fingerprint calculations.</li>
+          <li>A minimum of <strong className="text-[#202822]">2 matching observations</strong> is required to form a fingerprint.</li>
+          <li>Patterns with <strong className="text-[#202822]">2–3 observations</strong> are labelled <strong className="text-[#C68A12]">Preliminary</strong>; patterns with <strong className="text-[#202822]">4 or more observations</strong> are promoted to <strong className="text-[#527B61]">Established</strong>.</li>
         </ul>
       </section>
 
       {/* Gemini AI Video Analysis Pipeline & Environment Setup */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-3">
-          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-[#16A6B6]" aria-hidden="true" />
+        <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3">
+          <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-[#527B61]" aria-hidden="true" />
             Gemini AI Video Analysis Pipeline
           </h2>
-          <p className="text-sm text-[#5E7185] leading-relaxed">
+          <p className="text-sm text-[#727D73] leading-relaxed">
             Current backend analysis engine:{' '}
-            <span className="font-mono text-[#25364A]">{serverHealth.cvAdapter.mode}</span>{' '}
+            <span className="font-mono text-[#202822]">{serverHealth.cvAdapter.mode}</span>{' '}
             ({serverHealth.cvAdapter.modelVersion || 'gemini-4-hydrogen'}). Uploaded videos are analysed end-to-end on the server without any external Python service:
           </p>
-          <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#5E7185] leading-relaxed">
-            <li>Uploaded MP4, MOV, or WebM clips are validated via <code className="text-[#25364A]">ffprobe</code> and stored securely on the backend.</li>
+          <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#727D73] leading-relaxed">
+            <li>Uploaded MP4, MOV, or WebM clips are validated via <code className="text-[#202822]">ffprobe</code> and stored securely on the backend.</li>
             <li>The server uploads the stored clip to the official Gemini Files API, runs structured multimodal analysis, and deletes the temporary remote file upon completion.</li>
             <li>Validated summaries, detected object estimates, safety observations, and duration-clamped timestamped events are saved to Cloud Firestore and displayed in Video Analysis and Dashboard views.</li>
           </ol>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg p-5 space-y-3">
-          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-[#16A6B6]" aria-hidden="true" />
+        <div className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] p-5 space-y-3">
+          <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-[#527B61]" aria-hidden="true" />
             Firebase Auth &amp; Gemini API Configuration
           </h2>
-          <div className="space-y-2.5 text-xs text-[#5E7185] leading-relaxed">
-            <div className="p-3 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
-              <p className="font-medium text-[#25364A] flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-[#16A6B6]" aria-hidden="true" />
+          <div className="space-y-2.5 text-xs text-[#727D73] leading-relaxed">
+            <div className="p-3 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
+              <p className="font-medium text-[#202822] flex items-center gap-1.5">
+                <Server className="w-3.5 h-3.5 text-[#527B61]" aria-hidden="true" />
                 Gemini Server-Side Integration
               </p>
               <p className="mt-1">
-                Status: <span className="font-mono text-[#25364A]">{serverHealth.geminiConfigured ? 'Configured' : 'API key required'}</span>. Configure <code className="text-[#25364A]">GEMINI_API_KEY</code> in AI Studio Secrets so server-side explanation, recommendation, report summary, and natural-language query endpoints operate securely without exposing keys to the browser.
+                Status: <span className="font-mono text-[#202822]">{serverHealth.geminiConfigured ? 'Configured' : 'API key required'}</span>. Configure <code className="text-[#202822]">GEMINI_API_KEY</code> in AI Studio Secrets so server-side explanation, recommendation, report summary, and natural-language query endpoints operate securely without exposing keys to the browser.
               </p>
             </div>
-            <div className="p-3 rounded bg-[#E9EEF3] border border-[#D5DEE7]">
-              <p className="font-medium text-[#25364A] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#279B69]" aria-hidden="true" />
+            <div className="p-3 rounded bg-[#E4ECE0] border border-[#DCE5D9]">
+              <p className="font-medium text-[#202822] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#237A4B]" aria-hidden="true" />
                 Enabling Email/Password Sign-In
               </p>
               <p className="mt-1">

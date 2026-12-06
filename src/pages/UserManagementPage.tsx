@@ -57,42 +57,42 @@ export function UserManagementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#D5DEE7] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#25364A]">
+      <div className="border-b border-[#DCE5D9] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#202822]">
           User Management &amp; Audit Trail
         </h1>
-        <p className="text-sm text-[#5E7185] mt-1">
+        <p className="text-sm text-[#727D73] mt-1">
           Role-based access control (RBAC) across municipal administrators, road safety analysts, and read-only department viewers.
         </p>
       </div>
 
       {!canManageUsers && (
-        <div className="p-4 rounded-lg bg-[#FFFFFF] border border-[#E8A23B]/40 flex items-start gap-3">
-          <Lock className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="p-4 rounded-lg bg-[#FFFFFF] border border-[#C68A12]/40 flex items-start gap-3">
+          <Lock className="w-5 h-5 text-[#C68A12] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="text-sm">
-            <p className="font-medium text-[#25364A]">Administrator Access Required for Role Changes</p>
-            <p className="text-[#5E7185] mt-0.5">
-              Your current role is <span className="font-mono text-[#25364A]">{currentUser?.role}</span>. You can inspect the permission matrix below, while role assignments and full audit trails are restricted to Administrators.
+            <p className="font-medium text-[#202822]">Administrator Access Required for Role Changes</p>
+            <p className="text-[#727D73] mt-0.5">
+              Your current role is <span className="font-mono text-[#202822]">{currentUser?.role}</span>. You can inspect the permission matrix below, while role assignments and full audit trails are restricted to Administrators.
             </p>
           </div>
         </div>
       )}
 
       {/* Active Users Table */}
-      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#D5DEE7] flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DCE5D9] flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#527B61]" aria-hidden="true" />
             Workspace Accounts ({users.length})
           </h2>
-          <span className="text-xs text-[#5E7185]">
+          <span className="text-xs text-[#727D73]">
             PII emails isolated under private user subcollections
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#E9EEF3] text-xs text-[#5E7185] border-b border-[#D5DEE7]">
+            <thead className="bg-[#E4ECE0] text-xs text-[#727D73] border-b border-[#DCE5D9]">
               <tr>
                 <th className="px-5 py-3 font-medium">User</th>
                 <th className="px-5 py-3 font-medium">Email / Privacy</th>
@@ -100,21 +100,21 @@ export function UserManagementPage() {
                 <th className="px-5 py-3 font-medium">Updated</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D5DEE7]">
+            <tbody className="divide-y divide-[#DCE5D9]">
               {users.map((u) => {
                 const isSelf = u.uid === currentUser?.uid;
                 return (
-                  <tr key={u.uid} className="hover:bg-[#E9EEF3]/50 transition-colors">
+                  <tr key={u.uid} className="hover:bg-[#E4ECE0]/50 transition-colors">
                     <td className="px-5 py-3.5">
-                      <p className="font-medium text-[#25364A]">
+                      <p className="font-medium text-[#202822]">
                         {u.displayName}
                         {isSelf && (
-                          <span className="ml-2 text-[11px] font-mono text-[#16A6B6]">(You)</span>
+                          <span className="ml-2 text-[11px] font-mono text-[#527B61]">(You)</span>
                         )}
                       </p>
-                      <p className="text-xs font-mono text-[#5E7185]/80">{u.uid}</p>
+                      <p className="text-xs font-mono text-[#727D73]/80">{u.uid}</p>
                     </td>
-                    <td className="px-5 py-3.5 text-[#5E7185] text-xs font-mono">
+                    <td className="px-5 py-3.5 text-[#727D73] text-xs font-mono">
                       {u.email}
                     </td>
                     <td className="px-5 py-3.5">
@@ -124,19 +124,19 @@ export function UserManagementPage() {
                           value={u.role}
                           disabled={updatingUid === u.uid}
                           onChange={(e) => void handleRoleChange(u.uid, e.target.value as UserRole)}
-                          className="bg-[#F4F7FA] border border-[#D5DEE7] text-[#25364A] text-xs font-mono rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
+                          className="bg-[#F4F7F1] border border-[#DCE5D9] text-[#202822] text-xs font-mono rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
                         >
                           <option value="ADMINISTRATOR">ADMINISTRATOR</option>
                           <option value="ANALYST">ANALYST</option>
                           <option value="VIEWER">VIEWER</option>
                         </select>
                       ) : (
-                        <span className="text-xs font-mono text-[#16A6B6] bg-[#F4F7FA] border border-[#D5DEE7] px-2.5 py-1 rounded">
+                        <span className="text-xs font-mono text-[#527B61] bg-[#F4F7F1] border border-[#DCE5D9] px-2.5 py-1 rounded">
                           {u.role}
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-xs font-mono text-[#5E7185]">
+                    <td className="px-5 py-3.5 text-xs font-mono text-[#727D73]">
                       {new Date(u.updatedAt).toLocaleDateString()}
                     </td>
                   </tr>
@@ -148,16 +148,16 @@ export function UserManagementPage() {
       </section>
 
       {/* RBAC Matrix */}
-      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#D5DEE7]">
-          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DCE5D9]">
+          <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#527B61]" aria-hidden="true" />
             Role Permission Matrix
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#E9EEF3] text-xs text-[#5E7185] border-b border-[#D5DEE7]">
+            <thead className="bg-[#E4ECE0] text-xs text-[#727D73] border-b border-[#DCE5D9]">
               <tr>
                 <th className="px-5 py-3 font-medium">Platform Capability</th>
                 <th className="px-5 py-3 font-medium text-center">Administrator</th>
@@ -165,20 +165,20 @@ export function UserManagementPage() {
                 <th className="px-5 py-3 font-medium text-center">Viewer</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D5DEE7]">
+            <tbody className="divide-y divide-[#DCE5D9]">
               {PERMISSION_MATRIX.map((row) => (
-                <tr key={row.capability} className="hover:bg-[#E9EEF3]/40">
-                  <td className="px-5 py-3 text-[#25364A] text-xs sm:text-sm">
+                <tr key={row.capability} className="hover:bg-[#E4ECE0]/40">
+                  <td className="px-5 py-3 text-[#202822] text-xs sm:text-sm">
                     {row.capability}
                   </td>
                   {[row.admin, row.analyst, row.viewer].map((allowed, idx) => (
                     <td key={idx} className="px-5 py-3 text-center">
                       {allowed ? (
-                        <span className="inline-flex items-center justify-center text-[#279B69]" aria-label="Allowed">
+                        <span className="inline-flex items-center justify-center text-[#237A4B]" aria-label="Allowed">
                           <Check className="w-4 h-4" />
                         </span>
                       ) : (
-                        <span className="inline-flex items-center justify-center text-[#5E7185]/40" aria-label="Restricted">
+                        <span className="inline-flex items-center justify-center text-[#727D73]/40" aria-label="Restricted">
                           <X className="w-4 h-4" />
                         </span>
                       )}
@@ -192,10 +192,10 @@ export function UserManagementPage() {
       </section>
 
       {/* Security & Activity Audit Log */}
-      <section className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#D5DEE7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
-            <History className="w-4 h-4 text-[#16A6B6]" aria-hidden="true" />
+      <section className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[22px] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DCE5D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-[#202822] flex items-center gap-2">
+            <History className="w-4 h-4 text-[#527B61]" aria-hidden="true" />
             Immutable Audit Log ({filteredLogs.length})
           </h2>
           {canViewAudit && (
@@ -205,21 +205,21 @@ export function UserManagementPage() {
               onChange={(e) => setAuditFilter(e.target.value)}
               placeholder="Filter by action, actor, or target..."
               aria-label="Filter audit logs"
-              className="bg-[#F4F7FA] border border-[#D5DEE7] rounded-md px-3 py-1.5 text-xs text-[#25364A] placeholder:text-[#5E7185]/70 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#F28C38]"
+              className="bg-[#F4F7F1] border border-[#DCE5D9] rounded-md px-3 py-1.5 text-xs text-[#202822] placeholder:text-[#727D73]/70 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]/20"
             />
           )}
         </div>
 
         {!canViewAudit ? (
-          <div className="p-6 text-sm text-[#5E7185]">
+          <div className="p-6 text-sm text-[#727D73]">
             Full audit log visibility is restricted to Administrators.
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="p-6 text-sm text-[#5E7185]">No audit records match your filter.</div>
+          <div className="p-6 text-sm text-[#727D73]">No audit records match your filter.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#E9EEF3] text-[#5E7185] border-b border-[#D5DEE7]">
+              <thead className="bg-[#E4ECE0] text-[#727D73] border-b border-[#DCE5D9]">
                 <tr>
                   <th className="px-5 py-2.5 font-medium">Timestamp</th>
                   <th className="px-5 py-2.5 font-medium">Actor</th>
@@ -228,23 +228,23 @@ export function UserManagementPage() {
                   <th className="px-5 py-2.5 font-medium">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D5DEE7]">
+              <tbody className="divide-y divide-[#DCE5D9]">
                 {filteredLogs.slice(0, 50).map((log) => (
-                  <tr key={log.id} className="hover:bg-[#E9EEF3]/40">
-                    <td className="px-5 py-3 font-mono text-[#5E7185] whitespace-nowrap">
+                  <tr key={log.id} className="hover:bg-[#E4ECE0]/40">
+                    <td className="px-5 py-3 font-mono text-[#727D73] whitespace-nowrap">
                       {new Date(log.createdAt).toLocaleString()}
                     </td>
-                    <td className="px-5 py-3 text-[#25364A] whitespace-nowrap">
+                    <td className="px-5 py-3 text-[#202822] whitespace-nowrap">
                       {log.actorName}{' '}
-                      <span className="text-[11px] font-mono text-[#5E7185]">({log.actorRole})</span>
+                      <span className="text-[11px] font-mono text-[#727D73]">({log.actorRole})</span>
                     </td>
-                    <td className="px-5 py-3 font-mono text-[#16A6B6] whitespace-nowrap">
+                    <td className="px-5 py-3 font-mono text-[#527B61] whitespace-nowrap">
                       {log.action}
                     </td>
-                    <td className="px-5 py-3 font-mono text-[#5E7185] whitespace-nowrap">
+                    <td className="px-5 py-3 font-mono text-[#727D73] whitespace-nowrap">
                       {log.targetType} / {log.targetId}
                     </td>
-                    <td className="px-5 py-3 text-[#5E7185] max-w-md">{log.details}</td>
+                    <td className="px-5 py-3 text-[#727D73] max-w-md">{log.details}</td>
                   </tr>
                 ))}
               </tbody>

@@ -88,25 +88,25 @@ export function SpatialConflictHeatmap({
   return (
     <section
       aria-label="Predictive Conflict Map and Spatial Heatmap"
-      className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 shadow-2xs space-y-4"
+      className="bg-[#FFFFFF] border border-[#DCE5D9] rounded-[24px] p-5 shadow-2xs space-y-4"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-[#25364A] flex items-center gap-2">
-            <Flame className="w-4 h-4 text-[#F28C38]" />
+          <h2 className="text-base font-bold text-[#202822] flex items-center gap-2">
+            <Flame className="w-4 h-4 text-[#527B61]" />
             <span>Predictive Conflict Heatmap &amp; Observed Hotspots</span>
           </h2>
-          <p className="text-xs text-[#5E7185] mt-0.5">
+          <p className="text-xs text-[#727D73] mt-0.5">
             Spatial density computed directly from tracked trajectories and conflict coordinates. Click any observed conflict hotspot to inspect supporting incidents.
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] text-xs font-medium text-[#25364A] cursor-pointer shrink-0">
+        <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F4F7F1] border border-[#DCE5D9] text-xs font-medium text-[#202822] cursor-pointer shrink-0">
           <input
             type="checkbox"
             checked={showTrajectories}
             onChange={(e) => setShowTrajectories(e.target.checked)}
-            className="accent-[#16A6B6]"
+            className="accent-[#527B61]"
           />
           Show Movement Vectors
         </label>
@@ -118,7 +118,7 @@ export function SpatialConflictHeatmap({
           aria-label="Filter heatmap by risk level"
           value={riskFilter}
           onChange={(e) => setRiskFilter(e.target.value as 'ALL' | RiskCategory)}
-          className="bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#25364A] rounded-lg px-3 py-2"
+          className="bg-[#F4F7F1] border border-[#DCE5D9] text-xs text-[#202822] rounded-lg px-3 py-2"
         >
           <option value="ALL">All Risk Levels</option>
           <option value="Critical">Critical Only</option>
@@ -131,7 +131,7 @@ export function SpatialConflictHeatmap({
           aria-label="Filter heatmap by road user"
           value={userFilter}
           onChange={(e) => setUserFilter(e.target.value as 'ALL' | DetectedObjectClass)}
-          className="bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#25364A] rounded-lg px-3 py-2"
+          className="bg-[#F4F7F1] border border-[#DCE5D9] text-xs text-[#202822] rounded-lg px-3 py-2"
         >
           <option value="ALL">All Road Users</option>
           <option value="person">Pedestrians</option>
@@ -146,7 +146,7 @@ export function SpatialConflictHeatmap({
           aria-label="Filter heatmap by incident type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'ALL' | ConflictType)}
-          className="bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#25364A] rounded-lg px-3 py-2"
+          className="bg-[#F4F7F1] border border-[#DCE5D9] text-xs text-[#202822] rounded-lg px-3 py-2"
         >
           <option value="ALL">All Conflict Types</option>
           {uniqueTypes.map((t) => (
@@ -162,7 +162,7 @@ export function SpatialConflictHeatmap({
           onChange={(e) =>
             setTimeSlot(e.target.value as 'ALL' | 'MORNING' | 'MIDDAY' | 'EVENING')
           }
-          className="bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#25364A] rounded-lg px-3 py-2"
+          className="bg-[#F4F7F1] border border-[#DCE5D9] text-xs text-[#202822] rounded-lg px-3 py-2"
         >
           <option value="ALL">All Time Intervals</option>
           <option value="MORNING">Morning (06:00–12:00)</option>
@@ -174,7 +174,7 @@ export function SpatialConflictHeatmap({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Interactive Spatial Canvas */}
         <div className="xl:col-span-7 space-y-2">
-          <div className="relative aspect-[16/9] rounded-xl overflow-hidden border border-[#D5DEE7] bg-slate-900">
+          <div className="relative aspect-[16/9] rounded-xl overflow-hidden border border-[#DCE5D9] bg-slate-900">
             {backdropVideo?.posterUrl ? (
               <img
                 src={backdropVideo.posterUrl}
@@ -220,7 +220,7 @@ export function SpatialConflictHeatmap({
                     .filter((_, i) => i % Math.max(1, Math.floor(trk.trajectory.length / 10)) === 0)
                     .map((p) => `${(p.x * 100).toFixed(1)},${(p.y * 100).toFixed(1)}`)
                     .join(' ');
-                  const stroke = trk.class === 'person' ? '#F28C38' : '#16A6B6';
+                  const stroke = trk.class === 'person' ? '#F28C38' : '#527B61';
                   return (
                     <polyline
                       key={trk.id}
@@ -237,7 +237,7 @@ export function SpatialConflictHeatmap({
               {/* Clickable Observed Hotspot Zones */}
               {hotspots.map((h) => {
                 const selected = activeHotspot?.id === h.id;
-                const hex = h.maxRiskScore >= 80 ? '#DC5555' : h.maxRiskScore >= 60 ? '#F28C38' : '#E8A23B';
+                const hex = h.maxRiskScore >= 80 ? '#D64545' : h.maxRiskScore >= 60 ? '#F28C38' : '#C68A12';
                 return (
                   <g
                     key={h.id}
@@ -274,19 +274,19 @@ export function SpatialConflictHeatmap({
             </div>
             <div className="absolute bottom-2.5 left-2.5 flex items-center gap-3 px-2.5 py-1 rounded bg-slate-900/80 text-white text-[10px]">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#DC5555]" /> Peak Density
+                <span className="w-2 h-2 rounded-full bg-[#D64545]" /> Peak Density
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[#F28C38]" /> Elevated / Pedestrian
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#16A6B6]" /> Vehicle Flow
+                <span className="w-2 h-2 rounded-full bg-[#527B61]" /> Vehicle Flow
               </span>
             </div>
           </div>
 
-          <p className="text-[11px] text-[#5E7185] flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-[#E8A23B] shrink-0" />
+          <p className="text-[11px] text-[#727D73] flex items-center gap-1.5">
+            <ShieldAlert className="w-3.5 h-3.5 text-[#C68A12] shrink-0" />
             Zones represent observed conflict hotspots within processed video footage — never claims of historical police crash records.
           </p>
         </div>
@@ -294,7 +294,7 @@ export function SpatialConflictHeatmap({
         {/* Right: Clickable Hotspot Inspector */}
         <div className="xl:col-span-5 space-y-3">
           {hotspots.length === 0 ? (
-            <div className="p-6 rounded-xl bg-[#F4F7FA] border border-[#D5DEE7] text-xs text-[#5E7185]">
+            <div className="p-6 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9] text-xs text-[#727D73]">
               No conflict points match the selected filters. Reset filters or analyse footage first.
             </div>
           ) : (
@@ -309,20 +309,20 @@ export function SpatialConflictHeatmap({
                       onClick={() => setSelectedHotspotId(h.id)}
                       className={`w-full text-left p-3 rounded-lg border transition-colors ${
                         selected
-                          ? 'bg-[#F4F7FA] border-[#F28C38]'
-                          : 'bg-[#FFFFFF] border-[#D5DEE7] hover:border-[#16A6B6]'
+                          ? 'bg-[#F4F7F1] border-[#0F3D2E]'
+                          : 'bg-[#FFFFFF] border-[#DCE5D9] hover:border-[#527B61]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#25364A] flex items-center gap-1.5">
-                          <span className="font-mono text-[#16A6B6]">{h.id}</span>
+                        <span className="text-xs font-bold text-[#202822] flex items-center gap-1.5">
+                          <span className="font-mono text-[#527B61]">{h.id}</span>
                           <span>{h.zoneLabel}</span>
                         </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#E9EEF3] text-[#25364A]">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#E4ECE0] text-[#202822]">
                           {h.eventCount} events
                         </span>
                       </div>
-                      <p className="text-xs text-[#5E7185] mt-1">
+                      <p className="text-xs text-[#727D73] mt-1">
                         {h.dominantType} · Peak {h.maxRiskScore}/100
                         {h.isPedestrianHotspot ? ' · Pedestrian Zone' : ''}
                       </p>
@@ -332,32 +332,32 @@ export function SpatialConflictHeatmap({
               </div>
 
               {activeHotspot && (
-                <div className="p-4 rounded-xl bg-[#F4F7FA] border border-[#D5DEE7] space-y-2.5">
+                <div className="p-4 rounded-xl bg-[#F4F7F1] border border-[#DCE5D9] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#25364A]">
+                    <span className="text-xs font-bold text-[#202822]">
                       {activeHotspot.id} · {activeHotspot.classificationLabel}
                     </span>
-                    <span className="text-[11px] font-mono text-[#16A6B6]">
+                    <span className="text-[11px] font-mono text-[#527B61]">
                       {activeHotspot.centerWorldM
                         ? `(${activeHotspot.centerWorldM[0]}m, ${activeHotspot.centerWorldM[1]}m)`
                         : `Norm (${activeHotspot.centerNorm[0]}, ${activeHotspot.centerNorm[1]})`}
                     </span>
                   </div>
-                  <p className="text-xs text-[#5E7185] flex items-center gap-1.5">
-                    <Navigation className="w-3.5 h-3.5 text-[#16A6B6]" />
+                  <p className="text-xs text-[#727D73] flex items-center gap-1.5">
+                    <Navigation className="w-3.5 h-3.5 text-[#527B61]" />
                     <span>{activeHotspot.dominantDirection}</span>
                   </p>
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
                     {hotspotEvents.map((ev) => (
                       <div
                         key={ev.id}
-                        className="p-2.5 rounded-lg bg-[#FFFFFF] border border-[#D5DEE7] flex items-center justify-between gap-2 text-xs"
+                        className="p-2.5 rounded-lg bg-[#FFFFFF] border border-[#DCE5D9] flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium text-[#25364A] truncate">
+                          <p className="font-medium text-[#202822] truncate">
                             {ev.conflictType} ({locMap.get(ev.locationId)?.name || ev.locationId})
                           </p>
-                          <p className="text-[11px] font-mono text-[#5E7185]">
+                          <p className="text-[11px] font-mono text-[#727D73]">
                             {ev.id} · @{ev.timestampSec}s · {ev.roadUsers.join(' + ')}
                           </p>
                         </div>
@@ -371,7 +371,7 @@ export function SpatialConflictHeatmap({
                               )
                             }
                             aria-label={`Replay ${ev.id}`}
-                            className="p-1.5 rounded bg-[#F28C38] hover:bg-[#D97322] text-white"
+                            className="p-1.5 rounded bg-[#B6F03C] hover:bg-[#A7E22E] text-[#0F3D2E] border border-[#9FD72C]"
                           >
                             <Play className="w-3 h-3" />
                           </button>
