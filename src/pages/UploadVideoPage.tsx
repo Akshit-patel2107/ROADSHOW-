@@ -31,7 +31,11 @@ import type {
   GeminiVideoAnalysis,
   ProcessingJob,
   ProcessingStatus,
+  RoadshadowAiVideoSummary,
   TrackedTrajectory,
+  TrafficIntervalStat,
+  UnusualActivityRecord,
+  VideoCoverageSummary,
   VideoRecord,
 } from '../types/roadshadow';
 
@@ -576,6 +580,10 @@ export function UploadVideoPage() {
           detectionsSummary?: CvDetectionsSummary;
           tracks?: CvTrackRecord[];
           conflicts?: CvConflictRecord[];
+          unusualActivities?: UnusualActivityRecord[];
+          trafficIntervals?: TrafficIntervalStat[];
+          coverage?: VideoCoverageSummary;
+          aiSummary?: RoadshadowAiVideoSummary;
           thresholds?: CvThresholds;
           detections: FrameDetection[];
           trajectories: TrackedTrajectory[];
@@ -659,6 +667,10 @@ export function UploadVideoPage() {
         detectionsSummary: analysisSucceeded ? rp?.detectionsSummary : undefined,
         tracks: analysisSucceeded ? rp?.tracks || [] : [],
         conflicts: analysisSucceeded ? rp?.conflicts || [] : [],
+        unusualActivities: analysisSucceeded ? rp?.unusualActivities || [] : [],
+        trafficIntervals: analysisSucceeded ? rp?.trafficIntervals || [] : [],
+        coverage: analysisSucceeded ? rp?.coverage : undefined,
+        aiSummary: analysisSucceeded ? rp?.aiSummary : undefined,
         thresholds: analysisSucceeded ? rp?.thresholds : undefined,
         detections: analysisSucceeded ? rp?.detections || [] : [],
         trajectories: analysisSucceeded ? rp?.trajectories || [] : [],

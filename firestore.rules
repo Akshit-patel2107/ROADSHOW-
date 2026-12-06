@@ -272,6 +272,8 @@ service cloud.firestore {
 
     function isValidConflictType(val) {
       return val in [
+        'Possible collision',
+        'Suspected accident',
         'Motorcycle versus turning car',
         'Pedestrian versus vehicle',
         'Unsafe merging',
@@ -301,7 +303,7 @@ service cloud.firestore {
         isOptionalString(data, 'detectionMethod', 80) &&
         data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
         data.riskCategory in ['Low', 'Medium', 'High', 'Critical'] &&
-        (!('interactionTier' in data) || data.interactionTier in ['Observed collision candidate', 'Near miss', 'Elevated trajectory conflict', 'Potential conflict']) &&
+        (!('interactionTier' in data) || data.interactionTier in ['Possible collision', 'Suspected accident', 'Collision-like interaction', 'Observed collision candidate', 'Near miss', 'Elevated trajectory conflict', 'Potential conflict']) &&
         data.detectionConfidence is number && data.detectionConfidence >= 0 && data.detectionConfidence <= 1 &&
         data.measurementQuality in ['calibrated', 'uncalibrated_pixel', 'partial_occlusion'] &&
         (!('estimatedTtcSec' in data) || data.estimatedTtcSec == null || data.estimatedTtcSec is number) &&

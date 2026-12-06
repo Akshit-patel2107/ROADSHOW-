@@ -545,6 +545,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
           trajectories:
             v.trajectories && v.trajectories.length > 0 ? v.trajectories : saved.trajectories,
           conflicts: v.conflicts && v.conflicts.length > 0 ? v.conflicts : saved.conflicts,
+          unusualActivities:
+            v.unusualActivities && v.unusualActivities.length > 0
+              ? v.unusualActivities
+              : saved.unusualActivities,
+          trafficIntervals:
+            v.trafficIntervals && v.trafficIntervals.length > 0
+              ? v.trafficIntervals
+              : saved.trafficIntervals,
+          coverage: v.coverage ?? saved.coverage,
+          aiSummary: v.aiSummary ?? saved.aiSummary,
           thresholds: v.thresholds ?? saved.thresholds,
         };
       }
@@ -1498,6 +1508,10 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
           detections?: VideoRecord['detections'];
           trajectories?: VideoRecord['trajectories'];
           conflicts?: VideoRecord['conflicts'];
+          unusualActivities?: VideoRecord['unusualActivities'];
+          trafficIntervals?: VideoRecord['trafficIntervals'];
+          coverage?: VideoRecord['coverage'];
+          aiSummary?: VideoRecord['aiSummary'];
           thresholds?: VideoRecord['thresholds'];
         };
         setVideos((prev) =>
@@ -1519,6 +1533,16 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
                       : v.trajectories,
                   conflicts:
                     data.conflicts && data.conflicts.length > 0 ? data.conflicts : v.conflicts,
+                  unusualActivities:
+                    data.unusualActivities && data.unusualActivities.length > 0
+                      ? data.unusualActivities
+                      : v.unusualActivities,
+                  trafficIntervals:
+                    data.trafficIntervals && data.trafficIntervals.length > 0
+                      ? data.trafficIntervals
+                      : v.trafficIntervals,
+                  coverage: data.coverage ?? v.coverage,
+                  aiSummary: data.aiSummary ?? v.aiSummary,
                   thresholds: data.thresholds ?? v.thresholds,
                 }
               : v
@@ -1657,6 +1681,10 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
           detectionsSummary: rp?.detectionsSummary ?? target.detectionsSummary,
           tracks: rp?.tracks ?? target.tracks,
           conflicts: rp?.conflicts ?? target.conflicts,
+          unusualActivities: rp?.unusualActivities ?? target.unusualActivities,
+          trafficIntervals: rp?.trafficIntervals ?? target.trafficIntervals,
+          coverage: rp?.coverage ?? target.coverage,
+          aiSummary: rp?.aiSummary ?? target.aiSummary,
           thresholds: rp?.thresholds ?? target.thresholds,
           detections: rp?.detections ?? target.detections,
           trajectories: rp?.trajectories ?? target.trajectories,

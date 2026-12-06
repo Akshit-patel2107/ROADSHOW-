@@ -16,6 +16,7 @@ export interface SqliteUserRow {
   notify_critical_events: number;
   notify_job_completion: number;
   notify_weekly_summary: number;
+  last_login?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -32,6 +33,13 @@ export interface SqliteBackupRow {
   status: string;
   notes: string | null;
   created_at: string;
+  backup_type?: 'manual' | 'scheduled' | 'pre_restore';
+  provider?: string;
+  file_count?: number;
+  backup_status?: string;
+  last_verified_at?: string | null;
+  cloud_object_key?: string | null;
+  error_message?: string | null;
 }
 
 export function hashPasswordScrypt(password: string): string {
@@ -492,6 +500,58 @@ export class SqliteDatabaseService implements DatabaseProvider {
           .run(1, 'initial_local_first_schema', new Date().toISOString());
       });
     }
+
+    if (!applied.has(2)) {
+      this.runInTransaction(() => {
+        const existingCols = new Set(
+          (this.db.prepare(`PRAGMA table_info(video_analyses)`).all() as Array<{ name?: string }>).map((c) =>
+            String(c.name || '')
+          )
+        );
+        const addCol = (colName: string, ddl: string) => {
+          if (!existingCols.has(colName)) {
+            this.db.exec(`ALTER TABLE video_analyses ADD COLUMN ${colName} ${ddl};`);
+          }
+        };
+        addCol('unusual_activities_json', `TEXT NOT NULL DEFAULT '[]'`);
+        addCol('traffic_intervals_json', `TEXT NOT NULL DEFAULT '[]'`);
+        addCol('coverage_json', 'TEXT');
+        addCol('ai_summary_json', 'TEXT');
+
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(2, 'video_intelligence_summary_columns', new Date().toISOString());
+      });
+    }
+
+    if (!applied.has(3)) {
+      this.runInTransaction(() => {
+        const ensureCol = (table: string, col: string, ddl: string) => {
+          const cols = new Set(
+            (this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name?: string }>).map((c) =>
+              String(c.name || '')
+            )
+          );
+          if (!cols.has(col)) {
+            this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddl};`);
+          }
+        };
+
+        ensureCol('users', 'last_login', 'TEXT');
+        ensureCol('reports', 'report_path', 'TEXT');
+        ensureCol('backups_history', 'backup_type', `TEXT NOT NULL DEFAULT 'manual'`);
+        ensureCol('backups_history', 'provider', `TEXT NOT NULL DEFAULT 'local'`);
+        ensureCol('backups_history', 'file_count', 'INTEGER NOT NULL DEFAULT 1');
+        ensureCol('backups_history', 'backup_status', `TEXT NOT NULL DEFAULT 'Verified'`);
+        ensureCol('backups_history', 'last_verified_at', 'TEXT');
+        ensureCol('backups_history', 'cloud_object_key', 'TEXT');
+        ensureCol('backups_history', 'error_message', 'TEXT');
+
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(3, 'hybrid_storage_and_backup_tracking', new Date().toISOString());
+      });
+    }
   }
 
   public getHealth() {
@@ -586,10 +646,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
         .prepare(
           `INSERT INTO users (
             uid, email, display_name, password_hash, role, auth_provider, email_verified,
-            notify_critical_events, notify_job_completion, notify_weekly_summary, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'local', 1, 1, 1, 0, ?, ?)`
+            notify_critical_events, notify_job_completion, notify_weekly_summary, last_login, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'local', 1, 1, 1, 0, ?, ?, ?)`
         )
-        .run(uid, normalized, input.displayName.trim().slice(0, 120), pwHash, role, now, now);
+        .run(uid, normalized, input.displayName.trim().slice(0, 120), pwHash, role, now, now, now);
     });
 
     const user = this.getUserByUid(uid)!;
@@ -603,8 +663,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
     if (!user || user.auth_provider !== 'local' || !verifyPasswordScrypt(password, user.password_hash)) {
       throw new Error('Invalid email or password.');
     }
+    const now = new Date().toISOString();
+    this.db.prepare('UPDATE users SET last_login = ?, updated_at = ? WHERE uid = ?').run(now, now, user.uid);
     const session = this.createLocalSession(user.uid);
-    return { user, ...session };
+    return { user: this.getUserByUid(user.uid) || user, ...session };
   }
 
   public createLocalSession(uid: string): { token: string; expiresAt: string } {
@@ -651,12 +713,13 @@ export class SqliteDatabaseService implements DatabaseProvider {
     if (existing) {
       this.db
         .prepare(
-          `UPDATE users SET display_name = ?, photo_url = ?, email_verified = ?, updated_at = ? WHERE uid = ?`
+          `UPDATE users SET display_name = ?, photo_url = ?, email_verified = ?, last_login = ?, updated_at = ? WHERE uid = ?`
         )
         .run(
           input.displayName || existing.display_name,
           input.photoUrl ?? existing.photo_url,
           input.emailVerified ? 1 : existing.email_verified,
+          now,
           now,
           input.uid
         );
@@ -672,8 +735,8 @@ export class SqliteDatabaseService implements DatabaseProvider {
       .prepare(
         `INSERT INTO users (
           uid, email, display_name, password_hash, role, auth_provider, email_verified, photo_url,
-          notify_critical_events, notify_job_completion, notify_weekly_summary, created_at, updated_at
-        ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 1, 1, 0, ?, ?)`
+          notify_critical_events, notify_job_completion, notify_weekly_summary, last_login, created_at, updated_at
+        ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 1, 1, 0, ?, ?, ?)`
       )
       .run(
         input.uid,
@@ -683,6 +746,7 @@ export class SqliteDatabaseService implements DatabaseProvider {
         input.authProvider || 'firebase',
         input.emailVerified === false ? 0 : 1,
         input.photoUrl ?? null,
+        now,
         now,
         now
       );
@@ -916,6 +980,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
           tracks: analysis ? safeJsonParse(analysis.tracks_json, []) : [],
           detections: analysis ? safeJsonParse(analysis.detections_json, []) : [],
           trajectories: analysis ? safeJsonParse(analysis.trajectories_json, []) : [],
+          unusualActivities: analysis ? safeJsonParse(analysis.unusual_activities_json, []) : [],
+          trafficIntervals: analysis ? safeJsonParse(analysis.traffic_intervals_json, []) : [],
+          coverage: analysis ? safeJsonParse(analysis.coverage_json, undefined) : undefined,
+          aiSummary: analysis ? safeJsonParse(analysis.ai_summary_json, undefined) : undefined,
           geminiAnalysis: analysis ? safeJsonParse(analysis.gemini_analysis_json, undefined) : undefined,
           createdAt: String(r.created_at),
           updatedAt: String(r.updated_at),
@@ -1367,6 +1435,14 @@ export class SqliteDatabaseService implements DatabaseProvider {
     return byUrl || null;
   }
 
+  public getVideoByPosterFileName(posterFileName: string): Record<string, unknown> | null {
+    const clean = path.basename(posterFileName);
+    const byUrl = this.db
+      .prepare('SELECT * FROM videos WHERE poster_url LIKE ? OR poster_path LIKE ? LIMIT 1')
+      .get(`%${clean}%`, `%${clean}%`) as Record<string, unknown> | undefined;
+    return byUrl || null;
+  }
+
   public upsertVideoRecord(v: {
     id: string;
     projectId: string;
@@ -1522,6 +1598,59 @@ export class SqliteDatabaseService implements DatabaseProvider {
   }
 
   /** Deletes video database record and returns disk paths so caller can remove approved files after user confirmation. */
+  public listAllVideosForReconciliation(): Array<{
+    id: string;
+    owner_id: string;
+    file_name: string;
+    stored_filename: string | null;
+    storage_path: string | null;
+    annotated_video_path: string | null;
+    poster_path: string | null;
+    poster_url: string | null;
+    status: string;
+    is_demonstration: number;
+  }> {
+    return this.db
+      .prepare(
+        `SELECT id, owner_id, file_name, stored_filename, storage_path, annotated_video_path, poster_path, poster_url, status, is_demonstration
+         FROM videos WHERE is_demonstration = 0`
+      )
+      .all() as Array<{
+      id: string;
+      owner_id: string;
+      file_name: string;
+      stored_filename: string | null;
+      storage_path: string | null;
+      annotated_video_path: string | null;
+      poster_path: string | null;
+      poster_url: string | null;
+      status: string;
+      is_demonstration: number;
+    }>;
+  }
+
+  public updateVideoMediaRecovery(
+    videoId: string,
+    updates: { posterPath?: string | null; posterUrl?: string | null; errorMessage?: string | null }
+  ) {
+    this.db
+      .prepare(
+        `UPDATE videos SET
+          poster_path = COALESCE(?, poster_path),
+          poster_url = COALESCE(?, poster_url),
+          error_message = ?,
+          updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        updates.posterPath ?? null,
+        updates.posterUrl ?? null,
+        updates.errorMessage ?? null,
+        new Date().toISOString(),
+        videoId
+      );
+  }
+
   public deleteVideoAndMetadata(
     videoId: string,
     callerUid: string,
@@ -1700,6 +1829,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
     tracks: unknown[];
     detections: unknown[];
     trajectories: unknown[];
+    unusualActivities?: unknown[];
+    trafficIntervals?: unknown[];
+    coverage?: unknown;
+    aiSummary?: unknown;
     geminiAnalysis?: unknown;
     events: Array<Record<string, unknown>>;
   }) {
@@ -1710,8 +1843,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
           `INSERT INTO video_analyses (
             video_id, job_id, project_id, owner_id, model_version, engine_mode,
             calibration_json, cv_config_json, thresholds_json, detections_summary_json,
-            tracks_json, detections_json, trajectories_json, gemini_analysis_json, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            tracks_json, detections_json, trajectories_json,
+            unusual_activities_json, traffic_intervals_json, coverage_json, ai_summary_json,
+            gemini_analysis_json, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(video_id) DO UPDATE SET
             job_id=excluded.job_id,
             model_version=excluded.model_version,
@@ -1723,6 +1858,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
             tracks_json=excluded.tracks_json,
             detections_json=excluded.detections_json,
             trajectories_json=excluded.trajectories_json,
+            unusual_activities_json=excluded.unusual_activities_json,
+            traffic_intervals_json=excluded.traffic_intervals_json,
+            coverage_json=excluded.coverage_json,
+            ai_summary_json=excluded.ai_summary_json,
             gemini_analysis_json=excluded.gemini_analysis_json,
             updated_at=excluded.updated_at`
         )
@@ -1740,6 +1879,10 @@ export class SqliteDatabaseService implements DatabaseProvider {
           JSON.stringify(input.tracks || []),
           JSON.stringify(input.detections || []),
           JSON.stringify(input.trajectories || []),
+          JSON.stringify(input.unusualActivities || []),
+          JSON.stringify(input.trafficIntervals || []),
+          input.coverage ? JSON.stringify(input.coverage) : null,
+          input.aiSummary ? JSON.stringify(input.aiSummary) : null,
           input.geminiAnalysis ? JSON.stringify(input.geminiAnalysis) : null,
           now
         );
@@ -1880,19 +2023,21 @@ export class SqliteDatabaseService implements DatabaseProvider {
   }) {
     const now = new Date().toISOString();
     const created = r.createdAt || now;
+    const primaryReportPath = r.pdfPath ?? r.csvPath ?? r.jsonPath ?? null;
     this.db
       .prepare(
         `INSERT INTO reports (
           id, project_id, owner_id, video_id, title, report_type, date_range_start, date_range_end,
           summary, ai_executive_summary, metrics_snapshot_json, included_location_ids_json,
-          pdf_path, csv_path, json_path, created_by_name, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          pdf_path, csv_path, json_path, report_path, created_by_name, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           summary=excluded.summary,
           ai_executive_summary=excluded.ai_executive_summary,
           pdf_path=COALESCE(excluded.pdf_path, reports.pdf_path),
           csv_path=COALESCE(excluded.csv_path, reports.csv_path),
           json_path=COALESCE(excluded.json_path, reports.json_path),
+          report_path=COALESCE(excluded.report_path, reports.report_path),
           updated_at=excluded.updated_at`
       )
       .run(
@@ -1911,6 +2056,7 @@ export class SqliteDatabaseService implements DatabaseProvider {
         r.pdfPath ?? null,
         r.csvPath ?? null,
         r.jsonPath ?? null,
+        primaryReportPath,
         r.createdByName,
         created,
         now
@@ -1927,8 +2073,8 @@ export class SqliteDatabaseService implements DatabaseProvider {
   public updateReportArtifactPath(reportId: string, format: 'pdf' | 'csv' | 'json', fullPath: string) {
     const col = format === 'pdf' ? 'pdf_path' : format === 'csv' ? 'csv_path' : 'json_path';
     this.db
-      .prepare(`UPDATE reports SET ${col} = ?, updated_at = ? WHERE id = ?`)
-      .run(fullPath, new Date().toISOString(), reportId);
+      .prepare(`UPDATE reports SET ${col} = ?, report_path = COALESCE(?, report_path), updated_at = ? WHERE id = ?`)
+      .run(fullPath, fullPath, new Date().toISOString(), reportId);
   }
 
   public deleteReport(reportId: string, callerUid: string, isAdmin: boolean): boolean {
@@ -2109,8 +2255,11 @@ export class SqliteDatabaseService implements DatabaseProvider {
   public insertBackupHistory(b: SqliteBackupRow) {
     this.db
       .prepare(
-        `INSERT INTO backups_history (id, owner_id, backup_dir, db_sha256, total_bytes, includes_reports, includes_evidence, verified, status, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO backups_history (
+          id, owner_id, backup_dir, db_sha256, total_bytes, includes_reports, includes_evidence,
+          verified, status, notes, backup_type, provider, file_count, backup_status,
+          last_verified_at, cloud_object_key, error_message, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         b.id,
@@ -2123,8 +2272,37 @@ export class SqliteDatabaseService implements DatabaseProvider {
         b.verified,
         b.status,
         b.notes,
+        b.backup_type ?? 'manual',
+        b.provider ?? 'local',
+        b.file_count ?? 1,
+        b.backup_status ?? b.status,
+        b.last_verified_at ?? (b.verified ? b.created_at : null),
+        b.cloud_object_key ?? null,
+        b.error_message ?? null,
         b.created_at
       );
+  }
+
+  public updateBackupVerification(
+    id: string,
+    verified: boolean,
+    status: string,
+    errorMessage?: string | null,
+    cloudObjectKey?: string | null
+  ) {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `UPDATE backups_history SET
+          verified = ?,
+          status = ?,
+          backup_status = ?,
+          last_verified_at = ?,
+          error_message = ?,
+          cloud_object_key = COALESCE(?, cloud_object_key)
+         WHERE id = ?`
+      )
+      .run(verified ? 1 : 0, status, status, now, errorMessage ?? null, cloudObjectKey ?? null, id);
   }
 
   public listBackupsHistory(): SqliteBackupRow[] {

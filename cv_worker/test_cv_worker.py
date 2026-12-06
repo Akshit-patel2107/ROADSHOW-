@@ -11,7 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402,F401 - ensures YOLO_CONFIG_DIR is set locally before ultralytics import
 from calibration import build_calibrator
-from conflict_analyzer import analyze_conflicts
+from conflict_analyzer import (
+    analyze_conflicts,
+    build_traffic_intervals,
+    detect_unusual_activities,
+)
 from schemas import CalibrationConfig, CalibrationPointPair
 from tracker import TrackedObservation
 from trajectory import build_enriched_trajectories
@@ -105,6 +109,28 @@ class CvWorkerTests(unittest.TestCase):
         self.assertGreater(c.ttc or 0.0, 0.0)
         self.assertIn(c.severity, ("high", "critical", "moderate", "low"))
 
+    def test_unusual_activities_and_long_duration_intervals_without_double_count(self) -> None:
+        cal = build_calibrator(None, 1280, 720)
+        # 3 eastbound cars establish dominant flow; 1 car drives westbound (counter-flow); 1 stationary car in mid lane
+        tracks = {
+            "TRK-0001": [_make_obs(i, i * 0.5, "TRK-0001", "car", 200 + i * 35, 360) for i in range(12)],
+            "TRK-0002": [_make_obs(i, i * 0.5, "TRK-0002", "car", 220 + i * 35, 420) for i in range(12)],
+            "TRK-0003": [_make_obs(i, i * 0.5, "TRK-0003", "car", 240 + i * 35, 480) for i in range(12)],
+            "TRK-0004": [_make_obs(i, i * 0.5, "TRK-0004", "car", 900 - i * 35, 360) for i in range(12)],
+            "TRK-0005": [_make_obs(i, i * 0.5, "TRK-0005", "truck", 600, 500) for i in range(12)],
+        }
+        enriched = build_enriched_trajectories(tracks, 1280, 720, cal)
+        unusual = detect_unusual_activities(enriched, 1280, 720, 4000.0)
+        cats = [u.activity_type for u in unusual]
+        self.assertIn("Unusual activity detected", cats)
+        self.assertIn("Suspected obstruction", cats)
+        for u in unusual:
+            self.assertTrue(u.requires_human_review)
+            self.assertNotIn("criminal", u.description.lower())
+
+        intervals = build_traffic_intervals(enriched, [], unusual, 7200.0)
+        self.assertEqual(len(intervals), 2)  # Hourly aggregation for 2h video
+        self.assertEqual(intervals[0].active_vehicles, 5)  # Deduplicated per track ID
 
 if __name__ == "__main__":
     unittest.main()

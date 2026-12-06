@@ -44,6 +44,8 @@ export interface CandidateConflict {
   abruptDecelerationDetected: boolean;
   evasiveManeuverDetected: boolean;
   wrongDirectionDetected: boolean;
+  interaction_tier?: string;
+  duration_sec?: number;
 }
 
 export function computeAngleBetweenVectorsDeg(
@@ -440,7 +442,13 @@ export function runDevelopmentFallbackCvAdapter(params: {
       originalConflictType: c.conflictType,
       riskScore: scored.riskScore,
       riskCategory: scored.riskCategory,
-      interactionTier: scored.interactionTier,
+      interactionTier:
+        c.interaction_tier === 'Possible collision' ||
+        c.interaction_tier === 'Suspected accident' ||
+        c.interaction_tier === 'Collision-like interaction'
+          ? c.interaction_tier
+          : scored.interactionTier,
+      durationSec: finiteOrNull(c.duration_sec, 2) ?? 1.0,
       detectionConfidence: scored.detectionConfidence,
       measurementQuality: 'uncalibrated_pixel',
       estimatedTtcSec: c.estimatedTtcSec,
@@ -498,6 +506,8 @@ function normalizeRoadUserClass(raw: string): DetectedObjectClass {
 
 function normalizeConflictTypeLabel(raw: string | undefined): ConflictType {
   switch (raw) {
+    case 'Possible collision':
+    case 'Suspected accident':
     case 'Motorcycle versus turning car':
     case 'Pedestrian versus vehicle':
     case 'Unsafe merging':
@@ -615,7 +625,13 @@ export function mapCvConflictsToConflictEvents(params: {
       detectionMethod: c.method || 'yolov8_bytetrack_ttc_pet',
       riskScore: scored.riskScore,
       riskCategory: scored.riskCategory,
-      interactionTier: scored.interactionTier,
+      interactionTier:
+        c.interaction_tier === 'Possible collision' ||
+        c.interaction_tier === 'Suspected accident' ||
+        c.interaction_tier === 'Collision-like interaction'
+          ? c.interaction_tier
+          : scored.interactionTier,
+      durationSec: finiteOrNull(c.duration_sec, 2) ?? 1.0,
       detectionConfidence: scored.detectionConfidence,
       measurementQuality,
       estimatedTtcSec: ttc,

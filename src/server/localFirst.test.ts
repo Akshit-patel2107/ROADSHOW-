@@ -6,6 +6,7 @@ import path from 'node:path';
 import { LocalFilesystemStorageProvider, resolveConfinedPath } from './localStorageManager';
 import { SqliteDatabaseService } from './sqliteDb';
 import { BackupManager } from './backupManager';
+import { LocalBackupProvider, S3CompatibleBackupProvider } from './backupProvider';
 import { TunnelManager } from './tunnelManager';
 
 test('LocalFilesystemStorageProvider creates ROADSHADOW_DATA layout, blocks traversal, and prevents overwrites', async () => {
@@ -19,10 +20,15 @@ test('LocalFilesystemStorageProvider creates ROADSHADOW_DATA layout, blocks trav
     assert.ok(fs.existsSync(dirs.videosOriginals));
     assert.ok(fs.existsSync(dirs.videosTemporary));
     assert.ok(fs.existsSync(dirs.videosProcessed));
+    assert.ok(fs.existsSync(dirs.videosThumbnails));
+    assert.ok(fs.existsSync(dirs.videosIncidentClips));
     assert.ok(fs.existsSync(dirs.videosArchived));
     assert.ok(fs.existsSync(dirs.reportsPdf));
     assert.ok(fs.existsSync(dirs.reportsCsv));
     assert.ok(fs.existsSync(dirs.reportsJson));
+    assert.ok(fs.existsSync(dirs.backupsDatabase));
+    assert.ok(fs.existsSync(dirs.backupsMetadata));
+    assert.ok(fs.existsSync(dirs.backupsReports));
     assert.ok(fs.existsSync(dirs.evidenceScreenshots));
     assert.ok(fs.existsSync(dirs.evidenceClips));
     assert.ok(fs.existsSync(dirs.database));
@@ -179,10 +185,46 @@ test('SQLite DB enforces FKs, recovers interrupted jobs, deduplicates retries, a
     assert.ok(db.getVideoById('vid_test_1'));
     assert.ok(fs.existsSync(path.join(dirs.videosOriginals, 'vid_test_1_junction.mp4')));
 
-    // Restore brings analysis & event back!
+    // Restore brings analysis & event back + reconciles disk files!
     const restored = await backups.restoreBackup(bkp.id, reg.user.uid);
     assert.equal(restored.restored, true);
+    assert.equal(restored.reconciliation.originalsPresent, 1);
+    assert.equal(restored.reconciliation.originalsMissing, 0);
     assert.equal(db.getWorkspaceSnapshot(reg.user.uid, true).conflictEvents.length, 1);
+
+    // Simulate missing original file on disk -> reconcile flags missingOriginal honestly without deleting DB row
+    await fs.promises.unlink(path.join(dirs.videosOriginals, 'vid_test_1_junction.mp4'));
+    const recMissing = await backups.reconcileLibraryWithDisk(null);
+    assert.equal(recMissing.originalsMissing, 1);
+    assert.equal(recMissing.missingFiles[0]?.videoId, 'vid_test_1');
+
+    // LocalBackupProvider lists backups & refuses to delete the last remaining valid backup
+    const localProv = new LocalBackupProvider(dirs.backups);
+    const listed = await localProv.listBackups();
+    assert.ok(listed.length >= 1);
+    if (listed.length === 1) {
+      await assert.rejects(() => localProv.deleteBackup(listed[0].objectKey), /latest remaining valid backup/);
+    }
+
+    // S3CompatibleBackupProvider defaults off and safely refuses unconfigured/offline uploads without touching local files
+    const s3Off = new S3CompatibleBackupProvider({
+      enabled: false,
+      provider: '',
+      bucket: '',
+      region: 'us-east-1',
+      prefix: 'roadshadow/',
+      endpoint: '',
+      accessKey: '',
+      secretKey: '',
+      includeOriginals: false,
+    });
+    assert.equal(s3Off.isConfigured(), false);
+    const s3Verify = await s3Off.verify('bkp_x/roadshadow.db', 'abc');
+    assert.equal(s3Verify.valid, false);
+
+    // Users table records last_login cleanly after local login
+    const loggedIn = db.loginLocalUser('eng@roadshadow.local', 'StrongPassword123');
+    assert.ok(Boolean(loggedIn.user.last_login));
 
     // TunnelManager cleanly reports binary status without crashing
     const tm = new TunnelManager(3000);

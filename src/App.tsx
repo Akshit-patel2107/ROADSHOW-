@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { UploadVideoPage } from './pages/UploadVideoPage';
+import { VideoLibraryPage } from './pages/VideoLibraryPage';
 import { VideoAnalysisPage } from './pages/VideoAnalysisPage';
 import { LiveAnalysisPage } from './pages/LiveAnalysisPage';
 import { ConflictEventsPage } from './pages/ConflictEventsPage';
@@ -153,6 +154,7 @@ function RoadshadowAppContent() {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/upload" element={<UploadVideoPage />} />
+          <Route path="/videos" element={<VideoLibraryPage />} />
           <Route path="/video-analysis" element={<VideoAnalysisPage />} />
           <Route path="/video-analysis/:videoId" element={<VideoAnalysisPage />} />
           <Route path="/live-analysis" element={<LiveAnalysisPage />} />

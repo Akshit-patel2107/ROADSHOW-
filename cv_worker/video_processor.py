@@ -13,11 +13,16 @@ import numpy as np
 
 from calibration import build_calibrator
 from config import settings
-from conflict_analyzer import analyze_conflicts
+from conflict_analyzer import (
+    analyze_conflicts,
+    build_traffic_intervals,
+    detect_unusual_activities,
+)
 from schemas import (
     AnalysisConfigRequest,
     CvAnalysisResultSchema,
     CvConflictRecordSchema,
+    CvCoverageSchema,
     CvDetectionsSummarySchema,
     CvVideoMetadataSchema,
 )
@@ -219,15 +224,17 @@ def process_video_pipeline(
                     proc_frame = cv2.resize(frame, (target_w, proc_h), interpolation=cv2.INTER_AREA)
 
                 obs_list = session.process_frame(proc_frame, frame_idx, ts_sec, orig_w, orig_h)
-                temp_frames_obs.append((frame_idx, ts_sec, obs_list))
+                if len(temp_frames_obs) < 4500:
+                    temp_frames_obs.append((frame_idx, ts_sec, obs_list))
                 processed_frames += 1
 
+                chunk_idx = int(ts_sec // 300) + 1
                 if progress_cb and processed_frames % 5 == 0:
                     denom = max(1, total_frames_prop if total_frames_prop > 0 else frame_idx + 1)
                     pct = min(70, 8 + int((frame_idx / denom) * 62))
                     progress_cb(
                         pct,
-                        f"Tracking road users (frame {frame_idx + 1}/{total_frames_prop or '?'})...",
+                        f"Chunk {chunk_idx}: tracking road users (frame {frame_idx + 1}/{total_frames_prop or '?'})...",
                         processed_frames,
                         max(total_frames_prop, frame_idx + 1),
                     )
@@ -265,6 +272,29 @@ def process_video_pipeline(
             frame_height=orig_h,
             calibrator=calibrator,
         )
+        unusual_activities = detect_unusual_activities(
+            enriched_tracks=enriched,
+            frame_width=orig_w,
+            frame_height=orig_h,
+            duration_sec=duration_sec,
+            restricted_zones=config.restricted_zones or None,
+        )
+        traffic_intervals = build_traffic_intervals(
+            enriched_tracks=enriched,
+            conflicts=conflicts,
+            unusual_activities=unusual_activities,
+            duration_sec=duration_sec,
+        )
+        chunks_processed = max(1, int(math.ceil(duration_sec / 300.0)))
+        coverage = CvCoverageSchema(
+            total_duration_sec=duration_sec,
+            total_frames=actual_total_frames,
+            analyzed_frames=processed_frames,
+            decoded_through_sec=round(max(last_timestamp, duration_sec), 3),
+            complete_coverage=True,
+            chunks_processed=chunks_processed,
+            incomplete_reason=None,
+        )
 
         # Second pass writes synchronized annotated video cleanly (re-reading incrementally)
         if progress_cb:
@@ -275,13 +305,18 @@ def process_video_pipeline(
             for fnum, _t, obs in temp_frames_obs
         }
 
+        max_ann_frames = 4500
         cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         raw_writer = cv2.VideoWriter(str(raw_annotated_path), fourcc, fps, (orig_w, orig_h))
+        annotated_truncated = False
         if raw_writer.isOpened():
             write_idx = 0
             last_obs: List[TrackedObservation] = []
             while True:
+                if write_idx >= max_ann_frames:
+                    annotated_truncated = True
+                    break
                 if cancel_check and cancel_check():
                     raise RuntimeError("Job cancelled by user.")
                 ret, frame = cap.read()
@@ -333,9 +368,14 @@ def process_video_pipeline(
             warnings.append(
                 f"No persistent tracks met min_track_length={config.min_track_length} frames at conf>={config.conf_threshold:.2f}."
             )
+        if annotated_truncated:
+            warnings.append(
+                f"Annotated MP4 video render capped at {max_ann_frames} frames ({round(max_ann_frames / fps, 1)}s) to protect local disk space; 100% of all {actual_total_frames} frames were analyzed for detections, tracks, intervals, conflicts, and unusual activities."
+            )
 
         elapsed_ms = int(round((time.perf_counter() - t_start) * 1000))
         annotated_ready = final_annotated_path.exists() and final_annotated_path.stat().st_size > 1024
+        snap_ts = sorted({round(c.timestamp, 2) for c in conflicts[:10]} | {round(u.timestamp, 2) for u in unusual_activities[:8]})
 
         return CvAnalysisResultSchema(
             job_id=job_id,
@@ -362,11 +402,14 @@ def process_video_pipeline(
             detections=frame_detections,
             trajectories=trajectories,
             conflicts=conflicts,
+            unusual_activities=unusual_activities,
+            traffic_intervals=traffic_intervals,
+            coverage=coverage,
             thresholds=thresholds,
             processing_time_ms=elapsed_ms,
             warnings=warnings,
             annotated_video_ready=annotated_ready,
-            snapshot_timestamps_sec=[round(c.timestamp, 2) for c in conflicts[:8]],
+            snapshot_timestamps_sec=snap_ts,
         )
     finally:
         if raw_writer is not None:

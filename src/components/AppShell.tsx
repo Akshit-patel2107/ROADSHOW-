@@ -7,6 +7,7 @@ import {
   Bell,
   Camera,
   FileText,
+  Film,
   Fingerprint,
   FlaskConical,
   FolderKanban,
@@ -58,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Ingest & Network',
     items: [
       { to: '/upload', label: 'Upload Video', icon: Upload },
+      { to: '/videos', label: 'Video Library', icon: Film },
       { to: '/projects', label: 'Projects', icon: FolderKanban },
       { to: '/risk-map', label: 'Geo Risk Map', icon: MapIcon },
       { to: '/analytics', label: 'Analytics & Consultant', icon: BarChart3 },

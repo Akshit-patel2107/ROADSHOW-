@@ -10,6 +10,8 @@ export interface StorageDirs {
   videosOriginals: string;
   videosTemporary: string;
   videosProcessed: string;
+  videosThumbnails: string;
+  videosIncidentClips: string;
   videosArchived: string;
   reportsPdf: string;
   reportsCsv: string;
@@ -19,6 +21,9 @@ export interface StorageDirs {
   database: string;
   logs: string;
   backups: string;
+  backupsDatabase: string;
+  backupsMetadata: string;
+  backupsReports: string;
   exports: string;
 }
 
@@ -136,6 +141,8 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
       videosOriginals: path.join(r, 'videos', 'originals'),
       videosTemporary: path.join(r, 'videos', 'temporary'),
       videosProcessed: path.join(r, 'videos', 'processed'),
+      videosThumbnails: path.join(r, 'videos', 'thumbnails'),
+      videosIncidentClips: path.join(r, 'videos', 'incident_clips'),
       videosArchived: path.join(r, 'videos', 'archived'),
       reportsPdf: path.join(r, 'reports', 'pdf'),
       reportsCsv: path.join(r, 'reports', 'csv'),
@@ -145,6 +152,9 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
       database: path.join(r, 'database'),
       logs: path.join(r, 'logs'),
       backups: path.join(r, 'backups'),
+      backupsDatabase: path.join(r, 'backups', 'database'),
+      backupsMetadata: path.join(r, 'backups', 'metadata'),
+      backupsReports: path.join(r, 'backups', 'reports'),
       exports: path.join(r, 'exports'),
     };
   }
@@ -200,10 +210,14 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
     const usedDiskBytes = Math.max(0, totalDiskBytes - availableDiskBytes);
     const diskUsagePercent =
       totalDiskBytes > 0 ? Number(((usedDiskBytes / totalDiskBytes) * 100).toFixed(2)) : 0;
+    const freePercent =
+      totalDiskBytes > 0 ? Number(Math.max(0, 100 - diskUsagePercent).toFixed(2)) : 100;
 
     const [
       originalsBytes,
       processedBytes,
+      thumbnailsBytes,
+      videosIncidentClipsBytes,
       temporaryBytes,
       archivedBytes,
       pdfBytes,
@@ -218,6 +232,8 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
     ] = await Promise.all([
       sumDirectoryBytes(dirs.videosOriginals),
       sumDirectoryBytes(dirs.videosProcessed),
+      sumDirectoryBytes(dirs.videosThumbnails),
+      sumDirectoryBytes(dirs.videosIncidentClips),
       sumDirectoryBytes(dirs.videosTemporary),
       sumDirectoryBytes(dirs.videosArchived),
       sumDirectoryBytes(dirs.reportsPdf),
@@ -232,7 +248,8 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
     ]);
 
     const reportsBytes = pdfBytes + csvBytes + jsonBytes;
-    const evidenceBytes = evidenceScreenshotsBytes + evidenceClipsBytes;
+    const incidentClipsBytes = videosIncidentClipsBytes + evidenceClipsBytes;
+    const evidenceBytes = evidenceScreenshotsBytes + thumbnailsBytes + incidentClipsBytes;
     const roadshadowTotalBytes =
       originalsBytes +
       processedBytes +
@@ -247,12 +264,12 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
 
     let warningLevel: 'ok' | 'warning' | 'critical' = 'ok';
     let warningMessage: string | null = null;
-    if (diskUsagePercent >= 90) {
+    if (diskUsagePercent >= 90 || freePercent < 10) {
       warningLevel = 'critical';
-      warningMessage = `Critical disk usage (${diskUsagePercent}% full). Clear temporary files, exports, or switch ROADSHADOW_DATA to another drive.`;
-    } else if (diskUsagePercent >= 80) {
+      warningMessage = `Critical disk space: only ${freePercent}% free (${diskUsagePercent}% used). Clear temporary files or move ROADSHADOW_DATA to another drive.`;
+    } else if (diskUsagePercent >= 80 || freePercent < 20) {
       warningLevel = 'warning';
-      warningMessage = `High disk usage (${diskUsagePercent}% full). Consider archiving older footage or cleaning temporary files.`;
+      warningMessage = `Low disk space warning: below 20% free (${freePercent}% free, ${diskUsagePercent}% used). Consider archiving old footage or cleaning temporary files.`;
     }
 
     return {
@@ -263,9 +280,12 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
       availableDiskBytes,
       usedDiskBytes,
       diskUsagePercent,
+      freePercent,
       roadshadowTotalBytes,
       originalsBytes,
       processedBytes,
+      thumbnailsBytes,
+      incidentClipsBytes,
       temporaryBytes,
       archivedBytes,
       reportsBytes,
@@ -436,6 +456,8 @@ export class LocalFilesystemStorageProvider implements StorageProvider, ReportSt
 
   public resolveScreenshotOrThumbnail(fileName: string): string | null {
     const dirs = this.getDirs();
+    const thumbCandidate = resolveConfinedPath(dirs.videosThumbnails, fileName);
+    if (thumbCandidate && fs.existsSync(thumbCandidate)) return thumbCandidate;
     const candidate = resolveConfinedPath(dirs.evidenceScreenshots, fileName);
     if (candidate && fs.existsSync(candidate)) return candidate;
     const legacy = resolveConfinedPath(path.join(this.legacyUploadsDir, 'thumbnails'), fileName);

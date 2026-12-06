@@ -3,6 +3,8 @@ export type UserRole = 'ADMINISTRATOR' | 'ANALYST' | 'VIEWER';
 export type RiskCategory = 'Low' | 'Medium' | 'High' | 'Critical';
 
 export type ConflictType =
+  | 'Possible collision'
+  | 'Suspected accident'
   | 'Motorcycle versus turning car'
   | 'Pedestrian versus vehicle'
   | 'Unsafe merging'
@@ -256,7 +258,131 @@ export interface CvConflictRecord {
   method: string;
   measurement_mode?: 'calibrated' | 'uncalibrated_pixel';
   movement_direction?: string;
+  interaction_tier?: string;
+  duration_sec?: number;
   evidence?: CvConflictEvidence;
+}
+
+export interface UnusualActivityRecord {
+  id: string;
+  activity_type:
+    | 'Unusual activity detected'
+    | 'Possible restricted-zone entry'
+    | 'Suspected obstruction'
+    | 'Requires human review';
+  category_label: string;
+  timestamp: number;
+  duration_sec: number;
+  frame_number: number;
+  severity: 'low' | 'moderate' | 'high' | 'critical';
+  confidence: number;
+  track_ids: string[];
+  object_classes: string[];
+  location_xy?: [number, number] | null;
+  location_xy_norm?: [number, number] | null;
+  description: string;
+  evidence_screenshot_url?: string;
+  requires_human_review: boolean;
+}
+
+export interface TrafficIntervalStat {
+  interval_start_sec: number;
+  interval_end_sec: number;
+  label: string;
+  active_vehicles: number;
+  active_pedestrians: number;
+  by_class: Record<string, number>;
+  density_level: 'low' | 'moderate' | 'high';
+  dominant_flow: string;
+  event_count: number;
+}
+
+export interface VideoCoverageSummary {
+  total_duration_sec: number;
+  total_frames: number;
+  analyzed_frames: number;
+  decoded_through_sec: number;
+  complete_coverage: boolean;
+  chunks_processed: number;
+  incomplete_reason?: string | null;
+}
+
+export interface RoadshadowAiVideoSummary {
+  generatedAt: string;
+  generatorMode: 'local_deterministic_cv' | 'local_cv_plus_gemini';
+  coverageComplete: boolean;
+  coverageNote: string;
+  executiveSummary: string;
+  videoOverview: {
+    fileName: string;
+    durationSec: number;
+    resolution: string;
+    fps: number;
+    cameraIdentifier: string;
+    analysisStartedAt: string;
+    analysisCompletedAt: string;
+    totalTrackedVehicles: number;
+    totalPedestrians: number;
+    totalDetectedEvents: number;
+  };
+  majorIncidents: Array<{
+    id: string;
+    category: string;
+    timestampSec: number;
+    timestampLabel: string;
+    durationSec: number;
+    severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+    confidenceScore: number;
+    objectsInvolved: string[];
+    trackIds: string[];
+    description: string;
+    evidenceImageUrl?: string;
+    ttcSec: number | null;
+    petSec: number | null;
+    minSeparationText: string;
+    verificationStatus: string;
+  }>;
+  chronologicalTimeline: Array<{
+    id: string;
+    timestampSec: number;
+    endTimestampSec?: number;
+    timestampLabel: string;
+    kind: 'normal_traffic' | 'conflict_incident' | 'unusual_activity' | 'hourly_summary';
+    severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+    title: string;
+    description: string;
+    evidenceImageUrl?: string;
+  }>;
+  safetyAnalysis: {
+    mostConcerningEventId: string | null;
+    mostConcerningTitle: string;
+    whyFlagged: string;
+    roadUsersInvolved: string[];
+    collisionRiskIndicatorsAvailable: boolean;
+    supportingEvidence: string[];
+    humanVerificationRequired: boolean;
+  };
+  unusualActivityReport: UnusualActivityRecord[];
+  trafficStatistics: {
+    cars: number;
+    motorcycles: number;
+    buses: number;
+    trucks: number;
+    bicycles: number;
+    pedestrians: number;
+    otherVehicles: number;
+    totalTrackedObjects: number;
+    totalFlaggedEvents: number;
+    totalUnusualActivities: number;
+    intervals: TrafficIntervalStat[];
+    hourlySummaries: TrafficIntervalStat[];
+  };
+  recommendations: Array<{
+    title: string;
+    rationale: string;
+    isAutomatedRecommendation: true;
+    requiresEngineeringReview: true;
+  }>;
 }
 
 export interface CalibrationPointPair {
@@ -385,6 +511,10 @@ export interface VideoAnalysisRecord {
   detections: FrameDetection[];
   trajectories: TrackedTrajectory[];
   conflicts: CvConflictRecord[];
+  unusualActivities?: UnusualActivityRecord[];
+  trafficIntervals?: TrafficIntervalStat[];
+  coverage?: VideoCoverageSummary;
+  aiSummary?: RoadshadowAiVideoSummary;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
@@ -428,6 +558,10 @@ export interface VideoRecord {
   detectionsSummary?: CvDetectionsSummary;
   tracks?: CvTrackRecord[];
   conflicts?: CvConflictRecord[];
+  unusualActivities?: UnusualActivityRecord[];
+  trafficIntervals?: TrafficIntervalStat[];
+  coverage?: VideoCoverageSummary;
+  aiSummary?: RoadshadowAiVideoSummary;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
@@ -492,10 +626,14 @@ export interface ConflictEvent {
   estimatedPetSec?: number | null;
   evasiveManeuverDetected?: boolean;
   interactionTier?:
+    | 'Possible collision'
+    | 'Suspected accident'
+    | 'Collision-like interaction'
     | 'Observed collision candidate'
     | 'Near miss'
     | 'Elevated trajectory conflict'
     | 'Potential conflict';
+  durationSec?: number;
   estimatedMinSeparationPx: number | null;
   estimatedMinSeparationMeters?: number | null;
   relativeSpeedPxPerSec: number | null;

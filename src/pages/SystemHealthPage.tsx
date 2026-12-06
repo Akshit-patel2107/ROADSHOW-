@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Cloud,
   Cpu,
   Database,
   FolderCog,
@@ -15,6 +16,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
@@ -29,9 +31,12 @@ interface StorageTelemetry {
   availableDiskBytes: number;
   usedDiskBytes: number;
   diskUsagePercent: number;
+  freePercent?: number;
   roadshadowTotalBytes: number;
   originalsBytes: number;
   processedBytes: number;
+  thumbnailsBytes?: number;
+  incidentClipsBytes?: number;
   temporaryBytes: number;
   archivedBytes: number;
   reportsBytes: number;
@@ -55,6 +60,43 @@ interface BackupRecord {
   status: string;
   notes: string | null;
   created_at: string;
+  backup_type?: string;
+  provider?: string;
+  file_count?: number;
+  backup_status?: string;
+  last_verified_at?: string | null;
+  error_message?: string | null;
+}
+
+interface CloudBackupStatus {
+  enabled: boolean;
+  configured: boolean;
+  provider: string | null;
+  bucket: string | null;
+  region: string | null;
+  prefix: string;
+  endpointConfigured: boolean;
+  includeOriginals: boolean;
+  lastCloudBackupAt: string | null;
+  lastCloudStatus: string | null;
+  lastCloudError: string | null;
+  backedUpRecordCount: number;
+}
+
+interface LibraryReconciliationSummary {
+  checkedAt: string;
+  totalVideos: number;
+  originalsPresent: number;
+  originalsMissing: number;
+  processedPresent: number;
+  processedMissing: number;
+  thumbnailsRebuilt: number;
+  missingFiles: Array<{
+    videoId: string;
+    fileName: string;
+    missingOriginal: boolean;
+    missingProcessed: boolean;
+  }>;
 }
 
 interface SystemHealthResponse {
@@ -111,7 +153,17 @@ interface SystemHealthResponse {
     history: BackupRecord[];
     lastBackup: BackupRecord | null;
     autoBackupEnabled: boolean;
+    progress?: {
+      inProgress: boolean;
+      backupId: string | null;
+      progress: number;
+      stage: string;
+      lastError: string | null;
+    };
   };
+  cloudBackup?: CloudBackupStatus;
+  reconciliation?: LibraryReconciliationSummary;
+  userVideoCount?: number;
   artifacts: {
     processedFiles: string[];
     tempFilesCount: number;
@@ -153,6 +205,7 @@ export function SystemHealthPage() {
   const [savingDevice, setSavingDevice] = useState(false);
   const [backupEvidence, setBackupEvidence] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [reconcileBusy, setReconcileBusy] = useState(false);
   const [tunnelBusy, setTunnelBusy] = useState(false);
   const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
 
@@ -364,12 +417,43 @@ export function SystemHealthPage() {
       pushToast({
         type: 'success',
         title: 'Database & Reports Restored',
-        description: `Safety snapshot ${body.preRestoreBackupId} saved prior to restore.`,
+        description: `Safety snapshot ${body.preRestoreBackupId} saved. Reconciled ${body.reconciliation?.originalsPresent ?? 0} original(s), ${body.reconciliation?.originalsMissing ?? 0} missing, ${body.reconciliation?.thumbnailsRebuilt ?? 0} thumbnail(s) rebuilt.`,
       });
       await refreshWorkspaceFromServer();
       await loadHealth(false);
     } catch (err) {
       pushToast({ type: 'error', title: 'Restore Error', description: err instanceof Error ? err.message : 'Failed' });
+    }
+  };
+
+  const handleReconcileLibrary = async () => {
+    setReconcileBusy(true);
+    try {
+      const resp = await roadshadowFetch('/api/system/reconcile', {
+        method: 'POST',
+        isDemoMode,
+        demoRole: currentUser?.role,
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(body.error || 'Library reconciliation failed.');
+      const rec = body.reconciliation as LibraryReconciliationSummary | undefined;
+      pushToast({
+        type: rec && (rec.originalsMissing > 0 || rec.processedMissing > 0) ? 'warning' : 'success',
+        title: 'Library Reconciliation Completed',
+        description: rec
+          ? `Checked ${rec.totalVideos} video(s): ${rec.originalsPresent} originals present, ${rec.originalsMissing} missing, ${rec.thumbnailsRebuilt} thumbnail(s) rebuilt.`
+          : 'Reconciliation completed.',
+      });
+      await refreshWorkspaceFromServer();
+      await loadHealth(false);
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Reconciliation Error',
+        description: err instanceof Error ? err.message : 'Failed to reconcile files.',
+      });
+    } finally {
+      setReconcileBusy(false);
     }
   };
 
@@ -420,12 +504,21 @@ export function SystemHealthPage() {
         </button>
       </div>
 
-      {/* Warning Banners (80% Warning / 90% Critical) */}
+      {/* Warning Banners (Disk <10%, Disk <20%, DB errors, Missing Files, Backup Failures, Cloud Unavailable) */}
+      {health && !health.database.integrityOk && (
+        <div role="alert" className="p-4 rounded-xl bg-[#DC5555]/12 border border-[#DC5555]/50 flex items-start gap-3">
+          <XCircle className="w-5 h-5 text-[#DC5555] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#25364A]">
+            <p className="font-semibold text-[#DC5555]">SQLite Database Integrity Error</p>
+            <p className="mt-0.5">Active database failed integrity check or is unavailable. Use Database Backup &amp; Recovery below to restore a verified snapshot.</p>
+          </div>
+        </div>
+      )}
       {health?.storage.warningLevel === 'critical' && (
         <div role="alert" className="p-4 rounded-xl bg-[#DC5555]/10 border border-[#DC5555]/50 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-[#DC5555] shrink-0 mt-0.5" />
           <div className="text-xs text-[#25364A]">
-            <p className="font-semibold text-[#DC5555]">Critical Storage Warning (&ge; 90% Full)</p>
+            <p className="font-semibold text-[#DC5555]">Critical Storage Warning (Below 10% Free Space)</p>
             <p className="mt-0.5">{health.storage.warningMessage}</p>
           </div>
         </div>
@@ -434,8 +527,52 @@ export function SystemHealthPage() {
         <div role="alert" className="p-4 rounded-xl bg-[#E8A23B]/15 border border-[#E8A23B]/50 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" />
           <div className="text-xs text-[#25364A]">
-            <p className="font-semibold text-[#25364A]">High Storage Usage (&ge; 80% Full)</p>
+            <p className="font-semibold text-[#25364A]">Low Disk Space Warning (Below 20% Free Space)</p>
             <p className="mt-0.5">{health.storage.warningMessage}</p>
+          </div>
+        </div>
+      )}
+      {health?.reconciliation &&
+        (health.reconciliation.originalsMissing > 0 || health.reconciliation.processedMissing > 0) && (
+          <div role="alert" className="p-4 rounded-xl bg-[#E8A23B]/15 border border-[#E8A23B]/50 flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 text-xs text-[#25364A]">
+              <AlertTriangle className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-[#25364A]">
+                  Missing Video File(s) Detected ({health.reconciliation.originalsMissing} original, {health.reconciliation.processedMissing} processed)
+                </p>
+                <p className="mt-0.5">
+                  SQLite references media not present on disk: {health.reconciliation.missingFiles.map((f) => f.fileName).slice(0, 5).join(', ')}. Missing files are never fabricated or silently erased.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleReconcileLibrary()}
+              disabled={reconcileBusy}
+              className="px-3 py-1.5 rounded bg-[#FFFFFF] border border-[#D5DEE7] text-xs font-semibold text-[#25364A] shrink-0"
+            >
+              Reconcile
+            </button>
+          </div>
+        )}
+      {health?.backups.lastBackup &&
+        (health.backups.lastBackup.status.toLowerCase().includes('fail') ||
+          Boolean(health.backups.lastBackup.error_message)) && (
+          <div role="alert" className="p-4 rounded-xl bg-[#DC5555]/10 border border-[#DC5555]/40 flex items-start gap-3 text-xs text-[#25364A]">
+            <ShieldAlert className="w-5 h-5 text-[#DC5555] shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-[#DC5555]">Latest Backup Notice ({health.backups.lastBackup.status})</p>
+              <p className="mt-0.5">{health.backups.lastBackup.error_message || 'Verify disk and cloud target health.'}</p>
+            </div>
+          </div>
+        )}
+      {health?.cloudBackup?.enabled && !health.cloudBackup.configured && (
+        <div role="alert" className="p-4 rounded-xl bg-[#E8A23B]/15 border border-[#E8A23B]/50 flex items-start gap-3 text-xs text-[#25364A]">
+          <Cloud className="w-5 h-5 text-[#E8A23B] shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-[#25364A]">Cloud Backup Provider Unavailable / Incomplete Configuration</p>
+            <p className="mt-0.5">BACKUP_ENABLED=true is set, but BACKUP_PROVIDER, BACKUP_BUCKET, or credentials are incomplete. Local storage and SQLite backups continue normally.</p>
           </div>
         </div>
       )}
@@ -718,9 +855,11 @@ export function SystemHealthPage() {
               health.backups.history.map((b) => (
                 <div key={b.id} className="p-3 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
-                    <p className="font-mono font-semibold text-[#25364A] truncate">{b.id}</p>
+                    <p className="font-mono font-semibold text-[#25364A] truncate">
+                      {b.id} · <span className="text-[#16A6B6]">{b.provider || 'local'}</span> ({b.backup_type || 'manual'})
+                    </p>
                     <p className="text-[11px] text-[#5E7185] truncate">
-                      {new Date(b.created_at).toLocaleString()} · {formatBytes(b.total_bytes)} · SHA-256: <span className="font-mono">{b.db_sha256.slice(0, 12)}...</span>
+                      {new Date(b.created_at).toLocaleString()} · {formatBytes(b.total_bytes)} · {b.file_count ?? 1} file(s) · {b.backup_status || b.status} · SHA-256: <span className="font-mono">{b.db_sha256.slice(0, 12)}...</span>
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -748,7 +887,88 @@ export function SystemHealthPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+        <div className="lg:col-span-5 space-y-6">
+          {/* Cloud Backup Status & Library Reconciliation */}
+          <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-[#16A6B6]" />
+                Optional Cloud Backup &amp; Recovery
+              </h2>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  health?.cloudBackup?.configured
+                    ? 'bg-[#279B69]/15 text-[#279B69]'
+                    : 'bg-[#E9EEF3] text-[#5E7185]'
+                }`}
+              >
+                {health?.cloudBackup?.enabled
+                  ? health.cloudBackup.configured
+                    ? `Enabled (${health.cloudBackup.provider})`
+                    : 'Enabled (Incomplete)'
+                  : 'Disabled (Local Only)'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+                <p className="text-[11px] text-[#5E7185]">Provider / Bucket</p>
+                <p className="font-mono font-semibold text-[#25364A] mt-0.5 truncate">
+                  {health?.cloudBackup?.provider || 'local'} · {health?.cloudBackup?.bucket || 'none'}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+                <p className="text-[11px] text-[#5E7185]">Last Backup &amp; Size</p>
+                <p className="font-mono font-semibold text-[#25364A] mt-0.5 truncate">
+                  {health?.backups.lastBackup
+                    ? `${formatBytes(health.backups.lastBackup.total_bytes)} (${health.backups.lastBackup.status})`
+                    : 'No backup yet'}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+                <p className="text-[11px] text-[#5E7185]">Backed-Up Records</p>
+                <p className="font-mono font-semibold text-[#25364A] mt-0.5">
+                  {health?.backups.history.length ?? 0} snapshot(s) ·{' '}
+                  {health?.backups.lastBackup?.verified ? 'SHA-256 Verified' : 'Unverified'}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F4F7FA] border border-[#D5DEE7]">
+                <p className="text-[11px] text-[#5E7185]">Originals Backup Policy</p>
+                <p className="font-mono font-semibold text-[#25364A] mt-0.5">
+                  {health?.cloudBackup?.includeOriginals ? 'Explicitly Enabled' : 'Excluded (Safe Default)'}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#D5DEE7] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-[#5E7185]">
+                {health?.reconciliation ? (
+                  <span>
+                    Reconciled {health.reconciliation.totalVideos} video(s):{' '}
+                    <strong className="text-[#25364A]">{health.reconciliation.originalsPresent}</strong> OK,{' '}
+                    <strong className={health.reconciliation.originalsMissing > 0 ? 'text-[#DC5555]' : 'text-[#279B69]'}>
+                      {health.reconciliation.originalsMissing}
+                    </strong>{' '}
+                    missing.
+                  </span>
+                ) : (
+                  <span>Check SQLite video rows against disk files.</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleReconcileLibrary()}
+                disabled={reconcileBusy}
+                data-testid="reconcile-library-btn"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md disabled:opacity-50"
+              >
+                <Wrench className="w-3.5 h-3.5 text-[#16A6B6]" />
+                {reconcileBusy ? 'Reconciling...' : 'Reconcile Files & Rebuild Thumbnails'}
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-[#25364A] flex items-center gap-2">
               <Globe className="w-4 h-4 text-[#16A6B6]" />
@@ -830,6 +1050,7 @@ export function SystemHealthPage() {
             {(health?.tunnel.limitations || []).map((lim, idx) => (
               <p key={idx}>• {lim}</p>
             ))}
+          </div>
           </div>
         </div>
       </div>

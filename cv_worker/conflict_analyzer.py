@@ -6,8 +6,13 @@ import math
 from typing import Dict, List, Optional, Tuple
 
 from calibration import GroundPlaneCalibrator
-from config import HEAVY_CLASSES, VULNERABLE_CLASSES, settings
-from schemas import CvConflictEvidenceSchema, CvConflictRecordSchema
+from config import HEAVY_CLASSES, MOTORIZED_CLASSES, VULNERABLE_CLASSES, settings
+from schemas import (
+    CvConflictEvidenceSchema,
+    CvConflictRecordSchema,
+    CvTrafficIntervalSchema,
+    CvUnusualActivitySchema,
+)
 from trajectory import EnrichedTrack, KinematicPoint
 from utils import safe_float
 
@@ -478,6 +483,22 @@ def analyze_conflicts(
                 conflict_type = _classify_conflict_type(
                     tr_a.object_class, tr_b.object_class, conv_deg, abrupt_decel
                 )
+                near_contact = (
+                    (cal_ready_pair and sep_m is not None and sep_m <= 1.15)
+                    or (sep_px <= 24.0 * frame_scale)
+                )
+                if near_contact and (abrupt_decel or evasive) and conv_deg >= 28.0:
+                    interaction_tier = "Suspected accident" if abrupt_decel and evasive else "Possible collision"
+                    conflict_type = "Possible collision"
+                    severity = "critical"
+                    risk_score = max(risk_score, 88.0)
+                elif risk_score >= 75:
+                    interaction_tier = "Near miss"
+                elif risk_score >= 52:
+                    interaction_tier = "Elevated trajectory conflict"
+                else:
+                    interaction_tier = "Potential conflict"
+
                 measurement_mode = "calibrated" if cal_ready_pair else "uncalibrated_pixel"
                 method = (
                     "calibrated_homography_ttc_pet"
@@ -491,6 +512,7 @@ def analyze_conflicts(
                         if cal_ready_pair
                         else "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds."
                     ),
+                    "Requires human verification before treating any severe interaction as a confirmed accident.",
                 ]
                 if pet is not None:
                     assumptions.append(
@@ -529,6 +551,8 @@ def analyze_conflicts(
                     method=method,
                     measurement_mode=measurement_mode,  # type: ignore[arg-type]
                     movement_direction=f"{tr_a.direction_label} vs {tr_b.direction_label}",
+                    interaction_tier=interaction_tier,
+                    duration_sec=round(max(0.4, min(4.0, (tr_a.points[-1].timestamp_sec - pa.timestamp_sec))), 2),
                     evidence=CvConflictEvidenceSchema(
                         ttc_s=effective_ttc,
                         pet_s=pet,
@@ -568,3 +592,275 @@ def analyze_conflicts(
         },
     }
     return conflicts, thresholds
+
+
+def _point_in_polygon(x: float, y: float, polygon: List[Tuple[float, float]]) -> bool:
+    inside = False
+    n = len(polygon)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = polygon[i]
+        xj, yj = polygon[j]
+        intersect = ((yi > y) != (yj > y)) and (
+            x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi
+        )
+        if intersect:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _fmt_ts(sec: float) -> str:
+    s = max(0, int(round(sec)))
+    h = s // 3600
+    m = (s % 3600) // 60
+    rem = s % 60
+    if h > 0:
+        return f"{h:02d}:{m:02d}:{rem:02d}"
+    return f"{m:02d}:{rem:02d}"
+
+
+def detect_unusual_activities(
+    enriched_tracks: Dict[str, EnrichedTrack],
+    frame_width: int,
+    frame_height: int,
+    duration_sec: float,
+    restricted_zones: Optional[List[List[Tuple[float, float]]]] = None,
+) -> List[CvUnusualActivitySchema]:
+    """
+    Detect neutral, evidence-backed unusual road activities from persistent tracks:
+    - Stationary vehicles inside active carriageway corridors (suspected obstruction)
+    - Counter-flow vehicles travelling opposite established dominant traffic direction
+    - Unusual stationary pedestrian clusters (>= 4 pedestrians in close proximity)
+    - Entry into operator-defined restricted polygons (if configured)
+    Never claims crime, trespass, or fault.
+    """
+    activities: List[CvUnusualActivitySchema] = []
+    if not enriched_tracks:
+        return activities
+
+    fw = max(1.0, float(frame_width))
+    fh = max(1.0, float(frame_height))
+    scale = max(fw, fh) / 1280.0
+
+    # 1. Dominant moving vehicle vector for counter-flow anomaly detection
+    moving_vecs: List[Tuple[EnrichedTrack, float, float]] = []
+    for tr in enriched_tracks.values():
+        if tr.object_class not in MOTORIZED_CLASSES or len(tr.points) < 4:
+            continue
+        vx = tr.points[-1].smooth_gx_px - tr.points[0].smooth_gx_px
+        vy = tr.points[-1].smooth_gy_px - tr.points[0].smooth_gy_px
+        mag = math.hypot(vx, vy)
+        if mag >= 45.0 * scale:
+            moving_vecs.append((tr, vx / mag, vy / mag))
+
+    if len(moving_vecs) >= 3:
+        mean_vx = sum(v[1] for v in moving_vecs) / len(moving_vecs)
+        mean_vy = sum(v[2] for v in moving_vecs) / len(moving_vecs)
+        mean_mag = math.hypot(mean_vx, mean_vy)
+        if mean_mag >= 0.45:  # Clear dominant traffic flow exists
+            for tr, ux, uy in moving_vecs:
+                dot = max(-1.0, min(1.0, (ux * (mean_vx / mean_mag)) + (uy * (mean_vy / mean_mag))))
+                ang = math.degrees(math.acos(dot))
+                if ang >= 145.0:
+                    p0 = tr.points[0]
+                    activities.append(
+                        CvUnusualActivitySchema(
+                            id=f"unusual_flow_{tr.track_id}",
+                            activity_type="Unusual activity detected",
+                            category_label="Counter-flow / opposite observed traffic movement",
+                            timestamp=round(p0.timestamp_sec, 2),
+                            duration_sec=round(max(0.5, tr.points[-1].timestamp_sec - p0.timestamp_sec), 2),
+                            frame_number=p0.frame_number,
+                            severity="high",
+                            confidence=round(tr.avg_confidence, 2),
+                            track_ids=[tr.track_id],
+                            object_classes=[tr.object_class],
+                            location_xy=(round(p0.smooth_gx_px, 1), round(p0.smooth_gy_px, 1)),
+                            location_xy_norm=(round(p0.smooth_gx_px / fw, 4), round(p0.smooth_gy_px / fh, 4)),
+                            description=(
+                                f"Tracked {tr.object_class} ({tr.track_id}) moved at {round(ang)}° opposite to the dominant traffic direction established by {len(moving_vecs)} tracked vehicles. Requires human review."
+                            ),
+                            requires_human_review=True,
+                        )
+                    )
+
+    # 2. Suspected road obstruction: motorized vehicle stationary >= 4.0s in active corridor with other moving traffic
+    if len(moving_vecs) >= 2:
+        for tr in enriched_tracks.values():
+            if tr.object_class not in MOTORIZED_CLASSES or len(tr.points) < 6:
+                continue
+            span_sec = tr.points[-1].timestamp_sec - tr.points[0].timestamp_sec
+            disp_px = math.hypot(
+                tr.points[-1].smooth_gx_px - tr.points[0].smooth_gx_px,
+                tr.points[-1].smooth_gy_px - tr.points[0].smooth_gy_px,
+            )
+            mid_pt = tr.points[len(tr.points) // 2]
+            cx_norm = mid_pt.smooth_gx_px / fw
+            cy_norm = mid_pt.smooth_gy_px / fh
+            if span_sec >= 4.0 and disp_px <= 24.0 * scale and 0.15 <= cx_norm <= 0.85 and 0.25 <= cy_norm <= 0.90:
+                activities.append(
+                    CvUnusualActivitySchema(
+                        id=f"unusual_stop_{tr.track_id}",
+                        activity_type="Suspected obstruction",
+                        category_label="Stationary vehicle in active corridor",
+                        timestamp=round(tr.points[0].timestamp_sec, 2),
+                        duration_sec=round(span_sec, 2),
+                        frame_number=tr.points[0].frame_number,
+                        severity="moderate",
+                        confidence=round(tr.avg_confidence, 2),
+                        track_ids=[tr.track_id],
+                        object_classes=[tr.object_class],
+                        location_xy=(round(mid_pt.smooth_gx_px, 1), round(mid_pt.smooth_gy_px, 1)),
+                        location_xy_norm=(round(cx_norm, 4), round(cy_norm, 4)),
+                        description=(
+                            f"Tracked {tr.object_class} ({tr.track_id}) remained nearly stationary ({int(round(disp_px))} px drift over {span_sec:.1f}s) inside the visible carriageway corridor while traffic moved nearby. Requires human review."
+                        ),
+                        requires_human_review=True,
+                    )
+                )
+
+    # 3. Unusual pedestrian crowd formation (>= 4 persons clustered in proximity)
+    ped_tracks = [tr for tr in enriched_tracks.values() if tr.object_class == "person" and len(tr.points) >= 3]
+    if len(ped_tracks) >= 4:
+        cluster_ids: List[str] = []
+        anchor = ped_tracks[0].points[len(ped_tracks[0].points) // 2]
+        for pt_tr in ped_tracks:
+            mp = pt_tr.points[len(pt_tr.points) // 2]
+            if math.hypot(mp.smooth_gx_px - anchor.smooth_gx_px, mp.smooth_gy_px - anchor.smooth_gy_px) <= 180.0 * scale:
+                cluster_ids.append(pt_tr.track_id)
+        if len(cluster_ids) >= 4:
+            activities.append(
+                CvUnusualActivitySchema(
+                    id=f"unusual_crowd_{anchor.frame_number}",
+                    activity_type="Unusual activity detected",
+                    category_label="Pedestrian cluster / crowd formation",
+                    timestamp=round(anchor.timestamp_sec, 2),
+                    duration_sec=round(min(duration_sec, 10.0), 2),
+                    frame_number=anchor.frame_number,
+                    severity="low",
+                    confidence=0.72,
+                    track_ids=cluster_ids[:10],
+                    object_classes=["person"],
+                    location_xy=(round(anchor.smooth_gx_px, 1), round(anchor.smooth_gy_px, 1)),
+                    location_xy_norm=(round(anchor.smooth_gx_px / fw, 4), round(anchor.smooth_gy_px / fh, 4)),
+                    description=(
+                        f"{len(cluster_ids)} pedestrians observed gathering in close proximity around T={_fmt_ts(anchor.timestamp_sec)}. Requires human review."
+                    ),
+                    requires_human_review=True,
+                )
+            )
+
+    # 4. Operator-defined restricted camera zones (optional normalized polygons)
+    if restricted_zones:
+        for z_idx, poly in enumerate(restricted_zones):
+            if len(poly) < 3:
+                continue
+            for tr in enriched_tracks.values():
+                hit_pt = None
+                for p in tr.points:
+                    nx, ny = p.smooth_gx_px / fw, p.smooth_gy_px / fh
+                    if _point_in_polygon(nx, ny, poly):
+                        hit_pt = p
+                        break
+                if hit_pt is not None:
+                    activities.append(
+                        CvUnusualActivitySchema(
+                            id=f"unusual_zone_{z_idx}_{tr.track_id}",
+                            activity_type="Possible restricted-zone entry",
+                            category_label=f"Restricted zone #{z_idx + 1} entry",
+                            timestamp=round(hit_pt.timestamp_sec, 2),
+                            duration_sec=round(max(0.5, tr.points[-1].timestamp_sec - hit_pt.timestamp_sec), 2),
+                            frame_number=hit_pt.frame_number,
+                            severity="moderate",
+                            confidence=round(tr.avg_confidence, 2),
+                            track_ids=[tr.track_id],
+                            object_classes=[tr.object_class],
+                            location_xy=(round(hit_pt.smooth_gx_px, 1), round(hit_pt.smooth_gy_px, 1)),
+                            location_xy_norm=(round(hit_pt.smooth_gx_px / fw, 4), round(hit_pt.smooth_gy_px / fh, 4)),
+                            description=(
+                                f"Tracked {tr.object_class} ({tr.track_id}) entered configured camera zone #{z_idx + 1} at {_fmt_ts(hit_pt.timestamp_sec)}. Requires human review."
+                            ),
+                            requires_human_review=True,
+                        )
+                    )
+
+    activities.sort(key=lambda a: a.timestamp)
+    return activities
+
+
+def build_traffic_intervals(
+    enriched_tracks: Dict[str, EnrichedTrack],
+    conflicts: List[CvConflictRecordSchema],
+    unusual_activities: List[CvUnusualActivitySchema],
+    duration_sec: float,
+) -> List[CvTrafficIntervalSchema]:
+    """Aggregate deduplicated track counts and dominant traffic flow across chronological time intervals."""
+    total_dur = max(1.0, float(duration_sec))
+    if total_dur <= 20.0:
+        bucket = 5.0
+    elif total_dur <= 120.0:
+        bucket = 15.0
+    elif total_dur <= 900.0:
+        bucket = 60.0
+    elif total_dur <= 3600.0:
+        bucket = 300.0
+    else:
+        bucket = 3600.0  # Hourly intervals for long multi-hour CCTV recordings
+
+    intervals: List[CvTrafficIntervalSchema] = []
+    start = 0.0
+    while start < total_dur - 1e-6:
+        end = min(total_dur, start + bucket)
+        seen_ids = set()
+        by_class: Dict[str, int] = {}
+        dir_counts: Dict[str, int] = {}
+        vehicles = 0
+        pedestrians = 0
+
+        for tr in enriched_tracks.values():
+            if not tr.points:
+                continue
+            t0 = tr.points[0].timestamp_sec
+            t1 = tr.points[-1].timestamp_sec
+            if t1 < start or t0 > end:
+                continue
+            if tr.track_id in seen_ids:
+                continue
+            seen_ids.add(tr.track_id)
+            by_class[tr.object_class] = by_class.get(tr.object_class, 0) + 1
+            if tr.object_class == "person":
+                pedestrians += 1
+            else:
+                vehicles += 1
+            if tr.direction_label and tr.direction_label != "Stationary":
+                dir_counts[tr.direction_label] = dir_counts.get(tr.direction_label, 0) + 1
+
+        ev_cnt = sum(1 for c in conflicts if start <= c.timestamp <= end) + sum(
+            1 for u in unusual_activities if start <= u.timestamp <= end
+        )
+        total_active = vehicles + pedestrians
+        density: str = "high" if total_active >= 8 else ("moderate" if total_active >= 3 else "low")
+        dom_flow = (
+            max(dir_counts.items(), key=lambda kv: kv[1])[0]
+            if dir_counts
+            else ("Stationary scene" if total_active > 0 else "No active flow")
+        )
+        intervals.append(
+            CvTrafficIntervalSchema(
+                interval_start_sec=round(start, 2),
+                interval_end_sec=round(end, 2),
+                label=f"{_fmt_ts(start)}–{_fmt_ts(end)}",
+                active_vehicles=vehicles,
+                active_pedestrians=pedestrians,
+                by_class=by_class,
+                density_level=density,  # type: ignore[arg-type]
+                dominant_flow=dom_flow,
+                event_count=ev_cnt,
+            )
+        )
+        start = end
+
+    return intervals

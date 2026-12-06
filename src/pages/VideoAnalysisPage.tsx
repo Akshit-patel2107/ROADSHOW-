@@ -25,8 +25,10 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { withMediaToken } from '../lib/apiClient';
 import { ConfirmDialog } from '../components/ToastContainer';
+import { AiVideoIntelligencePanel } from '../components/AiVideoIntelligencePanel';
 import { RiskIndicator } from '../components/RiskBadge';
 import { buildSpatialHeatmapGrid } from '../engine/spatialHeatmap';
+import { buildRoadshadowAiVideoSummary } from '../engine/videoIntelligenceSummary';
 import { canPerformAction } from '../engine/validation';
 import type { AnalysisQualityMode, DetectedObjectClass, GeminiRiskLevel } from '../types/roadshadow';
 
@@ -61,6 +63,7 @@ export function VideoAnalysisPage() {
     processingJobs,
     conflictEvents,
     locations,
+    cameras,
     selectedProjectId,
     serverHealth,
     retryVideoAnalysis,
@@ -555,6 +558,22 @@ export function VideoAnalysisPage() {
       el.requestFullscreen?.().catch(() => {});
     }
   };
+
+  const aiSummary = useMemo(() => {
+    if (!selectedVideo || selectedVideo.status !== 'Completed') return null;
+    if (selectedVideo.aiSummary) return selectedVideo.aiSummary;
+    const cam = cameras.find((c) => c.id === selectedVideo.cameraId);
+    return buildRoadshadowAiVideoSummary({
+      video: selectedVideo,
+      cameraName: cam?.name,
+      job: relatedJob,
+      events: relatedEvents,
+      unusualActivities: selectedVideo.unusualActivities,
+      trafficIntervals: selectedVideo.trafficIntervals,
+      coverage: selectedVideo.coverage,
+      geminiAnalysis: selectedVideo.geminiAnalysis,
+    });
+  }, [selectedVideo, cameras, relatedJob, relatedEvents]);
 
   if (!selectedVideo) {
     return (
@@ -1060,6 +1079,17 @@ export function VideoAnalysisPage() {
               </div>
             </div>
           </div>
+
+          {/* 8-Section Offline-First ROADSHADOW AI Video Intelligence Summary + PDF Export */}
+          {aiSummary && (
+            <AiVideoIntelligencePanel
+              video={selectedVideo}
+              summary={aiSummary}
+              events={relatedEvents}
+              onSeekTo={seekToTime}
+              onSelectEvent={setActiveEventId}
+            />
+          )}
 
           {/* Structured Gemini AI Video Intelligence Results */}
           {geminiAnalysis && (

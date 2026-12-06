@@ -1,0 +1,570 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileText,
+  Film,
+  HardDrive,
+  Play,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { ConfirmDialog } from '../components/ToastContainer';
+import { useRoadshadow } from '../context/RoadshadowContext';
+import { buildRoadshadowAiVideoSummary, formatVideoTimestamp } from '../engine/videoIntelligenceSummary';
+import { downloadAiVideoSummaryPdf } from '../engine/videoIntelligencePdf';
+import { canPerformAction } from '../engine/validation';
+import { roadshadowFetch, withMediaToken } from '../lib/apiClient';
+import type { VideoRecord } from '../types/roadshadow';
+
+interface DiskQuickTelemetry {
+  totalDiskBytes: number;
+  availableDiskBytes: number;
+  roadshadowTotalBytes: number;
+  originalsBytes: number;
+  processedBytes: number;
+  freePercent: number;
+  warningLevel: 'ok' | 'warning' | 'critical';
+  warningMessage: string | null;
+}
+
+const PAGE_SIZE = 8;
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let val = bytes;
+  let idx = 0;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx += 1;
+  }
+  return `${val.toFixed(idx >= 2 ? 2 : 0)} ${units[idx]}`;
+}
+
+export function VideoLibraryPage() {
+  const navigate = useNavigate();
+  const {
+    currentUser,
+    isDemoMode,
+    videos,
+    projects,
+    cameras,
+    conflictEvents,
+    reports,
+    selectedProjectId,
+    retryVideoAnalysis,
+    deleteVideo,
+    pushToast,
+  } = useRoadshadow();
+
+  const canModify = currentUser ? canPerformAction(currentUser.role, 'upload_video') : false;
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Completed' | 'Processing' | 'Failed' | 'HasEvents'>('ALL');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'largest' | 'name' | 'incidents'>('newest');
+  const [page, setPage] = useState(1);
+  const [confirmDeleteVideo, setConfirmDeleteVideo] = useState<VideoRecord | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [diskTelemetry, setDiskTelemetry] = useState<DiskQuickTelemetry | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadDisk = async () => {
+      try {
+        const resp = await roadshadowFetch('/api/system/health', {
+          isDemoMode,
+          demoRole: currentUser?.role,
+        });
+        if (!resp.ok || !active) return;
+        const json = (await resp.json()) as { storage?: DiskQuickTelemetry };
+        if (json.storage) setDiskTelemetry(json.storage);
+      } catch {
+        // Offline telemetry fallback omitted cleanly
+      }
+    };
+    void loadDisk();
+    return () => {
+      active = false;
+    };
+  }, [isDemoMode, currentUser?.role, videos.length]);
+
+  const projectVideos = useMemo(
+    () =>
+      videos.filter((v) =>
+        selectedProjectId === 'ALL' ? true : v.projectId === selectedProjectId
+      ),
+    [videos, selectedProjectId]
+  );
+
+  const eventCountByVideo = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ev of conflictEvents) {
+      map.set(ev.videoId, (map.get(ev.videoId) || 0) + 1);
+    }
+    return map;
+  }, [conflictEvents]);
+
+  const filteredVideos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = projectVideos.filter((v) => {
+      if (q) {
+        const projName = projects.find((p) => p.id === v.projectId)?.name || '';
+        const match =
+          v.title.toLowerCase().includes(q) ||
+          v.fileName.toLowerCase().includes(q) ||
+          projName.toLowerCase().includes(q) ||
+          v.roadType.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      if (statusFilter === 'Completed') return v.status === 'Completed';
+      if (statusFilter === 'Failed') return v.status === 'Failed' || v.status === 'Cancelled';
+      if (statusFilter === 'Processing') {
+        return v.status !== 'Completed' && v.status !== 'Failed' && v.status !== 'Cancelled';
+      }
+      if (statusFilter === 'HasEvents') return (eventCountByVideo.get(v.id) || 0) > 0;
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'oldest') return a.createdAt.localeCompare(b.createdAt);
+      if (sortBy === 'largest') return (b.fileSizeBytes || 0) - (a.fileSizeBytes || 0);
+      if (sortBy === 'name') return a.fileName.localeCompare(b.fileName);
+      if (sortBy === 'incidents') {
+        return (eventCountByVideo.get(b.id) || 0) - (eventCountByVideo.get(a.id) || 0);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [projectVideos, searchQuery, statusFilter, sortBy, projects, eventCountByVideo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredVideos.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedVideos = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredVideos.slice(start, start + PAGE_SIZE);
+  }, [filteredVideos, currentPage]);
+
+  const userLibraryBytes = useMemo(
+    () => projectVideos.reduce((acc, v) => acc + (v.fileSizeBytes || 0), 0),
+    [projectVideos]
+  );
+
+  const handleAnalyseNow = async (video: VideoRecord) => {
+    if (!canModify || retryingId) return;
+    setRetryingId(video.id);
+    try {
+      await retryVideoAnalysis(video.id, undefined, 'balanced', 'CV_SERVICE');
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
+  const handleQuickSummaryPdf = (video: VideoRecord) => {
+    try {
+      const cam = cameras.find((c) => c.id === video.cameraId);
+      const events = conflictEvents
+        .filter((e) => e.videoId === video.id)
+        .sort((a, b) => a.timestampSec - b.timestampSec);
+      const summary =
+        video.aiSummary ||
+        buildRoadshadowAiVideoSummary({
+          video,
+          cameraName: cam?.name,
+          events,
+          unusualActivities: video.unusualActivities,
+          trafficIntervals: video.trafficIntervals,
+          coverage: video.coverage,
+          geminiAnalysis: video.geminiAnalysis,
+        });
+      const outName = downloadAiVideoSummaryPdf(video, summary);
+      pushToast({
+        type: 'success',
+        title: 'PDF Summary Exported',
+        description: `Saved ${outName}`,
+      });
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Export Failed',
+        description: err instanceof Error ? err.message : 'Unable to generate PDF summary.',
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#25364A] flex items-center gap-2">
+            <Film className="w-6 h-6 text-[#16A6B6]" />
+            Persistent Video Library
+          </h1>
+          <p className="text-sm text-[#5E7185] mt-1">
+            Permanent local user-wise video archive backed by SQLite &amp; <span className="font-mono text-[#25364A]">ROADSHADOW_DATA</span>.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/system-health')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-xs font-medium text-[#25364A] rounded-md"
+          >
+            <HardDrive className="w-3.5 h-3.5 text-[#16A6B6]" />
+            Storage &amp; Backups
+          </button>
+          {canModify && (
+            <button
+              type="button"
+              onClick={() => navigate('/upload')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F28C38] hover:bg-[#D97322] text-white text-xs font-semibold rounded-md shadow-sm"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload Video
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Disk Space Warning */}
+      {diskTelemetry && diskTelemetry.warningLevel !== 'ok' && (
+        <div
+          role="alert"
+          className={`p-3.5 rounded-xl border flex items-start gap-3 text-xs ${
+            diskTelemetry.warningLevel === 'critical'
+              ? 'bg-[#DC5555]/10 border-[#DC5555]/45 text-[#25364A]'
+              : 'bg-[#E8A23B]/15 border-[#E8A23B]/45 text-[#25364A]'
+          }`}
+        >
+          <AlertTriangle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              diskTelemetry.warningLevel === 'critical' ? 'text-[#DC5555]' : 'text-[#E8A23B]'
+            }`}
+          />
+          <span>{diskTelemetry.warningMessage}</span>
+        </div>
+      )}
+
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <p className="text-xs text-[#5E7185]">Total User Videos</p>
+          <p data-testid="video-library-total-count" className="text-2xl font-bold font-mono text-[#25364A] mt-1">
+            {projectVideos.length}
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-0.5">
+            {projectVideos.filter((v) => v.status === 'Completed').length} analysed ·{' '}
+            {projectVideos.filter((v) => Boolean(v.annotatedVideoUrl)).length} annotated MP4
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <p className="text-xs text-[#5E7185]">User Originals Footprints</p>
+          <p className="text-2xl font-bold font-mono text-[#16A6B6] mt-1">
+            {formatBytes(userLibraryBytes)}
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-0.5">Permanent original video records</p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <p className="text-xs text-[#5E7185]">Total ROADSHADOW Disk Used</p>
+          <p className="text-2xl font-bold font-mono text-[#25364A] mt-1">
+            {diskTelemetry ? formatBytes(diskTelemetry.roadshadowTotalBytes) : '—'}
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-0.5">
+            Originals + processed + DB + reports + backups
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4">
+          <p className="text-xs text-[#5E7185]">Available Disk Space</p>
+          <p className="text-2xl font-bold font-mono text-[#279B69] mt-1">
+            {diskTelemetry ? formatBytes(diskTelemetry.availableDiskBytes) : '—'}
+          </p>
+          <p className="text-[11px] text-[#5E7185] mt-0.5">
+            {diskTelemetry ? `${diskTelemetry.freePercent}% free of ${formatBytes(diskTelemetry.totalDiskBytes)}` : 'Telemetry unavailable in offline view'}
+          </p>
+        </div>
+      </div>
+
+      {/* Search, Filter & Sort Controls */}
+      <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-[#5E7185] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by original filename, video title, project, or road type..."
+            className="w-full pl-9 pr-3 py-2 bg-[#F4F7FA] border border-[#D5DEE7] rounded-md text-xs text-[#25364A] focus:outline-none focus:ring-2 focus:ring-[#16A6B6]"
+          />
+        </div>
+
+        <select
+          aria-label="Filter videos by status"
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as typeof statusFilter);
+            setPage(1);
+          }}
+          className="px-3 py-2 bg-[#F4F7FA] border border-[#D5DEE7] rounded-md text-xs text-[#25364A]"
+        >
+          <option value="ALL">All Videos ({projectVideos.length})</option>
+          <option value="Completed">Analysed / Completed</option>
+          <option value="Processing">Queued / Processing</option>
+          <option value="Failed">Failed / Cancelled</option>
+          <option value="HasEvents">With Flagged Incidents</option>
+        </select>
+
+        <select
+          aria-label="Sort videos"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          className="px-3 py-2 bg-[#F4F7FA] border border-[#D5DEE7] rounded-md text-xs text-[#25364A]"
+        >
+          <option value="newest">Newest Upload First</option>
+          <option value="oldest">Oldest Upload First</option>
+          <option value="largest">Largest File Size</option>
+          <option value="name">Filename (A–Z)</option>
+          <option value="incidents">Most Incidents First</option>
+        </select>
+      </div>
+
+      {/* Video Cards / Table */}
+      {paginatedVideos.length === 0 ? (
+        <div className="bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl p-10 text-center space-y-3">
+          <p className="text-sm font-semibold text-[#25364A]">No matching videos found</p>
+          <p className="text-xs text-[#5E7185]">
+            {projectVideos.length === 0
+              ? 'Upload CCTV or dashcam footage to build your persistent local road-safety library.'
+              : 'Adjust your search query or status filter.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3" data-testid="video-library-list">
+          {paginatedVideos.map((v) => {
+            const evCount = eventCountByVideo.get(v.id) || 0;
+            const matchingReports = reports.filter((r) => r.projectId === v.projectId);
+            const origUrl = withMediaToken(v.fileUrl);
+            const annUrl = withMediaToken(v.annotatedVideoUrl);
+            const thumbUrl = withMediaToken(v.posterUrl);
+            const isWorking = retryingId === v.id;
+
+            return (
+              <div
+                key={v.id}
+                data-testid={`video-library-item-${v.id}`}
+                className="bg-[#FFFFFF] border border-[#D5DEE7] hover:border-[#16A6B6]/70 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center gap-4 transition-colors"
+              >
+                {/* Thumbnail */}
+                <div className="w-full lg:w-44 aspect-video rounded-lg bg-slate-900 border border-[#D5DEE7] overflow-hidden shrink-0 relative">
+                  {thumbUrl ? (
+                    <img
+                      src={thumbUrl}
+                      alt={v.fileName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
+                      <Film className="w-5 h-5" />
+                    </div>
+                  )}
+                  <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-900/85 text-white font-mono text-[10px]">
+                    {formatVideoTimestamp(v.durationSec)}
+                  </span>
+                </div>
+
+                {/* Metadata */}
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#25364A] truncate">{v.title}</h2>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        v.status === 'Completed'
+                          ? 'bg-[#279B69]/12 text-[#15803D]'
+                          : v.status === 'Failed' || v.status === 'Cancelled'
+                            ? 'bg-[#DC5555]/12 text-[#B91C1C]'
+                            : 'bg-[#16A6B6]/12 text-[#0E7490]'
+                      }`}
+                    >
+                      {v.status}
+                    </span>
+                    {v.isDemonstration && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E9EEF3] text-[#5E7185]">
+                        Demo Sample
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs font-mono text-[#5E7185] truncate" title={v.fileName}>
+                    Original file: <span className="text-[#25364A]">{v.fileName}</span>
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5E7185]">
+                    <span>Uploaded: {new Date(v.createdAt).toLocaleString()}</span>
+                    <span className="font-mono">{formatBytes(v.fileSizeBytes)}</span>
+                    <span className="font-mono">
+                      {v.width && v.height ? `${v.width}×${v.height}` : 'Unknown res'} ·{' '}
+                      {v.fps ?? '—'} fps
+                    </span>
+                    <span className="font-mono text-[#25364A]">
+                      {evCount} conflict(s) · {matchingReports.length} report(s)
+                    </span>
+                  </div>
+
+                  {v.errorMessage && (
+                    <p className="text-xs text-[#B91C1C] bg-[#DC5555]/8 px-2.5 py-1 rounded">
+                      {v.errorMessage}
+                    </p>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/video-analysis/${v.id}`)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#25364A] hover:bg-[#1B2838] text-white text-xs font-semibold rounded-md"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    {v.status === 'Completed' ? 'View Results' : 'Open Video'}
+                  </button>
+
+                  {annUrl && (
+                    <a
+                      href={annUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#16A6B6]/10 hover:bg-[#16A6B6]/20 border border-[#16A6B6]/35 text-[#0E7490] text-xs font-semibold rounded-md"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Annotated MP4
+                    </a>
+                  )}
+
+                  {canModify && !v.isDemonstration && (
+                    <button
+                      type="button"
+                      disabled={isWorking}
+                      onClick={() => void handleAnalyseNow(v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-[#25364A] text-xs font-medium rounded-md disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-[#F28C38] ${isWorking ? 'animate-spin' : ''}`} />
+                      {v.status === 'Completed' ? 'Re-analyse' : 'Analyse Video'}
+                    </button>
+                  )}
+
+                  {origUrl && !v.isDemonstration && (
+                    <a
+                      href={origUrl}
+                      download={v.fileName}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-[#25364A] text-xs font-medium rounded-md"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#16A6B6]" />
+                      Original
+                    </a>
+                  )}
+
+                  {v.status === 'Completed' && (
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSummaryPdf(v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-[#25364A] text-xs font-medium rounded-md"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#F28C38]" />
+                      AI PDF
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/reports')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FFFFFF] hover:bg-[#E9EEF3] border border-[#D5DEE7] text-[#5E7185] text-xs font-medium rounded-md"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Reports
+                  </button>
+
+                  {canModify && !v.isDemonstration && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteVideo(v)}
+                      aria-label={`Delete ${v.fileName}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#FFFFFF] hover:border-[#DC5555] border border-[#D5DEE7] text-[#DC5555] text-xs font-medium rounded-md"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between bg-[#FFFFFF] border border-[#D5DEE7] rounded-xl px-4 py-3 text-xs text-[#5E7185]">
+          <span>
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+            {Math.min(currentPage * PAGE_SIZE, filteredVideos.length)} of {filteredVideos.length}{' '}
+            video(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-2.5 py-1 rounded border border-[#D5DEE7] bg-[#F4F7FA] disabled:opacity-40 flex items-center gap-1 text-[#25364A]"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              Prev
+            </button>
+            <span className="font-mono text-[#25364A]">
+              Page {currentPage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2.5 py-1 rounded border border-[#D5DEE7] bg-[#F4F7FA] disabled:opacity-40 flex items-center gap-1 text-[#25364A]"
+            >
+              Next
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteVideo)}
+        title="Permanently Delete Video & Analysis?"
+        description={
+          confirmDeleteVideo
+            ? `This permanently deletes "${confirmDeleteVideo.fileName}" and its SQLite analysis records from local storage. This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Permanently"
+        destructive
+        onCancel={() => setConfirmDeleteVideo(null)}
+        onConfirm={() => {
+          if (confirmDeleteVideo) {
+            void deleteVideo(confirmDeleteVideo.id, { analysisOnly: false });
+          }
+          setConfirmDeleteVideo(null);
+        }}
+      />
+    </div>
+  );
+}

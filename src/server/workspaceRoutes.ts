@@ -42,6 +42,7 @@ export interface WorkspaceRouterDeps {
     queuedJobIds: string[];
   };
   probeCvWorkerHealth: (force?: boolean) => Promise<Record<string, unknown>>;
+  getFfmpegExecutable?: () => string | null;
   recordSystemError: (msg: string) => void;
   getRecentSystemErrors: () => Array<{ timestamp: string; message: string }>;
 }
@@ -487,6 +488,10 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
             tracks: video.tracks || [],
             detections: video.detections || [],
             trajectories: video.trajectories || [],
+            unusualActivities: video.unusualActivities || [],
+            trafficIntervals: video.trafficIntervals || [],
+            coverage: video.coverage,
+            aiSummary: video.aiSummary,
             geminiAnalysis: video.geminiAnalysis,
             events,
           });
@@ -763,7 +768,7 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     }
   );
 
-  // --- Protected Evidence Screenshots Endpoint ---
+  // --- Protected Evidence Screenshots Endpoint (ownership verified) ---
   router.get(
     '/api/evidence/screenshots/:fileName',
     requireAuthOrMediaToken,
@@ -772,6 +777,15 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
       if (!/^[a-zA-Z0-9_.\-]+\.(jpg|jpeg|png)$/i.test(safeName)) {
         res.status(400).json({ error: 'Invalid screenshot identifier.' });
         return;
+      }
+      const ctx = req.authContext!;
+      const evMatch = safeName.match(/^(?:ev|ua)_(.+?)_\d+\.(?:jpg|jpeg|png)$/i);
+      if (evMatch?.[1]) {
+        const dbVid = sqliteDb.getVideoById(evMatch[1]);
+        if (dbVid && String(dbVid.owner_id) !== ctx.uid && !ctx.isAdmin) {
+          res.status(403).json({ error: 'Access denied to this evidence frame.' });
+          return;
+        }
       }
       const resolved = storageProvider.resolveScreenshotOrThumbnail(safeName);
       if (!resolved) {
@@ -788,15 +802,17 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     requireAuth(),
     async (req: Request & { authContext?: RouteAuthContext }, res) => {
       const ctx = req.authContext!;
-      const [storageTelemetry, dbHealth, cvWorker, tunnel] = await Promise.all([
+      const [storageTelemetry, dbHealth, cvWorker, tunnel, reconciliation] = await Promise.all([
         storageProvider.getStorageTelemetry(),
         Promise.resolve(sqliteDb.getHealth()),
         probeCvWorkerHealth(req.query.refresh === '1'),
         tunnelManager.getStatus(),
+        backupManager.reconcileLibraryWithDisk(null),
       ]);
 
       const backups = sqliteDb.listBackupsHistory();
       const appCfg = sqliteDb.getAppSettings(ctx.uid);
+      const userSnap = sqliteDb.getWorkspaceSnapshot(ctx.uid, ctx.isAdmin);
       const dirs = storageProvider.getDirs();
       const processedFiles = (await fs.promises.readdir(dirs.videosProcessed).catch(() => [])).filter(
         (f) => f.endsWith('.mp4')
@@ -825,7 +841,11 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
           history: backups,
           lastBackup: backups[0] || null,
           autoBackupEnabled: appCfg.autoBackupEnabled,
+          progress: backupManager.getProgress(),
         },
+        cloudBackup: backupManager.getCloudStatus(),
+        reconciliation,
+        userVideoCount: userSnap.videos.length,
         artifacts: {
           processedFiles,
           tempFilesCount: tempFiles.length,
@@ -891,8 +911,10 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
       try {
         const created = await backupManager.createBackup({
           ownerId: req.authContext!.uid,
+          backupType: 'manual',
           includeReports: b.includeReports !== false,
           includeEvidence: Boolean(b.includeEvidence),
+          includeOriginals: Boolean(b.includeOriginals),
           selectedEvidenceFiles: Array.isArray(b.selectedEvidenceFiles)
             ? b.selectedEvidenceFiles
             : undefined,
@@ -905,6 +927,23 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
         res.status(201).json({ backup: created });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Backup creation failed.';
+        recordSystemError(msg);
+        res.status(500).json({ error: msg });
+      }
+    }
+  );
+
+  router.post(
+    '/api/system/reconcile',
+    requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    async (_req, res) => {
+      try {
+        const result = await backupManager.reconcileLibraryWithDisk(
+          deps.getFfmpegExecutable?.() ?? null
+        );
+        res.json({ reconciliation: result });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Library reconciliation failed.';
         recordSystemError(msg);
         res.status(500).json({ error: msg });
       }
@@ -927,7 +966,8 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
       try {
         const restored = await backupManager.restoreBackup(
           req.params.backupId,
-          req.authContext!.uid
+          req.authContext!.uid,
+          deps.getFfmpegExecutable?.() ?? null
         );
         res.json(restored);
       } catch (err) {

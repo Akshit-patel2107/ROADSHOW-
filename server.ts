@@ -26,6 +26,7 @@ import {
   type GeminiVideoAnalysis,
 } from './src/engine/geminiVideoAnalysis';
 import { mapCvConflictsToConflictEvents } from './src/engine/cvTrajectoryAnalyzer';
+import { buildRoadshadowAiVideoSummary } from './src/engine/videoIntelligenceSummary';
 import {
   deduplicateAdjacentFrames,
   mergeSegmentAnalyses,
@@ -51,8 +52,12 @@ import type {
   CvVideoMetadata,
   FrameDetection,
   ProcessingTimings,
+  RoadshadowAiVideoSummary,
   SegmentProgressSummary,
   TrackedTrajectory,
+  TrafficIntervalStat,
+  UnusualActivityRecord,
+  VideoCoverageSummary,
 } from './src/types/roadshadow';
 
 const execFileAsync = promisify(execFile);
@@ -71,16 +76,16 @@ const GEMINI_SEGMENT_TIMEOUT_MS = Math.max(
 );
 const CV_SERVICE_TIMEOUT_MS = Math.max(
   30000,
-  Math.min(900000, Number(process.env.CV_SERVICE_TIMEOUT_MS || 300000))
+  Math.min(3600000, Number(process.env.CV_SERVICE_TIMEOUT_MS || 300000))
 );
-const ANALYSIS_RATE_LIMIT_MAX = 15;
+const ANALYSIS_RATE_LIMIT_MAX = 120;
 const ANALYSIS_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const runtimeModes = resolveRuntimeModes();
 const storageProvider = new LocalFilesystemStorageProvider(__dirname);
 const storageDirs = storageProvider.getDirs();
 const UPLOADS_DIR = storageDirs.videosOriginals;
 const TEMP_UPLOADS_DIR = storageDirs.videosTemporary;
-const THUMBNAILS_DIR = storageDirs.evidenceScreenshots;
+const THUMBNAILS_DIR = storageDirs.videosThumbnails;
 const ANNOTATED_DIR = storageDirs.videosProcessed;
 const ANALYSES_DIR = path.resolve(__dirname, 'uploads', 'analyses');
 const sqliteDb = new SqliteDatabaseService(path.join(storageDirs.database, 'roadshadow.db'));
@@ -630,7 +635,7 @@ async function probeAndThumbnailVideo(filePath: string, fileName: string): Promi
 
   const baseName = path.parse(fileName).name;
   const thumbFileName = `${baseName}.jpg`;
-  const thumbPath = path.resolve(storageProvider.getDirs().evidenceScreenshots, thumbFileName);
+  const thumbPath = path.resolve(storageProvider.getDirs().videosThumbnails, thumbFileName);
   const seekSec = durationSec > 1.2 ? '0.5' : '0';
   let posterUrl: string | null = null;
   try {
@@ -1015,6 +1020,11 @@ interface ServerJob {
     detectionsSummary?: CvDetectionsSummary;
     tracks: CvTrackRecord[];
     conflicts: CvConflictRecord[];
+    unusualActivities?: UnusualActivityRecord[];
+    trafficIntervals?: TrafficIntervalStat[];
+    coverage?: VideoCoverageSummary;
+    aiSummary?: RoadshadowAiVideoSummary;
+    snapshotTimestampsSec?: number[];
     thresholds?: CvThresholds;
     detections: FrameDetection[];
     trajectories: TrackedTrajectory[];
@@ -1691,6 +1701,9 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         draw_trajectories: cfg.drawTrajectories ?? true,
         device: userAppCfg.processingDevice,
         calibration: current.calibration || cfg.calibration || { mode: 'uncalibrated', point_pairs: [] },
+        restricted_zones:
+          (cfg as unknown as { restrictedZones?: Array<{ label: string; polygon: number[][] }> })
+            .restrictedZones ?? undefined,
       };
 
       const fileBytes = await fs.promises.readFile(localFile.fullPath);
@@ -1811,6 +1824,10 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         detections: FrameDetection[];
         trajectories: TrackedTrajectory[];
         conflicts: CvConflictRecord[];
+        unusual_activities?: UnusualActivityRecord[];
+        traffic_intervals?: TrafficIntervalStat[];
+        coverage?: VideoCoverageSummary;
+        snapshot_timestamps_sec?: number[];
         thresholds: CvThresholds;
         processing_time_ms: number;
         warnings: string[];
@@ -1865,7 +1882,7 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         occurredAtIso: afterPoll.occurredAtIso,
       });
 
-      // Extract real incident screenshots into ROADSHADOW_DATA/evidence/screenshots/ linked to conflicts
+      // Extract real incident & unusual-activity screenshots into ROADSHADOW_DATA/evidence/screenshots/
       const screenshotTargetPath =
         annotatedVideoPath && fs.existsSync(annotatedVideoPath)
           ? annotatedVideoPath
@@ -1883,6 +1900,34 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           mutableEv.evidenceScreenshotUrl = shot.url;
         }
       }
+
+      const unusualActivities: UnusualActivityRecord[] = Array.isArray(cvResult.unusual_activities)
+        ? cvResult.unusual_activities.map((ua) => ({ ...ua }))
+        : [];
+      for (let idx = 0; idx < Math.min(12, unusualActivities.length); idx += 1) {
+        const ua = unusualActivities[idx];
+        const shot = await extractIncidentScreenshot(
+          screenshotTargetPath,
+          ua.timestamp,
+          `ua_${afterPoll.videoId}_${idx + 1}.jpg`
+        );
+        if (shot) {
+          ua.evidence_screenshot_url = shot.url;
+        }
+      }
+
+      const trafficIntervals: TrafficIntervalStat[] = Array.isArray(cvResult.traffic_intervals)
+        ? cvResult.traffic_intervals
+        : [];
+      const coverageSummary: VideoCoverageSummary = cvResult.coverage || {
+        total_duration_sec: effectiveDuration,
+        total_frames: cvResult.video_metadata?.total_frames ?? 0,
+        analyzed_frames: cvResult.video_metadata?.processed_frames ?? 0,
+        decoded_through_sec: effectiveDuration,
+        complete_coverage: (cvResult.video_metadata?.processed_frames ?? 0) > 0,
+        chunks_processed: Math.max(1, Math.ceil(Math.max(1, effectiveDuration) / 300)),
+        incomplete_reason: null,
+      };
 
       const warnings = [...(cvResult.warnings || [])];
       let geminiSummary: GeminiVideoAnalysis | undefined;
@@ -1902,6 +1947,41 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         }
       }
 
+      const dbVideoRow = sqliteDb.getVideoById(afterPoll.videoId);
+      const aiSummary = buildRoadshadowAiVideoSummary({
+        video: {
+          id: afterPoll.videoId,
+          fileName: localFile.fileName,
+          title: dbVideoRow?.title ? String(dbVideoRow.title) : localFile.fileName,
+          cameraId: dbVideoRow?.camera_id ? String(dbVideoRow.camera_id) : 'camera',
+          durationSec: effectiveDuration,
+          width: cvResult.video_metadata?.width ?? probe.width,
+          height: cvResult.video_metadata?.height ?? probe.height,
+          fps: effectiveFps,
+          status: 'Completed',
+          createdAt: dbVideoRow?.created_at ? String(dbVideoRow.created_at) : afterPoll.createdAt,
+          updatedAt: new Date().toISOString(),
+          detectionsSummary: cvResult.detections_summary,
+          tracks: cvResult.tracks || [],
+          unusualActivities,
+          trafficIntervals,
+          coverage: coverageSummary,
+          geminiAnalysis: geminiSummary,
+        },
+        job: {
+          createdAt: afterPoll.createdAt,
+          updatedAt: new Date().toISOString(),
+          status: 'Completed',
+          engineMode: 'CV_SERVICE',
+          modelVersion: cvResult.model_version || 'YOLOv8 + ByteTrack',
+        },
+        events: conflictEvents,
+        unusualActivities,
+        trafficIntervals,
+        coverage: coverageSummary,
+        geminiAnalysis: geminiSummary,
+      });
+
       const fullPayload = {
         annotatedVideoUrl,
         calibration: cvResult.calibration,
@@ -1911,6 +1991,11 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         detectionsSummary: cvResult.detections_summary,
         tracks: cvResult.tracks || [],
         conflicts: cvResult.conflicts || [],
+        unusualActivities,
+        trafficIntervals,
+        coverage: coverageSummary,
+        aiSummary,
+        snapshotTimestampsSec: cvResult.snapshot_timestamps_sec || [],
         thresholds: cvResult.thresholds,
         detections: cvResult.detections || [],
         trajectories: cvResult.trajectories || [],
@@ -1994,6 +2079,10 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           tracks: cvResult.tracks || [],
           detections: cvResult.detections || [],
           trajectories: cvResult.trajectories || [],
+          unusualActivities,
+          trafficIntervals,
+          coverage: coverageSummary,
+          aiSummary,
           geminiAnalysis: geminiSummary,
           events: conflictEvents as unknown as Array<Record<string, unknown>>,
         });
@@ -2697,6 +2786,49 @@ async function executeJobAsync(jobId: string): Promise<void> {
       finalCheck.modelVersion = effectiveModelLabel;
       finalCheck.analyzedFrames = totalFramesAnalyzed;
       finalCheck.detectedObjectCount = detectionsSummary.total_detections;
+      const fallbackCoverage: VideoCoverageSummary = {
+        total_duration_sec: effectiveDuration,
+        total_frames: Math.round(effectiveDuration * (videoMetadata.fps || 25)),
+        analyzed_frames: totalFramesAnalyzed,
+        decoded_through_sec: effectiveDuration,
+        complete_coverage: completedSegs.length === plannedSegments.length && plannedSegments.length > 0,
+        chunks_processed: plannedSegments.length,
+        incomplete_reason:
+          completedSegs.length < plannedSegments.length
+            ? `Analyzed ${completedSegs.length}/${plannedSegments.length} video segments.`
+            : null,
+      };
+      const dbFallbackRow = sqliteDb.getVideoById(finalCheck.videoId);
+      const fallbackAiSummary = buildRoadshadowAiVideoSummary({
+        video: {
+          id: finalCheck.videoId,
+          fileName: dbFallbackRow?.file_name ? String(dbFallbackRow.file_name) : `video_${finalCheck.videoId}.mp4`,
+          title: dbFallbackRow?.title ? String(dbFallbackRow.title) : `Video ${finalCheck.videoId}`,
+          cameraId: dbFallbackRow?.camera_id ? String(dbFallbackRow.camera_id) : 'camera',
+          durationSec: effectiveDuration,
+          width: videoMetadata.width,
+          height: videoMetadata.height,
+          fps: videoMetadata.fps,
+          status: 'Completed',
+          createdAt: dbFallbackRow?.created_at ? String(dbFallbackRow.created_at) : finalCheck.createdAt,
+          updatedAt: new Date().toISOString(),
+          detectionsSummary,
+          tracks: [],
+          coverage: fallbackCoverage,
+          geminiAnalysis: mergedAnalysis,
+        },
+        job: {
+          createdAt: finalCheck.createdAt,
+          updatedAt: new Date().toISOString(),
+          status: 'Completed',
+          engineMode: 'GEMINI_AI',
+          modelVersion: effectiveModelLabel,
+        },
+        events: conflictEvents,
+        coverage: fallbackCoverage,
+        geminiAnalysis: mergedAnalysis,
+      });
+
       finalCheck.trackingCount = mergedAnalysis.events.length;
       finalCheck.conflictCount = conflictEvents.length;
       finalCheck.processingTimeMs = totalMs;
@@ -2707,6 +2839,10 @@ async function executeJobAsync(jobId: string): Promise<void> {
         detectionsSummary,
         tracks: [],
         conflicts: [],
+        unusualActivities: [],
+        trafficIntervals: [],
+        coverage: fallbackCoverage,
+        aiSummary: fallbackAiSummary,
         detections: [],
         trajectories: [],
         events: conflictEvents,
@@ -2734,6 +2870,10 @@ async function executeJobAsync(jobId: string): Promise<void> {
           tracks: [],
           detections: [],
           trajectories: [],
+          unusualActivities: [],
+          trafficIntervals: [],
+          coverage: fallbackCoverage,
+          aiSummary: fallbackAiSummary,
           geminiAnalysis: mergedAnalysis,
           events: conflictEvents as unknown as Array<Record<string, unknown>>,
         });
@@ -2887,6 +3027,7 @@ async function startServer() {
       getQueueSummary,
       probeCvWorkerHealth: async (force?: boolean) =>
         (await probeCvWorkerHealth(force)) as unknown as Record<string, unknown>,
+      getFfmpegExecutable: () => resolveFfmpegExecutable(),
       recordSystemError,
       getRecentSystemErrors: () => [...recentSystemErrors],
     })
@@ -3116,11 +3257,22 @@ async function startServer() {
     res.sendFile(resolved);
   });
 
-  // Serve extracted JPEG thumbnails safely (authenticated)
+  // Serve extracted JPEG thumbnails safely (authenticated + owner verified when associated with a video)
   app.get('/api/uploads/thumbnails/:fileName', requireAuthOrMediaToken, (req, res) => {
     const safeName = path.basename(req.params.fileName);
     if (!/^[a-zA-Z0-9._\-]+\.jpg$/i.test(safeName)) {
       res.status(400).json({ error: 'Invalid thumbnail identifier.' });
+      return;
+    }
+    const caller = req.authContext!;
+    const vidGuess = safeName
+      .replace(/^thumb_/, '')
+      .replace(/_thumb\.jpg$/i, '')
+      .replace(/\.jpg$/i, '');
+    const dbVid = sqliteDb.getVideoById(vidGuess) || sqliteDb.getVideoByPosterFileName(safeName);
+    const matchedOwner = dbVid ? String(dbVid.owner_id) : undefined;
+    if (matchedOwner && matchedOwner !== caller.uid && !caller.isAdmin) {
+      res.status(403).json({ error: 'Access denied to this video thumbnail.' });
       return;
     }
     const resolved = storageProvider.resolveScreenshotOrThumbnail(safeName);

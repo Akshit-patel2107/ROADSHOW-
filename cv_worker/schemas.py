@@ -43,6 +43,7 @@ class AnalysisConfigRequest(BaseModel):
     target_width: Optional[int] = Field(default=1280, ge=320, le=3840)
     draw_trajectories: bool = True
     device: Literal["auto", "cpu", "cuda"] = "auto"
+    restricted_zones: List[List[Tuple[float, float]]] = Field(default_factory=list)
     calibration: Optional[CalibrationConfig] = None
 
 
@@ -158,7 +159,54 @@ class CvConflictRecordSchema(BaseModel):
     method: str
     measurement_mode: Literal["calibrated", "uncalibrated_pixel"] = "uncalibrated_pixel"
     movement_direction: str
+    interaction_tier: Optional[str] = None
+    duration_sec: float = 1.0
     evidence: CvConflictEvidenceSchema
+
+
+class CvUnusualActivitySchema(BaseModel):
+    id: str
+    activity_type: Literal[
+        "Unusual activity detected",
+        "Possible restricted-zone entry",
+        "Suspected obstruction",
+        "Requires human review",
+    ]
+    category_label: str
+    timestamp: float
+    duration_sec: float = 0.0
+    frame_number: int
+    severity: Literal["low", "moderate", "high", "critical"]
+    confidence: float
+    track_ids: List[str] = Field(default_factory=list)
+    object_classes: List[str] = Field(default_factory=list)
+    location_xy: Optional[Tuple[float, float]] = None
+    location_xy_norm: Optional[Tuple[float, float]] = None
+    description: str
+    evidence_screenshot_url: Optional[str] = None
+    requires_human_review: bool = True
+
+
+class CvTrafficIntervalSchema(BaseModel):
+    interval_start_sec: float
+    interval_end_sec: float
+    label: str
+    active_vehicles: int
+    active_pedestrians: int
+    by_class: Dict[str, int] = Field(default_factory=dict)
+    density_level: Literal["low", "moderate", "high"]
+    dominant_flow: str
+    event_count: int = 0
+
+
+class CvCoverageSchema(BaseModel):
+    total_duration_sec: float
+    total_frames: int
+    analyzed_frames: int
+    decoded_through_sec: float
+    complete_coverage: bool = True
+    chunks_processed: int = 1
+    incomplete_reason: Optional[str] = None
 
 
 class CvVideoMetadataSchema(BaseModel):
@@ -204,8 +252,12 @@ class CvAnalysisResultSchema(BaseModel):
     detections: List[FrameDetectionSchema]
     trajectories: List[TrackedTrajectorySchema]
     conflicts: List[CvConflictRecordSchema]
+    unusual_activities: List[CvUnusualActivitySchema] = Field(default_factory=list)
+    traffic_intervals: List[CvTrafficIntervalSchema] = Field(default_factory=list)
+    coverage: Optional[CvCoverageSchema] = None
     thresholds: Dict[str, Any]
     processing_time_ms: int
     warnings: List[str] = Field(default_factory=list)
     annotated_video_ready: bool = False
+    snapshot_timestamps_sec: List[float] = Field(default_factory=list)
     snapshot_timestamps_sec: List[float] = Field(default_factory=list)

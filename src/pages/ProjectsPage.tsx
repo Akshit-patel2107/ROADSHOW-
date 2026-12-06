@@ -23,7 +23,18 @@ import { useRoadshadow } from '../context/RoadshadowContext';
 import { canPerformAction, sanitizeFirestoreId, validateVideoFileMeta } from '../engine/validation';
 import { ConfirmDialog } from '../components/ToastContainer';
 import { fetchDemoSampleVideoFile, roadshadowFetch, uploadVideoWithProgress } from '../lib/apiClient';
-import type { ConflictEvent, FrameDetection, ProcessingJob, Project, TrackedTrajectory, VideoRecord } from '../types/roadshadow';
+import type {
+  ConflictEvent,
+  FrameDetection,
+  ProcessingJob,
+  Project,
+  RoadshadowAiVideoSummary,
+  TrackedTrajectory,
+  TrafficIntervalStat,
+  UnusualActivityRecord,
+  VideoCoverageSummary,
+  VideoRecord,
+} from '../types/roadshadow';
 
 type ProjectFilterTab = 'recent' | 'all' | 'active' | 'archived';
 const PAGE_SIZE = 6;
@@ -347,6 +358,11 @@ export function ProjectsPage() {
         const { job: initialJob } = (await jobResp.json()) as { job: ProcessingJob };
         let currentJob: ProcessingJob & {
           resultPayload?: {
+            annotatedVideoUrl?: string;
+            unusualActivities?: UnusualActivityRecord[];
+            trafficIntervals?: TrafficIntervalStat[];
+            coverage?: VideoCoverageSummary;
+            aiSummary?: RoadshadowAiVideoSummary;
             detections: FrameDetection[];
             trajectories: TrackedTrajectory[];
             events: ConflictEvent[];
@@ -398,6 +414,11 @@ export function ProjectsPage() {
           status: analysisSucceeded ? 'Completed' : 'Failed',
           errorMessage: analysisSucceeded ? undefined : cvAnalysisFailedMessage ?? undefined,
           isDemonstration: false,
+          annotatedVideoUrl: analysisSucceeded ? currentJob.resultPayload?.annotatedVideoUrl : undefined,
+          unusualActivities: analysisSucceeded ? currentJob.resultPayload?.unusualActivities || [] : [],
+          trafficIntervals: analysisSucceeded ? currentJob.resultPayload?.trafficIntervals || [] : [],
+          coverage: analysisSucceeded ? currentJob.resultPayload?.coverage : undefined,
+          aiSummary: analysisSucceeded ? currentJob.resultPayload?.aiSummary : undefined,
           detections: analysisSucceeded ? currentJob.resultPayload?.detections || [] : [],
           trajectories: analysisSucceeded ? currentJob.resultPayload?.trajectories || [] : [],
           createdAt: nowIso,

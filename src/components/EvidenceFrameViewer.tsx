@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Eye } from 'lucide-react';
+import { withMediaToken } from '../lib/apiClient';
 import type { ConflictEvent, VideoRecord } from '../types/roadshadow';
 
 export function EvidenceFrameViewer({
@@ -23,10 +24,11 @@ export function EvidenceFrameViewer({
     vid.playsInline = true;
     vid.crossOrigin = 'anonymous';
     vid.preload = 'auto';
-    vid.src =
+    const rawSrc =
       viewMode === 'annotated' && video.annotatedVideoUrl
         ? video.annotatedVideoUrl
         : video.fileUrl;
+    vid.src = withMediaToken(rawSrc) || rawSrc;
 
     const onSeeked = () => {
       if (cancelled) return;
@@ -162,7 +164,11 @@ export function EvidenceFrameViewer({
     }
   }, [viewMode, frameDetections, conflictPointNorm, video?.trajectories, event.involvedTrackIds, event.timestampSec]);
 
-  const imgSrc = capturedUrl || video?.posterUrl || null;
+  const imgSrc =
+    capturedUrl ||
+    withMediaToken(event.evidenceScreenshotUrl) ||
+    withMediaToken(video?.posterUrl) ||
+    null;
 
   return (
     <div className="rounded-xl border border-[#D5DEE7] bg-[#F4F7FA] overflow-hidden space-y-2 p-3">

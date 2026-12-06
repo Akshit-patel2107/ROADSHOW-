@@ -19,9 +19,12 @@ export interface StorageBreakdown {
   availableDiskBytes: number;
   usedDiskBytes: number;
   diskUsagePercent: number;
+  freePercent: number;
   roadshadowTotalBytes: number;
   originalsBytes: number;
   processedBytes: number;
+  thumbnailsBytes: number;
+  incidentClipsBytes: number;
   temporaryBytes: number;
   archivedBytes: number;
   reportsBytes: number;
