@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <span className="hidden sm:inline md:hidden font-semibold tracking-tight text-sm text-[#263B52] whitespace-nowrap shrink-0">
-              ROADSHOW 2.0
+              ROADSHOW
             </span>
 
             {/* Current Project Switcher */}

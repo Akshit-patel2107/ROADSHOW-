@@ -72,7 +72,7 @@ export const IllustratedNavbar: React.FC<IllustratedNavbarProps> = ({
             style={{ fontFamily: ILLUSTRATED_FONTS.heading }}
             className="text-lg font-bold tracking-tight text-[#263B52]"
           >
-            ROADSHOW <span className="text-[#648EBA]">2.0</span>
+            ROADSHOW
           </span>
         </a>
 

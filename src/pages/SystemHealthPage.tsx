@@ -606,7 +606,7 @@ export function SystemHealthPage() {
 
         <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-4">
           <div className="flex items-center justify-between text-xs text-[#52645C]">
-            <span>ROADSHADOW Consumption</span>
+            <span>ROADSHOW Storage Consumption</span>
             <FolderCog className="w-4 h-4 text-[#398B78]" />
           </div>
           <p className="text-xl font-bold font-mono text-[#344B45] mt-2">

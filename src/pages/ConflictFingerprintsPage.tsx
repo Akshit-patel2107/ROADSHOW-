@@ -75,7 +75,7 @@ export function ConflictFingerprintsPage() {
   const handleExportFingerprint = (fp: ConflictFingerprint) => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      platform: 'ROADSHADOW Conflict Fingerprint Report',
+      platform: 'ROADSHOW Conflict Fingerprint Report',
       disclaimer:
         'Observed frequency and risk distributions are computed strictly from stored candidate conflict events. Provisional risk scores are not accident probabilities.',
       fingerprint: fp,
@@ -173,7 +173,7 @@ export function ConflictFingerprintsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">ROADSHADOW Conflict Fingerprint</h1>
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">ROADSHOW Conflict Fingerprint</h1>
           <p className="text-sm text-[#52645C] mt-1">
             Recurring patterns of potentially dangerous road-user interactions aggregated across location, time window, conflict zone, and road-user pairing. Low-sample patterns (&lt;4 observations) are explicitly marked Preliminary.
           </p>
@@ -211,7 +211,7 @@ export function ConflictFingerprintsPage() {
               Insufficient Recurring Observations Yet
             </h2>
             <p className="text-sm text-[#52645C] mt-2 leading-relaxed">
-              ROADSHADOW only creates a Conflict Fingerprint when at least two non-false-positive conflict events share the same location, time window, road-user pairing, and conflict type.
+              ROADSHOW only creates a Conflict Fingerprint when at least two non-false-positive conflict events share the same location, time window, road-user pairing, and conflict type.
             </p>
           </div>
           {(() => {

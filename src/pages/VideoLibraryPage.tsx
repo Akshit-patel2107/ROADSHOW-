@@ -274,7 +274,7 @@ export function VideoLibraryPage() {
         </div>
 
         <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-4">
-          <p className="text-xs text-[#52645C]">Total ROADSHADOW Disk Used</p>
+          <p className="text-xs text-[#52645C]">Total ROADSHOW Disk Used</p>
           <p className="text-2xl font-bold font-mono text-[#344B45] mt-1">
             {diskTelemetry ? formatBytes(diskTelemetry.roadshadowTotalBytes) : '—'}
           </p>

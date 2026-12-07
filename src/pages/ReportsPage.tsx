@@ -378,7 +378,7 @@ export function ReportsPage() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(15.5);
     doc.setTextColor(255, 255, 255);
-    doc.text('ROADSHADOW 2.0 — Predictive Road Safety Decision Report', margin, 36);
+    doc.text('ROADSHOW — Predictive Road Safety Decision Report', margin, 36);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(226, 232, 240);

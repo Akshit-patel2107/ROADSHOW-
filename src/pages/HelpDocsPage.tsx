@@ -19,7 +19,7 @@ export function HelpDocsPage() {
           Help &amp; Methodology Documentation
         </h1>
         <p className="text-sm text-[#52645C] mt-1 max-w-3xl">
-          Scientific methodology, provisional risk scoring transparency, computer vision worker deployment, and authentication configuration for ROADSHADOW.
+          Scientific methodology, provisional risk scoring transparency, computer vision worker deployment, and authentication configuration for ROADSHOW.
         </p>
       </div>
 
@@ -30,7 +30,7 @@ export function HelpDocsPage() {
           Scientific Boundaries &amp; Risk Score Disclaimer
         </h2>
         <p className="text-sm text-[#52645C] leading-relaxed">
-          ROADSHADOW identifies and prioritizes <strong className="text-[#344B45]">potential near-miss conflicts</strong> observed in traffic video footage. It does <strong className="text-[#344B45]">not</strong> claim to predict accidents with certainty, and the provisional 0–100 Risk Score is <strong className="text-[#344B45]">not a statistical probability of an accident</strong>.
+          ROADSHOW identifies and prioritizes <strong className="text-[#344B45]">potential near-miss conflicts</strong> observed in traffic video footage. It does <strong className="text-[#344B45]">not</strong> claim to predict accidents with certainty, and the provisional 0–100 Risk Score is <strong className="text-[#344B45]">not a statistical probability of an accident</strong>.
         </p>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#52645C]">
           <li>

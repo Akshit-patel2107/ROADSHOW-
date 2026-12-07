@@ -86,7 +86,7 @@ export function LiveAnalysisPage() {
       <div>
         <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Live CCTV &amp; RTSP Analysis Adapter</h1>
         <p className="text-sm text-[#52645C] mt-1">
-          Secure server-side RTSP-to-Processing-Service architecture. ROADSHADOW never renders fake live CCTV feeds or exposes camera credentials to browsers.
+          Secure server-side RTSP-to-Processing-Service architecture. ROADSHOW never renders fake live CCTV feeds or exposes camera credentials to browsers.
         </p>
       </div>
 
@@ -109,7 +109,7 @@ export function LiveAnalysisPage() {
                     : 'Upload Analysis Pipeline Ready'}
               </h2>
               <p className="text-sm text-[#52645C] mt-1 leading-relaxed">
-                ROADSHADOW runs real YOLOv8 + ByteTrack computer vision ({serverHealth.cvWorker?.modelVersion || 'yolov8n.pt'} · {serverHealth.cvWorker?.status || 'checked'}) and optional Gemini AI summarization on uploaded traffic footage (MP4/MOV/AVI/WebM). Continuous live RTSP stream decoding requires a dedicated stream relay worker; use Upload Video to analyse recorded junction clips.
+                ROADSHOW runs real YOLOv8 + ByteTrack computer vision ({serverHealth.cvWorker?.modelVersion || 'yolov8n.pt'} · {serverHealth.cvWorker?.status || 'checked'}) and optional Gemini AI summarization on uploaded traffic footage (MP4/MOV/AVI/WebM). Continuous live RTSP stream decoding requires a dedicated stream relay worker; use Upload Video to analyse recorded junction clips.
               </p>
             </div>
           </div>

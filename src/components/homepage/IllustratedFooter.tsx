@@ -26,7 +26,7 @@ export const IllustratedFooter: React.FC<IllustratedFooterProps> = ({
               style={{ fontFamily: ILLUSTRATED_FONTS.heading }}
               className="text-lg font-bold tracking-tight text-[#F1E9DC]"
             >
-              ROADSHOW <span className="text-[#9DBDDD]">2.0</span>
+              ROADSHOW
             </span>
           </div>
           <p className="text-sm leading-relaxed text-[#9DBDDD] max-w-sm">
@@ -86,7 +86,7 @@ export const IllustratedFooter: React.FC<IllustratedFooterProps> = ({
       </div>
 
       <div className="max-w-[1640px] w-full mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9DBDDD]/85">
-        <span>&copy; {new Date().getFullYear()} ROADSHOW 2.0 · IIT Bombay I-Hack Ideathon</span>
+        <span>&copy; {new Date().getFullYear()} ROADSHOW · IIT Bombay I-Hack Ideathon</span>
         <span className="font-medium text-[#E8B978]">
           Every road has a story. Every journey deserves safety.
         </span>

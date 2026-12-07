@@ -439,7 +439,7 @@ export const RoadJourneyScenes4To7: React.FC<RoadJourneyScenes4To7Props> = ({
               onClick={onExperience}
               className="inline-flex items-center gap-2.5 px-8 py-4 rounded-full bg-[#263B52] hover:bg-[#1C2C3E] text-[#F1E9DC] font-semibold text-sm shadow-lg transition-all cursor-pointer"
             >
-              Experience ROADSHOW 2.0
+              Experience ROADSHOW
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>

@@ -145,7 +145,7 @@ export function JunctionImprovementLabPage() {
     if (!comparison) return;
     const payload = {
       exportedAt: new Date().toISOString(),
-      platform: 'ROADSHADOW 2.0 — Road Digital Twin Scenario Comparison',
+      platform: 'ROADSHOW — Road Digital Twin Scenario Comparison',
       comparison,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

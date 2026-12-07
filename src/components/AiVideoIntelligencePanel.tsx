@@ -150,7 +150,7 @@ export function AiVideoIntelligencePanel({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#398B78]/12 text-[#0E7490] border border-[#398B78]/30">
               <Sparkles className="w-3.5 h-3.5" />
-              ROADSHADOW AI VIDEO SUMMARY
+              ROADSHOW AI VIDEO SUMMARY
             </span>
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${

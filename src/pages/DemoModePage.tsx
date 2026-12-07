@@ -64,7 +64,7 @@ export function DemoModePage() {
             Demonstration Mode
           </h1>
           <p className="text-sm text-[#52645C] mt-1 max-w-3xl">
-            Explore ROADSHADOW with the Anand Road Safety Pilot sample dataset, or switch back to your authenticated Cloud Firestore workspace. Sample data is always explicitly labelled and never presented as live camera tracking.
+            Explore ROADSHOW with the Anand Road Safety Pilot sample dataset, or switch back to your authenticated Cloud Firestore workspace. Sample data is always explicitly labelled and never presented as live camera tracking.
           </p>
         </div>
 

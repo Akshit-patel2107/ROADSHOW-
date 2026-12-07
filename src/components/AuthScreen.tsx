@@ -254,7 +254,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             </span>
             <span className="leading-tight">
               <span className="block font-semibold tracking-tight text-sm text-[#263B52]">
-                ROADSHOW 2.0
+                ROADSHOW
               </span>
               <span className="block text-[10px] uppercase tracking-[0.12em] text-[#648EBA]">
                 Road Intelligence
@@ -285,7 +285,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             </p>
             <h1 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#263B52] mt-1">
               {mode === 'login'
-                ? 'Sign in to ROADSHOW 2.0'
+                ? 'Sign in to ROADSHOW'
                 : mode === 'register'
                   ? 'Create analyst account'
                   : 'Reset password'}

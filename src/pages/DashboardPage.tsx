@@ -438,7 +438,7 @@ export function DashboardPage() {
         <EmptyState
           icon={<Video className="w-6 h-6" />}
           title="No Traffic Videos Analysed Yet"
-          description="ROADSHADOW never displays fabricated totals as live data. Start by registering a monitored road location, uploading MP4/MOV/WebM/AVI footage, or exploring the Anand pilot dataset."
+          description="ROADSHOW never displays fabricated totals as live data. Start by registering a monitored road location, uploading MP4/MOV/WebM/AVI footage, or exploring the Anand pilot dataset."
           action={
             <>
               <Button variant="primary" leftIcon={<Upload className="w-4 h-4" />} onClick={() => navigate('/upload')}>

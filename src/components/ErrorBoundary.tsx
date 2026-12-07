@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component<
             <div className="flex items-center gap-3 text-[#E5484D]">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h1 className="text-lg font-semibold text-[#F5F8FC]">
-                ROADSHADOW Application Recovery
+                ROADSHOW Application Recovery
               </h1>
             </div>
             <p className="text-sm text-[#A9B8CA] leading-relaxed">{this.state.message}</p>

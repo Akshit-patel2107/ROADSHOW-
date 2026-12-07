@@ -145,7 +145,7 @@ export function Sidebar({
           type="button"
           onClick={onBrandClick}
           className="flex items-center gap-2.5 text-left rounded-full focus-visible:outline-none cursor-pointer"
-          title="ROADSHOW 2.0 Overview"
+          title="ROADSHOW Overview"
         >
           <span className="w-9 h-9 rounded-full bg-[#263B52] flex items-center justify-center shrink-0 shadow-xs">
             <Shield className="w-4 h-4 text-[#E8B978]" aria-hidden="true" />
@@ -153,7 +153,7 @@ export function Sidebar({
           {!collapsed && (
             <span className="leading-tight">
               <span className="block font-semibold tracking-tight text-sm text-[#263B52] whitespace-nowrap">
-                ROADSHOW 2.0
+                ROADSHOW
               </span>
               <span className="block text-[10px] uppercase tracking-[0.12em] text-[#648EBA]">
                 Road Intelligence

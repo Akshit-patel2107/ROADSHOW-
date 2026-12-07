@@ -227,7 +227,7 @@ export const IllustratedHero: React.FC<IllustratedHeroProps> = ({
             style={{ fontFamily: ILLUSTRATED_FONTS.heading }}
             className="hero-copy-reveal mt-6 text-sm font-bold tracking-[0.16em] uppercase text-[#648EBA]"
           >
-            ROADSHOW 2.0
+            ROADSHOW
           </div>
 
           <h1
