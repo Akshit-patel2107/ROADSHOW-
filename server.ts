@@ -3256,6 +3256,7 @@ async function executeJobAsync(jobId: string): Promise<void> {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '6mb' }));
 
   // Clean up any leftover temporary staging files from prior interrupted uploads
@@ -3312,7 +3313,7 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    if (process.env.NODE_ENV === 'production') {
+    if (process.env.NODE_ENV === 'production' && (req.secure || req.headers['x-forwarded-proto'] === 'https')) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
 
@@ -3323,6 +3324,11 @@ async function startServer() {
         `http://localhost:${PORT}`,
         `http://127.0.0.1:${PORT}`,
       ]);
+      const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.trim() : '';
+      if (hostHeader) {
+        allowedOrigins.add(`https://${hostHeader}`);
+        allowedOrigins.add(`http://${hostHeader}`);
+      }
       if (tunnelState.publicUrl) {
         allowedOrigins.add(tunnelState.publicUrl);
       }

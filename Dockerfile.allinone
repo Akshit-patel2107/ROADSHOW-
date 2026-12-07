@@ -1,0 +1,62 @@
+# ROADSHOW 2.0 — All-in-One Single-Container Image (Free Cloud Tier Compatible: 16 GB RAM HF Spaces, Oracle Free VM, etc.)
+# Runs both Express/SQLite/React (`0.0.0.0:7860`) and Python YOLOv8n + ByteTrack + RDD2022 (`127.0.0.1:8000`) in one container.
+FROM node:24-slim
+
+WORKDIR /app
+
+# Install Python 3 runtime, venv, FFmpeg, and OpenCV native shared libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-venv \
+    ffmpeg \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    curl \
+    ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+# Setup isolated Python virtualenv and install CV worker dependencies
+RUN python3 -m venv /opt/cv_venv
+COPY cv_worker/requirements.txt ./cv_worker/requirements.txt
+RUN /opt/cv_venv/bin/pip install --no-cache-dir --upgrade pip \
+  && /opt/cv_venv/bin/pip install --no-cache-dir -r ./cv_worker/requirements.txt
+
+# Copy CV worker source & download verified YOLOv8n + RDD2022 weights
+COPY cv_worker/*.py ./cv_worker/
+COPY cv_worker/models/MODEL_LICENSES.md ./cv_worker/models/MODEL_LICENSES.md
+ENV YOLO_CONFIG_DIR=/app/.ultralytics
+ENV CV_JOBS_DIR=/app/jobs_data
+ENV MPLCONFIGDIR=/tmp/matplotlib
+RUN mkdir -p /app/.ultralytics /app/jobs_data /app/cv_worker/models /tmp/matplotlib /data \
+  && curl -fsSL -L "https://huggingface.co/dronefreak/rdd2022-yolov8n/resolve/main/best.pt" -o /app/cv_worker/models/rdd2022_yolov8n.pt \
+  && /opt/cv_venv/bin/python -c "from ultralytics import YOLO; YOLO('yolov8n.pt'); YOLO('/app/cv_worker/models/rdd2022_yolov8n.pt')"
+
+# Install Node dependencies and build Vite frontend
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html tsconfig.json vite.config.ts server.ts ./
+COPY firebase-applet-config.json firebase-blueprint.json firebase.json firestore.rules storage.rules ./
+COPY src ./src
+RUN npm run build
+
+# All-in-one supervisor entrypoint (strips CRLF if built from Windows)
+COPY scripts/start-allinone.sh ./scripts/start-allinone.sh
+RUN sed -i 's/\r$//' /app/scripts/start-allinone.sh \
+  && chmod +x /app/scripts/start-allinone.sh \
+  && chmod -R 777 /data /app /opt/cv_venv
+
+ENV NODE_ENV=production
+ENV PORT=7860
+ENV STORAGE_MODE=local
+ENV DATABASE_MODE=sqlite
+ENV PROCESSING_MODE=local
+ENV AUTH_MODE=local
+ENV ROADSHADOW_DATA_DIR=/data
+ENV CV_SERVICE_URL=http://127.0.0.1:8000
+ENV MAX_UPLOAD_MB=250
+
+EXPOSE 7860
+
+CMD ["/app/scripts/start-allinone.sh"]

@@ -4,7 +4,11 @@ ROADSHADOW_DATA
 ROADSHADOW_FINAL_AUDIT
 uploads
 test_assets
-cv_worker
+cv_worker/.venv
+cv_worker/.ultralytics
+cv_worker/jobs_data
+cv_worker/__pycache__
+cv_worker/.pytest_cache
 .env
 .git
 *.log

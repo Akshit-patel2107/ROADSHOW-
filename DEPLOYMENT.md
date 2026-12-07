@@ -4,12 +4,41 @@ ROADSHOW consists of two stateful/compute services:
 1. **Web + API + SQLite WAL Server (`roadshow-web`, port `3000`)** — [Dockerfile](Dockerfile)
 2. **Python YOLOv8n + ByteTrack + RDD2022 CV Worker (`cv-worker`, port `8000`)** — [cv_worker/Dockerfile](cv_worker/Dockerfile)
 
-> **Why not serverless Vercel alone for AI processing?**  
-> YOLOv8/PyTorch video decoding, FFmpeg processing, ByteTrack tracking, and persistent SQLite WAL storage exceed serverless execution limits and require persistent disk storage. Use Option A, B, or C below.
+> **Why do free hosts like Vercel / Render Free fail with HTTP 502 or OOM errors?**  
+> - **Vercel / Netlify:** Static/serverless only — no persistent SQLite disk and cannot run PyTorch/YOLOv8/FFmpeg.  
+> - **Render Free:** Caps RAM at **512 MB** with no persistent disk, which immediately OOM-crashes PyTorch + YOLOv8 (`cv-worker`).  
+> - **Use one of the genuinely free ($0) full-stack options below instead.**
 
 ---
 
-## Option A — Permanent Full-Stack Hosting on Railway or Render (Recommended)
+## Option Free-1 — 100% Free Cloud All-in-One Docker: Hugging Face Spaces (16 GB RAM, 2 vCPU, No Card)
+
+Deploy **everything** (`roadshow-web` + SQLite + built React app + `cv_worker` YOLOv8n/ByteTrack/RDD2022) inside one free 16 GB RAM container using [`Dockerfile.allinone`](Dockerfile.allinone):
+1. Create a new **Space** on Hugging Face -> choose **Docker** -> **CPU basic (2 vCPU, 16 GB RAM, Free)**.
+2. Copy [`Dockerfile.allinone`](Dockerfile.allinone) to `Dockerfile` in your Space (or set up a Space `README.md` frontmatter with `sdk: docker` and `app_port: 7860`) and push this repo.
+3. Add Space **Secrets / Variables** in Space Settings (optional but recommended):
+   - `GEMINI_API_KEY`: your Gemini AI Studio key
+   - `MEDIA_TOKEN_SECRET`: random 64-char hex string
+   - `VITE_ENABLE_FIREBASE`: `false`
+4. Your full-stack public URL (`https://<your-username>-<space-name>.hf.space`) serves every feature with **0 OOM errors**.  
+   *(Note: HF free Space `/data` resets if the Space sleeps/rebuilds — download/restore backups in **System Health -> Local Backups**, or attach a free 10 GB Cloudflare R2 bucket via `BACKUP_ENABLED=true`.)*
+
+---
+
+## Option Free-2 — $0 Forever Self-Hosted Live Public Link (Cloudflare Tunnel + Your Laptop / Free Oracle VM)
+
+1. Start ROADSHOW locally using `start-roadshow.bat` (`:8000` CV worker + `:3000` web/SQLite).
+2. Install Cloudflare's free CLI once on Windows:
+   ```powershell
+   winget install Cloudflare.cloudflared
+   ```
+3. Either open **System Health -> Remote Access -> Start Quick Tunnel** for an instant `https://....trycloudflare.com` URL, OR run a free Cloudflare Named Tunnel (`cloudflared tunnel run ...`) for a permanent custom domain URL with full SSD SQLite persistence and $0 hosting fees.
+
+*(Same command `docker compose up -d --build` also runs 24/7 at $0/month on an **Oracle Cloud Always Free ARM VM** with 24 GB RAM & 200 GB persistent disk.)*
+
+---
+
+## Option A — Managed PaaS Hosting on Railway or Render (Paid Plans for Disk + RAM)
 
 ### Render (Blueprint Ready via `render.yaml`)
 1. Connect GitHub repository `Akshit-patel2107/ROADSHOW-` on Render -> **New Blueprint** (automatically reads `render.yaml`).
