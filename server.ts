@@ -112,7 +112,18 @@ function recordSystemError(msg: string) {
 const MEDIA_TOKEN_SECRET = (() => {
   const fromEnv = process.env.MEDIA_TOKEN_SECRET?.trim();
   if (fromEnv && fromEnv.length >= 16) return fromEnv;
-  return crypto.randomBytes(32).toString('hex');
+  const secretFile = path.join(storageDirs.database, '.media_secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      const stored = fs.readFileSync(secretFile, 'utf8').trim();
+      if (stored.length >= 32) return stored;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
 })();
 
 if (!fs.existsSync(ANALYSES_DIR)) {
@@ -3228,8 +3239,15 @@ async function startServer() {
     dispatchJobAsync(recoveredId);
   }
 
-  // Strict CORS origin validation (same-origin, local dev, and active Quick Tunnel only)
+  // Security HTTP headers + Strict CORS origin validation (same-origin, local dev, ALLOWED_ORIGINS, APP_URL, active Quick Tunnel)
   app.use(async (req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
     const origin = req.headers.origin;
     if (origin) {
       const tunnelState = await tunnelManager.getStatus();
@@ -3243,8 +3261,15 @@ async function startServer() {
       if (process.env.APP_URL && /^https?:\/\//i.test(process.env.APP_URL)) {
         allowedOrigins.add(process.env.APP_URL.replace(/\/$/, ''));
       }
+      if (process.env.ALLOWED_ORIGINS) {
+        for (const item of process.env.ALLOWED_ORIGINS.split(',')) {
+          const trimmed = item.trim().replace(/\/$/, '');
+          if (/^https?:\/\//i.test(trimmed)) allowedOrigins.add(trimmed);
+        }
+      }
       if (allowedOrigins.has(origin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
         res.setHeader(

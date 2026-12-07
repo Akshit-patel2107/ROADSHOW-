@@ -56,6 +56,7 @@ import {
 } from '../data/demoDataset';
 
 import {
+  FIREBASE_AUTH_ENABLED,
   getLocalAuthToken,
   roadshadowFetch,
   setLocalAuthToken,
@@ -741,6 +742,14 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         } catch {
           // Fallback to Firebase Auth check below if local API unreachable
         }
+      }
+
+      if (!FIREBASE_AUTH_ENABLED) {
+        if (!settled) {
+          settled = true;
+          setAuthLoading(false);
+        }
+        return;
       }
 
       const fallbackTimer = setTimeout(() => {

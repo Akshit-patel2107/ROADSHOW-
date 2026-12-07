@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { firebaseProjectConfig } from '../lib/firebase';
+import { FIREBASE_AUTH_ENABLED } from '../lib/apiClient';
 import { TRANSITION_PRESETS } from '../tokens/motionTokens';
 import { GlassCard } from '../components/scenes';
 
@@ -299,7 +300,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             </p>
           </div>
 
-          {mode !== 'reset' && (
+          {mode !== 'reset' && FIREBASE_AUTH_ENABLED && (
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#E5D4B9]/55 border border-[#D6CBB8] text-xs font-medium">
               <button
                 type="button"

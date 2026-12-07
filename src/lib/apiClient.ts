@@ -3,6 +3,59 @@ import type { UserRole } from '../types/roadshadow';
 
 const LOCAL_AUTH_TOKEN_KEY = 'roadshadow_local_auth_token';
 const MEDIA_TOKEN_KEY = 'roadshadow_media_token';
+export const FIREBASE_AUTH_ENABLED = import.meta.env.VITE_ENABLE_FIREBASE === 'true';
+
+/**
+ * Resolves the production or local backend API origin cleanly.
+ * - Defaults to '' (same-origin) when served directly by ROADSHOW Express server.
+ * - Supports VITE_API_BASE_URL when frontend is deployed separately (e.g., Vercel + Railway/Render).
+ * - Prevents accidental localhost calls if accessed from a non-localhost hosted origin.
+ */
+export function getApiBaseUrl(): string {
+  const configured = String(import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
+  if (!configured) return '';
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const onLocalhost = host === 'localhost' || host === '127.0.0.1';
+    if (!onLocalhost && /https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured)) {
+      return '';
+    }
+  }
+  return configured;
+}
+
+export function resolveApiUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith('/api/')) return rawUrl;
+  const base = getApiBaseUrl();
+  return base ? `${base}${rawUrl}` : rawUrl;
+}
+
+export function formatHttpErrorMessage(status: number, fallback?: string): string {
+  switch (status) {
+    case 400:
+      return fallback || 'Invalid request data. Please check required fields.';
+    case 401:
+      return fallback || 'Your session expired or is missing authentication. Please sign in again.';
+    case 403:
+      return fallback || 'Permission denied: your account role cannot perform this action.';
+    case 404:
+      return fallback || 'Requested resource or API endpoint was not found.';
+    case 408:
+    case 504:
+      return fallback || 'Request timed out waiting for server or video processing worker.';
+    case 413:
+      return fallback || 'Uploaded file exceeds the server maximum upload size limit.';
+    case 422:
+      return fallback || 'Uploaded video or payload could not be validated cleanly.';
+    case 429:
+      return fallback || 'Too many requests in a short window. Please wait a moment and retry.';
+    case 502:
+    case 503:
+      return fallback || 'Backend or CV AI worker service is temporarily unavailable.';
+    default:
+      return fallback || `Unexpected server response (HTTP ${status}).`;
+  }
+}
 
 export function getLocalAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -34,7 +87,7 @@ export function setMediaToken(token: string | null): void {
   }
 }
 
-/** Appends a short-lived signed HMAC mediaToken to protected local video/thumbnail/screenshot/report URLs. */
+/** Appends a short-lived signed HMAC mediaToken and resolves API origin for protected media/report URLs. */
 export function withMediaToken(rawUrl?: string | null): string | undefined {
   if (!rawUrl) return undefined;
   if (
@@ -44,11 +97,12 @@ export function withMediaToken(rawUrl?: string | null): string | undefined {
   ) {
     return rawUrl;
   }
+  const baseResolved = resolveApiUrl(rawUrl);
   const token = getMediaToken();
-  if (!token) return rawUrl;
-  const sep = rawUrl.includes('?') ? '&' : '?';
-  if (rawUrl.includes('mediaToken=')) return rawUrl;
-  return `${rawUrl}${sep}mediaToken=${encodeURIComponent(token)}`;
+  if (!token) return baseResolved;
+  const sep = baseResolved.includes('?') ? '&' : '?';
+  if (baseResolved.includes('mediaToken=')) return baseResolved;
+  return `${baseResolved}${sep}mediaToken=${encodeURIComponent(token)}`;
 }
 
 export interface ApiFetchOptions extends RequestInit {
@@ -89,8 +143,8 @@ async function resolveAuthHeaders(
     return result;
   }
 
-  // Prefer active Firebase ID token whenever a Firebase user is signed in so stale local tokens never shadow Google/Firebase auth.
-  const firebaseUser = auth.currentUser;
+  // Prefer active Firebase ID token only when Firebase auth is enabled and signed in.
+  const firebaseUser = FIREBASE_AUTH_ENABLED ? auth.currentUser : null;
   if (firebaseUser) {
     try {
       const idToken = await firebaseUser.getIdToken(forceFirebaseRefresh);
@@ -130,14 +184,15 @@ export async function roadshadowFetch(
     headers.set(k, v);
   }
 
-  let response = await fetch(url, {
+  const targetUrl = resolveApiUrl(url);
+  let response = await fetch(targetUrl, {
     ...rest,
     headers,
   });
 
   // Auto-recover once from a transient/expired auth token when an active Firebase session exists.
   if (response.status === 401 && !isDemoMode) {
-    if (auth.currentUser) {
+    if (FIREBASE_AUTH_ENABLED && auth.currentUser) {
       setLocalAuthToken(null);
       const refreshedHeaders = new Headers(rawHeaders || {});
       const retryAuth = await resolveAuthHeaders(false, undefined, true);
@@ -145,7 +200,7 @@ export async function roadshadowFetch(
         refreshedHeaders.set(k, v);
       }
       if (retryAuth.Authorization) {
-        response = await fetch(url, {
+        response = await fetch(targetUrl, {
           ...rest,
           headers: refreshedHeaders,
         });
@@ -198,7 +253,7 @@ export async function uploadVideoWithProgress(
         reject(new Error('Upload cancelled by user.'));
       };
 
-      xhr.open('POST', '/api/uploads/video');
+      xhr.open('POST', resolveApiUrl('/api/uploads/video'));
       for (const [k, v] of Object.entries(authHeaders)) {
         xhr.setRequestHeader(k, v);
       }
@@ -239,7 +294,7 @@ export async function uploadVideoWithProgress(
  * upload validation, thumbnail generation, video preview, and local storage.
  */
 export async function fetchDemoSampleVideoFile(): Promise<File> {
-  const resp = await fetch('/api/demo/sample-clip');
+  const resp = await fetch(resolveApiUrl('/api/demo/sample-clip'));
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({}));
     throw new Error(body.error || `Unable to load sample test clip (HTTP ${resp.status}).`);
