@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: roadshow-cv-worker
+    runtime: docker
+    rootDir: cv_worker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: CV_WORKER_HOST
+        value: 0.0.0.0
+      - key: YOLO_CONFIG_DIR
+        value: /app/.ultralytics
+
+  - type: web
+    name: roadshow-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    disk:
+      name: roadshow-data
+      mountPath: /data
+      sizeGB: 20
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: STORAGE_MODE
+        value: local
+      - key: DATABASE_MODE
+        value: sqlite
+      - key: PROCESSING_MODE
+        value: local
+      - key: AUTH_MODE
+        value: local
+      - key: ROADSHADOW_DATA_DIR
+        value: /data
+      - key: MAX_UPLOAD_MB
+        value: "250"
+      - key: CV_SERVICE_URL
+        fromService:
+          type: web
+          name: roadshow-cv-worker
+          property: hostport

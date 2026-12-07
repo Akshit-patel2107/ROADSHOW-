@@ -1,0 +1,50 @@
+services:
+  cv-worker:
+    build:
+      context: ./cv_worker
+      dockerfile: Dockerfile
+    environment:
+      - CV_WORKER_HOST=0.0.0.0
+      - PORT=8000
+      - YOLO_CONFIG_DIR=/app/.ultralytics
+      - CV_JOBS_DIR=/app/jobs_data
+    volumes:
+      - cv_jobs:/app/jobs_data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+    restart: unless-stopped
+
+  roadshow-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - STORAGE_MODE=local
+      - DATABASE_MODE=sqlite
+      - PROCESSING_MODE=local
+      - AUTH_MODE=local
+      - ROADSHADOW_DATA_DIR=/data
+      - CV_SERVICE_URL=http://cv-worker:8000
+      - MAX_UPLOAD_MB=250
+    volumes:
+      - roadshow_data:/data
+    depends_on:
+      cv-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  roadshow_data:
+  cv_jobs:

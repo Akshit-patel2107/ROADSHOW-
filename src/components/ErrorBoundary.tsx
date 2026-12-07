@@ -42,17 +42,17 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#071426] text-[#F5F8FC] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-[#122943] border border-[#233B56] rounded-lg p-6 space-y-4">
-            <div className="flex items-center gap-3 text-[#E5484D]">
+        <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-6 space-y-4 shadow-sm">
+            <div className="flex items-center gap-3 text-[#D97868]">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h1 className="text-lg font-semibold text-[#F5F8FC]">
+              <h1 className="text-lg font-semibold text-[#344B45]">
                 ROADSHOW Application Recovery
               </h1>
             </div>
-            <p className="text-sm text-[#A9B8CA] leading-relaxed">{this.state.message}</p>
+            <p className="text-sm text-[#52645C] leading-relaxed">{this.state.message}</p>
             {this.state.details && (
-              <pre className="text-xs font-mono bg-[#071426] border border-[#233B56] rounded p-3 text-[#A9B8CA] overflow-x-auto">
+              <pre className="text-xs font-mono bg-[#EDF4EC] border border-[#DCE5DC] rounded-lg p-3 text-[#344B45] overflow-x-auto">
                 {this.state.details}
               </pre>
             )}
@@ -62,7 +62,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '', details: undefined });
                 window.location.reload();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#2585FF] hover:bg-[#1C74E8] text-white rounded-md transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-[#344B45] hover:bg-[#2F7565] text-white rounded-full transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               Reload Application
