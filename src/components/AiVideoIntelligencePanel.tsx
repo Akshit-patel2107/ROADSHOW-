@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Sparkles,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { withMediaToken } from '../lib/apiClient';
 import { formatVideoTimestamp } from '../engine/videoIntelligenceSummary';
@@ -593,11 +594,132 @@ export function AiVideoIntelligencePanel({
         </div>
       </div>
 
+      {/* Section F: 9. Road Damage Analysis, Traffic Intelligence Extended & Experimental Risk Insights */}
+      {(summary.roadDamageAnalysis || summary.trafficOverviewExtended || summary.riskInsights) && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {summary.roadDamageAnalysis && (
+            <div className="rounded-xl border border-[#DCE5DC] bg-[#F5F8F2] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#344B45] flex items-center gap-2">
+                  <Wrench className="w-4 h-4 text-[#F28C38]" />
+                  9. Road Damage (RDD2022)
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFFFFF] border border-[#DCE5DC] text-[#344B45]">
+                  {summary.roadDamageAnalysis.uniqueDefects} unique
+                </span>
+              </div>
+              <p className="text-[11px] text-[#52645C]">
+                Status: <span className="font-semibold text-[#344B45]">{summary.roadDamageAnalysis.inspectionStatus}</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {Object.entries(summary.roadDamageAnalysis.countsByCategory || {}).map(([cat, count]) => (
+                  <span key={cat} className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE5DC] text-[#344B45] font-mono">
+                    {cat}: {count}
+                  </span>
+                ))}
+              </div>
+              {summary.roadDamageAnalysis.topDefects.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {summary.roadDamageAnalysis.topDefects.slice(0, 3).map((d) => (
+                    <button
+                      key={d.defectId}
+                      type="button"
+                      onClick={() => onSeekTo(d.timestampSec)}
+                      className="w-full text-left p-2 rounded-lg bg-[#FFFFFF] border border-[#DCE5DC] hover:border-[#398B78] text-xs flex items-center justify-between gap-2"
+                    >
+                      <span className="font-mono text-[#344B45] truncate">
+                        {d.defectId} · {d.category}
+                      </span>
+                      <span className="text-[10px] font-mono text-[#0E7490] shrink-0">
+                        {d.severity} ({Math.round(d.confidence * 100)}%) @ {formatVideoTimestamp(d.timestampSec)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-[#52645C] leading-snug">{summary.roadDamageAnalysis.limitationsNote}</p>
+            </div>
+          )}
+
+          {summary.trafficOverviewExtended && (
+            <div className="rounded-xl border border-[#DCE5DC] bg-[#F5F8F2] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#344B45] flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#398B78]" />
+                  10. Traffic Intelligence
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFFFFF] border border-[#DCE5DC] text-[#344B45]">
+                  {summary.trafficOverviewExtended.overallDensityLevel}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
+                  <p className="text-[10px] text-[#52645C]">Peak Concurrent</p>
+                  <p className="font-mono font-bold text-[#344B45]">{summary.trafficOverviewExtended.peakConcurrentVehicles}</p>
+                </div>
+                <div className="p-2 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
+                  <p className="text-[10px] text-[#52645C]">Congestion Events</p>
+                  <p className="font-mono font-bold text-[#344B45]">{summary.trafficOverviewExtended.congestionEventsCount}</p>
+                </div>
+                <div className="p-2 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
+                  <p className="text-[10px] text-[#52645C]">Wrong-Way Status</p>
+                  <p className="font-mono font-semibold text-[#344B45] truncate">
+                    {summary.trafficOverviewExtended.wrongWayStatus} ({summary.trafficOverviewExtended.wrongWayCount})
+                  </p>
+                </div>
+                <div className="p-2 rounded bg-[#FFFFFF] border border-[#DCE5DC]">
+                  <p className="text-[10px] text-[#52645C]">Sudden Braking</p>
+                  <p className="font-mono font-bold text-[#344B45]">{summary.trafficOverviewExtended.suddenBrakingCount}</p>
+                </div>
+              </div>
+              <p className="text-[10px] text-[#52645C] leading-snug">{summary.trafficOverviewExtended.measurementDisclaimer}</p>
+            </div>
+          )}
+
+          {summary.riskInsights && (
+            <div className="rounded-xl border border-[#DCE5DC] bg-[#F5F8F2] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#344B45] flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-[#D97868]" />
+                  11. Risk Assessment
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E9B94D]/20 border border-[#E9B94D]/40 text-[#92400E]">
+                  EXPERIMENTAL
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 p-2.5 rounded-lg bg-[#FFFFFF] border border-[#DCE5DC]">
+                <span className="text-xs font-semibold text-[#344B45]">{summary.riskInsights.riskCategory}</span>
+                <span className="text-sm font-mono font-bold text-[#344B45]">
+                  {summary.riskInsights.riskScore !== null ? `${summary.riskInsights.riskScore}/100` : 'INSUFFICIENT DATA'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#52645C]">
+                Data completeness: <span className="font-mono font-semibold text-[#344B45]">{summary.riskInsights.dataCompletenessPct}%</span>
+              </p>
+              <p className="text-xs text-[#344B45] leading-snug">{summary.riskInsights.suggestedNextAction}</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Footer note */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EDF4EC] text-[11px] text-[#52645C]">
         <span className="flex items-center gap-1.5">
           <Activity className="w-3.5 h-3.5 text-[#398B78]" />
           Summary anchored strictly to observed detections, ByteTrack trajectories, TTC/PET physics, and configured thresholds.
+          {summary.consistencyAudit && (
+            <span
+              className={`ml-1 px-1.5 py-0.5 rounded border text-[10px] font-medium ${
+                summary.consistencyAudit.passed
+                  ? 'bg-[#398B78]/10 border-[#398B78]/30 text-[#15803D]'
+                  : 'bg-[#D97868]/10 border-[#D97868]/40 text-[#B91C1C]'
+              }`}
+            >
+              {summary.consistencyAudit.passed
+                ? 'Audit Passed'
+                : `${summary.consistencyAudit.warnings.length} Audit Warning(s)`}
+            </span>
+          )}
         </span>
         <span className="flex items-center gap-1">
           <Camera className="w-3.5 h-3.5" />

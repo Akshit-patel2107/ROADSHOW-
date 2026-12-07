@@ -1,0 +1,8 @@
+video_id,description,inspection_status,sampled_frames,suitable_frames,degraded_frames,insufficient_frames,raw_observations,unique_defects,duplicates_grouped,counts_by_category,counts_by_severity,quality_flags,elapsed_sec
+VID-PAN-01,Controlled 30-frame panning sequence over real road crack/pothole image (duplicate grouping test),PARTIAL_QUALITY_DEGRADED,6,1,5,0,9,2,7,"{""alligator_crack"": 1, ""pothole"": 1}","{""CRITICAL"": 1, ""MODERATE"": 1}","[""camera_shake""]",0.58
+PUB-03,Real public clip (traffic_sample.mp4),PARTIAL_QUALITY_DEGRADED,76,4,62,10,0,0,0,{},{},"[""camera_shake"", ""motion_blur""]",3.89
+PUB-10,Real public clip (public_real/pub_13_ময_মনস__হ_র_জ_য_ম_ও_ব_ষ_ট_.webm.webm),COMPLETED,136,136,0,0,0,0,0,{},{},[],12.45
+PUB-12,Real public clip (public_real/pub_15_Fatal_Injury_Felony_Hit_and_Run_in_Hollenbeck_Di.webm),COMPLETED,100,97,1,2,2,1,1,"{""transverse_crack"": 1}","{""HIGH"": 1}","[""camera_shake"", ""low_lighting"", ""motion_blur""]",6.9
+PUB-19,Real public clip (public_real/pub_19_Sequence_Day_11_clip1.mp4),COMPLETED,30,30,0,0,0,0,0,{},{},[],1.91
+PUB-20,Real public clip (public_real/pub_20_Sequence_Day_11_clip10.mp4),COMPLETED,30,30,0,0,0,0,0,{},{},[],1.99
+PUB-23,Real public clip (public_real/pub_23_Sequence_Day_11_clip14.mp4),COMPLETED,30,30,0,0,0,0,0,{},{},[],1.96

@@ -19,6 +19,7 @@ from conflict_analyzer import (
     detect_unusual_activities,
 )
 from motion_analyzer import CameraMotionAnalyzer
+from road_damage_analyzer import analyze_video_road_damage
 from schemas import (
     AnalysisConfigRequest,
     CvAnalysisResultSchema,
@@ -28,6 +29,7 @@ from schemas import (
     CvVideoMetadataSchema,
 )
 from tracker import ByteTrackSession, TrackedObservation, resolve_tracker_config
+from traffic_intelligence import TrafficConfigInput, analyze_traffic_intelligence
 from trajectory import build_enriched_trajectories, serialize_tracks_and_detections
 from utils import transcode_to_h264_mp4
 
@@ -312,6 +314,50 @@ def process_video_pipeline(
             unusual_activities=unusual_activities,
             duration_sec=duration_sec,
         )
+
+        # Phase 3: Advanced Traffic Intelligence & Vehicle Behaviour Analysis
+        traffic_cfg = TrafficConfigInput(
+            counting_lines=list(getattr(config, "counting_lines", []) or []),
+            counting_zones=list(getattr(config, "counting_zones", []) or []),
+            expected_direction_deg=getattr(config, "expected_direction_deg", None),
+            expected_flow_label=getattr(config, "expected_flow_label", None),
+        )
+        traffic_intel = analyze_traffic_intelligence(
+            enriched_tracks=enriched,
+            raw_track_count=len(session.raw_observations),
+            frame_width=orig_w,
+            frame_height=orig_h,
+            duration_sec=duration_sec,
+            is_calibrated=bool(calibrator.is_calibrated),
+            camera_summary=cam_summary,
+            traffic_config=traffic_cfg,
+            near_miss_events=[
+                c for c in conflicts if c.verification_status in ("NEAR MISS", "CLOSE INTERACTION")
+            ],
+        )
+
+        # Phase 2: Dedicated Road Damage & Infrastructure Defect Analysis
+        road_damage_result = None
+        if getattr(config, "enable_road_damage", True):
+            if progress_cb:
+                progress_cb(
+                    86,
+                    "Running RDD2022 road damage & surface quality inspection...",
+                    processed_frames,
+                    actual_total_frames,
+                )
+            veh_boxes_map = {
+                f_idx: [(o.x_norm, o.y_norm, o.w_norm, o.h_norm) for o in obs_l]
+                for f_idx, _t, obs_l in temp_frames_obs
+            }
+            road_damage_result = analyze_video_road_damage(
+                video_path=video_path,
+                conf_threshold=float(getattr(config, "road_damage_conf_threshold", 0.28)),
+                damage_sample_stride=max(stride, int(getattr(config, "damage_sample_stride", 5))),
+                target_width=min(960, int(target_w or 960)),
+                camera_samples_by_frame=cam_samples_map,
+                vehicle_boxes_by_frame=veh_boxes_map,
+            )
         chunks_processed = max(1, int(math.ceil(duration_sec / 300.0)))
         coverage = CvCoverageSchema(
             total_duration_sec=duration_sec,
@@ -402,7 +448,16 @@ def process_video_pipeline(
 
         elapsed_ms = int(round((time.perf_counter() - t_start) * 1000))
         annotated_ready = final_annotated_path.exists() and final_annotated_path.stat().st_size > 1024
-        snap_ts = sorted({round(c.timestamp, 2) for c in conflicts[:10]} | {round(u.timestamp, 2) for u in unusual_activities[:8]})
+        defect_snaps = (
+            {round(float(d.get("best_timestamp_sec", 0.0)), 2) for d in (road_damage_result or {}).get("defects", [])[:12]}
+            if road_damage_result
+            else set()
+        )
+        snap_ts = sorted(
+            {round(c.timestamp, 2) for c in conflicts[:10]}
+            | {round(u.timestamp, 2) for u in unusual_activities[:8]}
+            | defect_snaps
+        )
 
         return CvAnalysisResultSchema(
             job_id=job_id,
@@ -458,6 +513,8 @@ def process_video_pipeline(
                 "honesty_note": "COCO YOLOv8n detects person, bicycle, car, motorcycle, bus, and truck. Three-wheelers, road surface damage, and debris are NOT assumed detectable unless custom fine-tuned weights are configured.",
             },
             verification_summary=thresholds.get("verification_summary") if isinstance(thresholds, dict) else None,
+            road_damage=road_damage_result,
+            traffic_intelligence=traffic_intel,
         )
     finally:
         if raw_writer is not None:

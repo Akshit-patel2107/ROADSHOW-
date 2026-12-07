@@ -46,6 +46,13 @@ class AnalysisConfigRequest(BaseModel):
     device: Literal["auto", "cpu", "cuda"] = "auto"
     restricted_zones: List[List[Tuple[float, float]]] = Field(default_factory=list)
     calibration: Optional[CalibrationConfig] = None
+    enable_road_damage: bool = True
+    road_damage_conf_threshold: float = Field(default=0.28, ge=0.10, le=0.90)
+    damage_sample_stride: int = Field(default=5, ge=1, le=30)
+    expected_direction_deg: Optional[float] = None
+    expected_flow_label: Optional[str] = None
+    counting_lines: List[Dict[str, Any]] = Field(default_factory=list)
+    counting_zones: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class BoundingBoxSchema(BaseModel):
@@ -279,3 +286,5 @@ class CvAnalysisResultSchema(BaseModel):
     camera_motion: Optional[Dict[str, Any]] = None
     model_coverage: Optional[Dict[str, Any]] = None
     verification_summary: Optional[Dict[str, Any]] = None
+    road_damage: Optional[Dict[str, Any]] = None
+    traffic_intelligence: Optional[Dict[str, Any]] = None

@@ -572,6 +572,9 @@ export function VideoAnalysisPage() {
       trafficIntervals: selectedVideo.trafficIntervals,
       coverage: selectedVideo.coverage,
       geminiAnalysis: selectedVideo.geminiAnalysis,
+      roadDamage: selectedVideo.roadDamage,
+      trafficIntelligence: selectedVideo.trafficIntelligence,
+      experimentalRisk: selectedVideo.experimentalRisk,
     });
   }, [selectedVideo, cameras, relatedJob, relatedEvents]);
 

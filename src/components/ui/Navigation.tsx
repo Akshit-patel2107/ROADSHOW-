@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
   Bell,
@@ -21,7 +22,9 @@ import {
   Radio,
   Settings,
   Shield,
+  ShieldAlert,
   Video,
+  Wrench,
   X,
 } from 'lucide-react';
 
@@ -58,6 +61,9 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/videos', label: 'Video Library', icon: Film },
       { to: '/video-analysis', label: 'Video Analysis', icon: Video },
       { to: '/events', label: 'Conflict Events', icon: AlertTriangle },
+      { to: '/road-damage', label: 'Road Damage', icon: Wrench },
+      { to: '/traffic-intelligence', label: 'Traffic Intelligence', icon: Activity },
+      { to: '/risk-intelligence', label: 'Risk Intelligence', icon: ShieldAlert },
       { to: '/fingerprints', label: 'Conflict Fingerprints', icon: Fingerprint },
       { to: '/risk-map', label: 'Risk Map', icon: MapIcon },
     ],

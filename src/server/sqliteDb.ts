@@ -552,6 +552,106 @@ export class SqliteDatabaseService implements DatabaseProvider {
           .run(3, 'hybrid_storage_and_backup_tracking', new Date().toISOString());
       });
     }
+
+    if (!applied.has(4)) {
+      this.runInTransaction(() => {
+        const ensureCol = (table: string, col: string, ddl: string) => {
+          const cols = new Set(
+            (this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name?: string }>).map((c) =>
+              String(c.name || '')
+            )
+          );
+          if (!cols.has(col)) {
+            this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddl};`);
+          }
+        };
+
+        ensureCol('video_analyses', 'road_damage_json', 'TEXT');
+        ensureCol('video_analyses', 'traffic_intelligence_json', 'TEXT');
+        ensureCol('video_analyses', 'experimental_risk_json', 'TEXT');
+
+        this.db.exec(`
+          CREATE TABLE IF NOT EXISTS road_defects (
+            id TEXT PRIMARY KEY,
+            defect_id TEXT NOT NULL,
+            video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+            project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            location_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            category TEXT NOT NULL,
+            rdd_code TEXT NOT NULL,
+            display_label TEXT NOT NULL,
+            first_timestamp_sec REAL NOT NULL,
+            last_timestamp_sec REAL NOT NULL,
+            best_timestamp_sec REAL NOT NULL,
+            best_frame_number INTEGER NOT NULL,
+            observation_count INTEGER NOT NULL DEFAULT 1,
+            peak_confidence REAL NOT NULL,
+            mean_confidence REAL NOT NULL,
+            bbox_json TEXT NOT NULL,
+            area_ratio REAL NOT NULL DEFAULT 0,
+            in_driving_path INTEGER NOT NULL DEFAULT 0,
+            severity TEXT NOT NULL,
+            severity_reason TEXT NOT NULL DEFAULT '',
+            verification_status TEXT NOT NULL,
+            quality_flags_json TEXT NOT NULL DEFAULT '[]',
+            evidence_frame_numbers_json TEXT NOT NULL DEFAULT '[]',
+            evidence_screenshot_path TEXT,
+            evidence_screenshot_url TEXT,
+            requires_human_inspection INTEGER NOT NULL DEFAULT 1,
+            analyst_notes TEXT,
+            reviewed_by TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_road_defects_video ON road_defects(video_id);
+          CREATE INDEX IF NOT EXISTS idx_road_defects_project ON road_defects(project_id);
+          CREATE INDEX IF NOT EXISTS idx_road_defects_owner ON road_defects(owner_id);
+
+          CREATE TABLE IF NOT EXISTS traffic_analytics (
+            video_id TEXT PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE,
+            project_id TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            total_unique_vehicles INTEGER NOT NULL DEFAULT 0,
+            total_unique_pedestrians INTEGER NOT NULL DEFAULT 0,
+            overall_density_level TEXT NOT NULL DEFAULT 'LOW',
+            peak_concurrent_vehicles INTEGER NOT NULL DEFAULT 0,
+            wrong_way_status TEXT NOT NULL DEFAULT 'REQUIRES_DIRECTION_CONFIG',
+            wrong_way_count INTEGER NOT NULL DEFAULT 0,
+            congestion_count INTEGER NOT NULL DEFAULT 0,
+            sudden_braking_count INTEGER NOT NULL DEFAULT 0,
+            payload_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_traffic_analytics_owner ON traffic_analytics(owner_id);
+
+          CREATE TABLE IF NOT EXISTS risk_assessments (
+            id TEXT PRIMARY KEY,
+            scope_type TEXT NOT NULL,
+            scope_id TEXT NOT NULL,
+            scope_name TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            location_id TEXT,
+            video_id TEXT,
+            owner_id TEXT NOT NULL,
+            risk_category TEXT NOT NULL,
+            risk_score REAL,
+            data_completeness_pct INTEGER NOT NULL DEFAULT 0,
+            evidence_quality TEXT NOT NULL,
+            location_available INTEGER NOT NULL DEFAULT 0,
+            inspection_priority_rank TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            computed_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_risk_assessments_owner ON risk_assessments(owner_id);
+        `);
+
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(4, 'phase2_to_5_road_damage_traffic_risk_tables', new Date().toISOString());
+      });
+    }
   }
 
   public getHealth() {
@@ -984,6 +1084,8 @@ export class SqliteDatabaseService implements DatabaseProvider {
           trafficIntervals: analysis ? safeJsonParse(analysis.traffic_intervals_json, []) : [],
           coverage: analysis ? safeJsonParse(analysis.coverage_json, undefined) : undefined,
           aiSummary: analysis ? safeJsonParse(analysis.ai_summary_json, undefined) : undefined,
+          roadDamage: analysis ? safeJsonParse(analysis.road_damage_json, undefined) : undefined,
+          trafficIntelligence: analysis ? safeJsonParse(analysis.traffic_intelligence_json, undefined) : undefined,
           geminiAnalysis: analysis ? safeJsonParse(analysis.gemini_analysis_json, undefined) : undefined,
           createdAt: String(r.created_at),
           updatedAt: String(r.updated_at),
@@ -1834,6 +1936,12 @@ export class SqliteDatabaseService implements DatabaseProvider {
     coverage?: unknown;
     aiSummary?: unknown;
     geminiAnalysis?: unknown;
+    roadDamage?: {
+      summary: Record<string, unknown>;
+      defects: Array<Record<string, unknown>>;
+    };
+    trafficIntelligence?: Record<string, unknown>;
+    experimentalRisk?: Record<string, unknown>;
     events: Array<Record<string, unknown>>;
   }) {
     const now = new Date().toISOString();
@@ -1845,8 +1953,8 @@ export class SqliteDatabaseService implements DatabaseProvider {
             calibration_json, cv_config_json, thresholds_json, detections_summary_json,
             tracks_json, detections_json, trajectories_json,
             unusual_activities_json, traffic_intervals_json, coverage_json, ai_summary_json,
-            gemini_analysis_json, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            gemini_analysis_json, road_damage_json, traffic_intelligence_json, experimental_risk_json, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(video_id) DO UPDATE SET
             job_id=excluded.job_id,
             model_version=excluded.model_version,
@@ -1863,6 +1971,9 @@ export class SqliteDatabaseService implements DatabaseProvider {
             coverage_json=excluded.coverage_json,
             ai_summary_json=excluded.ai_summary_json,
             gemini_analysis_json=excluded.gemini_analysis_json,
+            road_damage_json=excluded.road_damage_json,
+            traffic_intelligence_json=excluded.traffic_intelligence_json,
+            experimental_risk_json=excluded.experimental_risk_json,
             updated_at=excluded.updated_at`
         )
         .run(
@@ -1884,8 +1995,135 @@ export class SqliteDatabaseService implements DatabaseProvider {
           input.coverage ? JSON.stringify(input.coverage) : null,
           input.aiSummary ? JSON.stringify(input.aiSummary) : null,
           input.geminiAnalysis ? JSON.stringify(input.geminiAnalysis) : null,
+          input.roadDamage ? JSON.stringify(input.roadDamage.summary) : null,
+          input.trafficIntelligence ? JSON.stringify(input.trafficIntelligence) : null,
+          input.experimentalRisk ? JSON.stringify(input.experimentalRisk) : null,
           now
         );
+
+      if (input.roadDamage) {
+        this.db.prepare('DELETE FROM road_defects WHERE video_id = ?').run(input.videoId);
+        const insDef = this.db.prepare(`
+          INSERT INTO road_defects (
+            id, defect_id, video_id, project_id, location_id, owner_id, category, rdd_code, display_label,
+            first_timestamp_sec, last_timestamp_sec, best_timestamp_sec, best_frame_number,
+            observation_count, peak_confidence, mean_confidence, bbox_json, area_ratio, in_driving_path,
+            severity, severity_reason, verification_status, quality_flags_json, evidence_frame_numbers_json,
+            evidence_screenshot_path, evidence_screenshot_url, requires_human_inspection, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const d of input.roadDamage.defects) {
+          insDef.run(
+            String(d.id),
+            String(d.defectId || d.defect_id || 'DEF-0001'),
+            input.videoId,
+            String(d.projectId || input.projectId),
+            String(d.locationId || ''),
+            input.ownerId,
+            String(d.category || 'pothole'),
+            String(d.rddCode || d.rdd_code || 'D40'),
+            String(d.displayLabel || d.display_label || 'Road defect'),
+            Number(d.firstTimestampSec ?? d.first_timestamp_sec ?? 0),
+            Number(d.lastTimestampSec ?? d.last_timestamp_sec ?? 0),
+            Number(d.bestTimestampSec ?? d.best_timestamp_sec ?? 0),
+            Number(d.bestFrameNumber ?? d.best_frame_number ?? 0),
+            Number(d.observationCount ?? d.observation_count ?? 1),
+            Number(d.peakConfidence ?? d.peak_confidence ?? 0.5),
+            Number(d.meanConfidence ?? d.mean_confidence ?? 0.5),
+            JSON.stringify(d.bbox || { x: 0, y: 0, w: 0, h: 0 }),
+            Number(d.areaRatio ?? d.area_ratio ?? 0),
+            d.inDrivingPath || d.in_driving_path ? 1 : 0,
+            String(d.severity || 'UNKNOWN'),
+            String(d.severityReason || d.severity_reason || ''),
+            String(d.verificationStatus || d.verification_status || 'Candidate - Requires Inspection'),
+            JSON.stringify(d.qualityFlags || d.quality_flags || []),
+            JSON.stringify(d.evidenceFrameNumbers || d.evidence_frame_numbers || []),
+            d.evidenceScreenshotPath ? String(d.evidenceScreenshotPath) : null,
+            d.evidenceScreenshotUrl ? String(d.evidenceScreenshotUrl) : null,
+            1,
+            now,
+            now
+          );
+        }
+      }
+
+      if (input.trafficIntelligence) {
+        const ti = input.trafficIntelligence;
+        this.db
+          .prepare(
+            `INSERT INTO traffic_analytics (
+              video_id, project_id, location_id, owner_id, total_unique_vehicles, total_unique_pedestrians,
+              overall_density_level, peak_concurrent_vehicles, wrong_way_status, wrong_way_count,
+              congestion_count, sudden_braking_count, payload_json, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(video_id) DO UPDATE SET
+              total_unique_vehicles=excluded.total_unique_vehicles,
+              total_unique_pedestrians=excluded.total_unique_pedestrians,
+              overall_density_level=excluded.overall_density_level,
+              peak_concurrent_vehicles=excluded.peak_concurrent_vehicles,
+              wrong_way_status=excluded.wrong_way_status,
+              wrong_way_count=excluded.wrong_way_count,
+              congestion_count=excluded.congestion_count,
+              sudden_braking_count=excluded.sudden_braking_count,
+              payload_json=excluded.payload_json,
+              updated_at=excluded.updated_at`
+          )
+          .run(
+            input.videoId,
+            input.projectId,
+            String(ti.locationId || ''),
+            input.ownerId,
+            Number(ti.totalUniqueVehicles ?? 0),
+            Number(ti.totalUniquePedestrians ?? 0),
+            String(ti.overallDensityLevel ?? 'LOW'),
+            Number(ti.peakConcurrentVehicles ?? 0),
+            String(ti.wrongWayStatus ?? 'REQUIRES_DIRECTION_CONFIG'),
+            Array.isArray(ti.wrongWayEvents) ? ti.wrongWayEvents.length : 0,
+            Array.isArray(ti.congestionEvents) ? ti.congestionEvents.length : 0,
+            Array.isArray(ti.suddenBrakingEvents) ? ti.suddenBrakingEvents.length : 0,
+            JSON.stringify(ti),
+            now
+          );
+      }
+
+      if (input.experimentalRisk) {
+        const rk = input.experimentalRisk;
+        this.db
+          .prepare(
+            `INSERT INTO risk_assessments (
+              id, scope_type, scope_id, scope_name, project_id, location_id, video_id, owner_id,
+              risk_category, risk_score, data_completeness_pct, evidence_quality, location_available,
+              inspection_priority_rank, payload_json, computed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              risk_category=excluded.risk_category,
+              risk_score=excluded.risk_score,
+              data_completeness_pct=excluded.data_completeness_pct,
+              evidence_quality=excluded.evidence_quality,
+              location_available=excluded.location_available,
+              inspection_priority_rank=excluded.inspection_priority_rank,
+              payload_json=excluded.payload_json,
+              computed_at=excluded.computed_at`
+          )
+          .run(
+            String(rk.id || `risk_video_${input.videoId}`),
+            String(rk.scopeType || 'video'),
+            String(rk.scopeId || input.videoId),
+            String(rk.scopeName || input.videoId),
+            input.projectId,
+            rk.locationId ? String(rk.locationId) : null,
+            input.videoId,
+            input.ownerId,
+            String(rk.riskCategory || 'INSUFFICIENT DATA'),
+            typeof rk.riskScore === 'number' ? rk.riskScore : null,
+            Number(rk.dataCompletenessPct ?? 0),
+            String(rk.evidenceQuality || 'INSUFFICIENT'),
+            rk.locationAvailable ? 1 : 0,
+            String(rk.inspectionPriorityRank || 'INSPECTION_NEEDED_POOR_EVIDENCE'),
+            JSON.stringify(rk),
+            String(rk.computedAt || now)
+          );
+      }
 
       if (input.calibration) {
         const cal = input.calibration as {
@@ -2319,5 +2557,97 @@ export class SqliteDatabaseService implements DatabaseProvider {
       (this.db.prepare('SELECT * FROM backups_history WHERE id = ?').get(id) as unknown as SqliteBackupRow) ||
       null
     );
+  }
+
+  // --- Phase 2-4 Road Damage, Traffic Intelligence & Risk Queries ---
+  public listRoadDefectsForUser(callerUid: string, isAdmin: boolean, videoId?: string): Array<Record<string, unknown>> {
+    const rows = isAdmin
+      ? videoId
+        ? (this.db.prepare('SELECT * FROM road_defects WHERE video_id = ? ORDER BY best_timestamp_sec ASC').all(videoId) as Array<Record<string, unknown>>)
+        : (this.db.prepare('SELECT * FROM road_defects ORDER BY created_at DESC LIMIT 500').all() as Array<Record<string, unknown>>)
+      : videoId
+        ? (this.db.prepare('SELECT * FROM road_defects WHERE owner_id = ? AND video_id = ? ORDER BY best_timestamp_sec ASC').all(callerUid, videoId) as Array<Record<string, unknown>>)
+        : (this.db.prepare('SELECT * FROM road_defects WHERE owner_id = ? ORDER BY created_at DESC LIMIT 500').all(callerUid) as Array<Record<string, unknown>>);
+
+    return rows.map((r) => ({
+      id: r.id,
+      defectId: r.defect_id,
+      videoId: r.video_id,
+      projectId: r.project_id,
+      locationId: r.location_id,
+      ownerId: r.owner_id,
+      category: r.category,
+      rddCode: r.rdd_code,
+      displayLabel: r.display_label,
+      firstTimestampSec: Number(r.first_timestamp_sec || 0),
+      lastTimestampSec: Number(r.last_timestamp_sec || 0),
+      bestTimestampSec: Number(r.best_timestamp_sec || 0),
+      bestFrameNumber: Number(r.best_frame_number || 0),
+      observationCount: Number(r.observation_count || 1),
+      peakConfidence: Number(r.peak_confidence || 0),
+      meanConfidence: Number(r.mean_confidence || 0),
+      bbox: safeJsonParse(r.bbox_json, { x: 0, y: 0, w: 0, h: 0 }),
+      areaRatio: Number(r.area_ratio || 0),
+      inDrivingPath: Boolean(r.in_driving_path),
+      severity: r.severity,
+      severityReason: r.severity_reason,
+      verificationStatus: r.verification_status,
+      qualityFlags: safeJsonParse<string[]>(r.quality_flags_json, []),
+      evidenceFrameNumbers: safeJsonParse<number[]>(r.evidence_frame_numbers_json, []),
+      evidenceScreenshotUrl: r.evidence_screenshot_url ?? undefined,
+      requiresHumanInspection: Boolean(r.requires_human_inspection),
+      analystNotes: r.analyst_notes ?? undefined,
+      reviewedBy: r.reviewed_by ?? undefined,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  public inspectRoadDefect(
+    defectRowId: string,
+    callerUid: string,
+    isAdmin: boolean,
+    updates: { verificationStatus: string; severity?: string; analystNotes?: string; reviewedBy: string }
+  ): boolean {
+    const row = this.db.prepare('SELECT owner_id FROM road_defects WHERE id = ?').get(defectRowId) as
+      | { owner_id?: string }
+      | undefined;
+    if (!row) return false;
+    if (!isAdmin && row.owner_id !== callerUid) throw new Error('FORBIDDEN');
+    this.db
+      .prepare(
+        `UPDATE road_defects SET verification_status = ?, severity = COALESCE(?, severity), analyst_notes = ?, reviewed_by = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(
+        updates.verificationStatus,
+        updates.severity ?? null,
+        updates.analystNotes ?? null,
+        updates.reviewedBy,
+        new Date().toISOString(),
+        defectRowId
+      );
+    return true;
+  }
+
+  public listTrafficAnalyticsForUser(callerUid: string, isAdmin: boolean, videoId?: string): Array<Record<string, unknown>> {
+    const rows = isAdmin
+      ? videoId
+        ? (this.db.prepare('SELECT * FROM traffic_analytics WHERE video_id = ?').all(videoId) as Array<Record<string, unknown>>)
+        : (this.db.prepare('SELECT * FROM traffic_analytics ORDER BY updated_at DESC LIMIT 200').all() as Array<Record<string, unknown>>)
+      : videoId
+        ? (this.db.prepare('SELECT * FROM traffic_analytics WHERE owner_id = ? AND video_id = ?').all(callerUid, videoId) as Array<Record<string, unknown>>)
+        : (this.db.prepare('SELECT * FROM traffic_analytics WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 200').all(callerUid) as Array<Record<string, unknown>>);
+    return rows
+      .map((r) => safeJsonParse<Record<string, unknown> | null>(r.payload_json, null))
+      .filter((x): x is Record<string, unknown> => x !== null);
+  }
+
+  public listRiskAssessmentsForUser(callerUid: string, isAdmin: boolean): Array<Record<string, unknown>> {
+    const rows = isAdmin
+      ? (this.db.prepare('SELECT * FROM risk_assessments ORDER BY computed_at DESC LIMIT 200').all() as Array<Record<string, unknown>>)
+      : (this.db.prepare('SELECT * FROM risk_assessments WHERE owner_id = ? ORDER BY computed_at DESC LIMIT 200').all(callerUid) as Array<Record<string, unknown>>);
+    return rows
+      .map((r) => safeJsonParse<Record<string, unknown> | null>(r.payload_json, null))
+      .filter((x): x is Record<string, unknown> => x !== null);
   }
 }

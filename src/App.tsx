@@ -19,6 +19,9 @@ import { ConflictEventsPage } from './pages/ConflictEventsPage';
 import { ConflictFingerprintsPage } from './pages/ConflictFingerprintsPage';
 import { JunctionImprovementLabPage } from './pages/JunctionImprovementLabPage';
 import { RiskMapPage } from './pages/RiskMapPage';
+import { RoadDamagePage } from './pages/RoadDamagePage';
+import { TrafficIntelligencePage } from './pages/TrafficIntelligencePage';
+import { RiskIntelligencePage } from './pages/RiskIntelligencePage';
 import { LocationsPage } from './pages/LocationsPage';
 import { CamerasPage } from './pages/CamerasPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -166,6 +169,9 @@ function RoadshadowAppContent() {
           <Route path="/improvement-lab" element={<JunctionImprovementLabPage />} />
           <Route path="/digital-twin" element={<JunctionImprovementLabPage />} />
           <Route path="/risk-map" element={<RiskMapPage />} />
+          <Route path="/road-damage" element={<RoadDamagePage />} />
+          <Route path="/traffic-intelligence" element={<TrafficIntelligencePage />} />
+          <Route path="/risk-intelligence" element={<RiskIntelligencePage />} />
           <Route path="/locations" element={<LocationsPage />} />
           <Route path="/cameras" element={<CamerasPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />

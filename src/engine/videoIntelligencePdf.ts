@@ -198,6 +198,43 @@ export function downloadAiVideoSummaryPdf(
     addBody(rec.rationale, { indent: 12 });
   });
 
+  if (summary.roadDamageAnalysis) {
+    const rd = summary.roadDamageAnalysis;
+    addSectionHeader(`9. Road Damage Analysis (${rd.uniqueDefects} unique defects)`);
+    addBody(
+      `Inspection Status: ${rd.inspectionStatus} | Categories: ${Object.entries(rd.countsByCategory).map(([k, v]) => `${k}=${v}`).join(', ') || 'None detected'}`
+    );
+    rd.topDefects.forEach((d, idx) => {
+      addBody(
+        `${idx + 1}. ${d.defectId} [${d.category}] Severity ${d.severity} (Confidence ${Math.round(d.confidence * 100)}%) @ ${formatVideoTimestamp(d.timestampSec)} (${d.observationCount} obs)`,
+        { indent: 10 }
+      );
+    });
+    addBody(`Limitations: ${rd.limitationsNote}`, { indent: 6, color: [94, 113, 133] });
+  }
+
+  if (summary.trafficOverviewExtended || summary.riskInsights) {
+    addSectionHeader('10. Traffic Intelligence & Experimental Risk Summary');
+    if (summary.trafficOverviewExtended) {
+      const tx = summary.trafficOverviewExtended;
+      addBody(
+        `Density: ${tx.overallDensityLevel} | Peak Concurrent: ${tx.peakConcurrentVehicles} | Congestion Windows: ${tx.congestionEventsCount} | Wrong-Way: ${tx.wrongWayCount} (${tx.wrongWayStatus}) | Sudden Braking: ${tx.suddenBrakingCount}`
+      );
+      addBody(tx.measurementDisclaimer, { indent: 6, color: [94, 113, 133] });
+    }
+    if (summary.riskInsights) {
+      const rk = summary.riskInsights;
+      addBody(
+        `[EXPERIMENTAL] Risk Category: ${rk.riskCategory}${rk.riskScore !== null ? ` (${rk.riskScore}/100)` : ''} | Data Completeness: ${rk.dataCompletenessPct}%`,
+        { bold: true }
+      );
+      rk.contributingFactors.forEach((f) => {
+        addBody(`• ${f.factor} (+${f.points} pts, ${f.source}): ${f.detail}`, { indent: 10 });
+      });
+      addBody(`Next Action: ${rk.suggestedNextAction}`, { indent: 6 });
+    }
+  }
+
   // Page footers
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p += 1) {

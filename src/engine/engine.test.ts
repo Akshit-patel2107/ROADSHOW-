@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateProvisionalRiskScore, classifyRiskBand } from './riskScoring';
+import { computeRoadRiskAssessment } from './roadRiskEngine';
+import { buildRoadshadowAiVideoSummary } from './videoIntelligenceSummary';
+import { answerSafetyConsultantQuestion } from './safetyConsultant';
 import { buildConflictFingerprints } from './conflictFingerprint';
 import {
   analyzeDetectionsForConflicts,
@@ -437,5 +440,331 @@ test('mapCvConflictsToConflictEvents propagates multi-stage verification_status,
   assert.equal(mapped[1].verificationStatus, 'POSSIBLE COLLISION');
   assert.equal(mapped[1].eventSubtype, 'rollover_suspected');
   assert.deepEqual(mapped[1].involvedTrackIds, ['TRK-0022']);
+});
+
+test('Phase 4 roadRiskEngine guards missing/poor data as INSUFFICIENT DATA and never invents GPS', () => {
+  const emptyAssessment = computeRoadRiskAssessment({
+    scopeType: 'video',
+    scopeId: 'vid_empty',
+    scopeName: 'Dark / Unanalyzed Clip',
+    projectId: 'proj_1',
+    videos: [],
+    events: [],
+    defects: [],
+  });
+  assert.equal(emptyAssessment.isExperimentalModel, true);
+  assert.equal(emptyAssessment.riskCategory, 'INSUFFICIENT DATA');
+  assert.equal(emptyAssessment.riskScore, null);
+  assert.equal(emptyAssessment.locationAvailable, false);
+  assert.equal(emptyAssessment.locationStatusLabel, 'LOCATION NOT AVAILABLE');
+
+  const poorQualityAssessment = computeRoadRiskAssessment({
+    scopeType: 'video',
+    scopeId: 'vid_dark',
+    scopeName: 'Low Visibility Clip',
+    projectId: 'proj_1',
+    videos: [
+      {
+        id: 'vid_dark',
+        projectId: 'proj_1',
+        locationId: 'loc_1',
+        cameraId: 'cam_1',
+        ownerId: 'u1',
+        title: 'Dark',
+        fileName: 'dark.mp4',
+        mimeType: 'video/mp4',
+        fileSizeBytes: 1000,
+        fileUrl: '/x.mp4',
+        recordingDate: '2026-12-06',
+        recordingTime: '22:00',
+        roadType: 'Highway',
+        description: '',
+        durationSec: 10,
+        status: 'Completed',
+        isDemonstration: false,
+        roadDamage: {
+          status: 'COMPLETED',
+          modelName: 'rdd2022_yolov8n',
+          supportedCategories: ['longitudinal_crack', 'transverse_crack', 'alligator_crack', 'pothole'],
+          unsupportedCategories: ['waterlogging'],
+          inspectionStatus: 'LOW_VISIBILITY_INSUFFICIENT_EVIDENCE',
+          sampledFrames: 10,
+          suitableFrames: 0,
+          degradedFrames: 2,
+          insufficientFrames: 8,
+          skippedCorruptFrames: 0,
+          rawDefectObservations: 0,
+          uniqueDefects: 0,
+          duplicatesGrouped: 0,
+          qualityFlags: ['low_lighting'],
+          countsByCategory: {},
+          countsBySeverity: {},
+          limitationsNote: 'Too dark',
+          defects: [],
+        },
+        createdAt: '2026-12-06T22:00:00Z',
+        updatedAt: '2026-12-06T22:00:00Z',
+      },
+    ],
+    events: [],
+    defects: [],
+  });
+  assert.equal(poorQualityAssessment.riskCategory, 'INSUFFICIENT DATA');
+  assert.equal(poorQualityAssessment.riskScore, null);
+});
+
+test('Phase 4 roadRiskEngine scores traceable multi-source hazards and ignores uncertain events in collision count', () => {
+  const assessment = computeRoadRiskAssessment({
+    scopeType: 'location',
+    scopeId: 'loc_1',
+    scopeName: 'Koramangala Junction',
+    projectId: 'proj_1',
+    locationId: 'loc_1',
+    videos: [
+      {
+        id: 'vid_full_1',
+        projectId: 'proj_1',
+        locationId: 'loc_1',
+        cameraId: 'cam_1',
+        ownerId: 'u1',
+        title: 'Day Clip',
+        fileName: 'day.mp4',
+        mimeType: 'video/mp4',
+        fileSizeBytes: 5000,
+        fileUrl: '/day.mp4',
+        recordingDate: '2026-12-06',
+        recordingTime: '11:00',
+        latitude: 12.9352,
+        longitude: 77.6245,
+        roadType: 'Intersection',
+        description: '',
+        durationSec: 20,
+        status: 'Completed',
+        isDemonstration: false,
+        createdAt: '2026-12-06T11:00:00Z',
+        updatedAt: '2026-12-06T11:01:00Z',
+      },
+    ],
+    events: [
+      {
+        id: 'ev_uncertain_1',
+        videoId: 'vid_full_1',
+        projectId: 'proj_1',
+        locationId: 'loc_1',
+        ownerId: 'u1',
+        timestampSec: 4,
+        frameNumber: 100,
+        occurredAt: '2026-12-06T11:00:04Z',
+        conflictType: 'Possible collision',
+        originalConflictType: 'Possible collision',
+        verificationStatus: 'UNCERTAIN EVENT',
+        severity: 'high',
+        riskScore: 75,
+        riskCategory: 'High',
+        detectionConfidence: 0.72,
+        measurementQuality: 'uncalibrated_pixel',
+        estimatedTtcSec: null,
+        estimatedMinSeparationPx: 30,
+        relativeSpeedPxPerSec: 120,
+        trajectoryConvergenceDeg: 45,
+        movementDirection: 'Crossing',
+        roadUsers: ['car', 'car'],
+        involvedTrackIds: ['T1', 'T2'],
+        contributingFactors: ['Low visibility'],
+        measurementLimitations: ['Uncalibrated'],
+        evidenceSummary: 'Uncertain pair',
+        validationStatus: 'Uncertain',
+        isDemonstration: false,
+        createdAt: '2026-12-06T11:00:00Z',
+        updatedAt: '2026-12-06T11:00:00Z',
+      },
+      {
+        id: 'ev_nearmiss_1',
+        videoId: 'vid_full_1',
+        projectId: 'proj_1',
+        locationId: 'loc_1',
+        ownerId: 'u1',
+        timestampSec: 9,
+        frameNumber: 225,
+        occurredAt: '2026-12-06T11:00:09Z',
+        conflictType: 'Crossing conflict',
+        originalConflictType: 'Crossing conflict',
+        verificationStatus: 'NEAR MISS',
+        severity: 'high',
+        riskScore: 70,
+        riskCategory: 'High',
+        detectionConfidence: 0.9,
+        measurementQuality: 'uncalibrated_pixel',
+        estimatedTtcSec: 1.1,
+        estimatedMinSeparationPx: 18,
+        relativeSpeedPxPerSec: 145,
+        trajectoryConvergenceDeg: 78,
+        movementDirection: 'Crossing',
+        roadUsers: ['car', 'motorcycle'],
+        involvedTrackIds: ['T3', 'T4'],
+        contributingFactors: ['Crossing paths'],
+        measurementLimitations: ['Uncalibrated'],
+        evidenceSummary: 'Near miss pair',
+        validationStatus: 'Pending review',
+        isDemonstration: false,
+        createdAt: '2026-12-06T11:00:00Z',
+        updatedAt: '2026-12-06T11:00:00Z',
+      },
+    ],
+    defects: [
+      {
+        id: 'def_row_1',
+        defectId: 'DEF-001',
+        videoId: 'vid_full_1',
+        projectId: 'proj_1',
+        locationId: 'loc_1',
+        ownerId: 'u1',
+        category: 'pothole',
+        rddCode: 'D40',
+        displayLabel: 'Pothole',
+        firstTimestampSec: 2,
+        lastTimestampSec: 3,
+        bestTimestampSec: 2.5,
+        bestFrameNumber: 62,
+        observationCount: 4,
+        peakConfidence: 0.82,
+        meanConfidence: 0.75,
+        bbox: { x: 0.4, y: 0.7, w: 0.1, h: 0.08 },
+        areaRatio: 0.02,
+        inDrivingPath: true,
+        severity: 'HIGH',
+        severityReason: 'Driving path pothole',
+        verificationStatus: 'DETECTED',
+        qualityFlags: [],
+        evidenceFrameNumbers: [62],
+        requiresHumanInspection: true,
+        createdAt: '2026-12-06T11:00:00Z',
+        updatedAt: '2026-12-06T11:00:00Z',
+      },
+    ],
+  });
+
+  assert.equal(assessment.locationAvailable, true);
+  assert.match(assessment.locationStatusLabel, /12\.93520, 77\.62450/);
+  assert.ok(assessment.riskScore !== null && assessment.riskScore > 0);
+  assert.ok(assessment.supportingEventIds.includes('ev_nearmiss_1'));
+  assert.ok(!assessment.supportingEventIds.includes('ev_uncertain_1'));
+  assert.ok(assessment.supportingDefectIds.includes('def_row_1'));
+  assert.ok(assessment.confidenceLimitations.some((l) => /uncertain/i.test(l)));
+});
+
+test('Phase 5 videoIntelligenceSummary consistencyAudit & safetyConsultant retrieve Phase 2-4 evidence cleanly', () => {
+  const defect = {
+    id: 'def_row_2',
+    defectId: 'DEF-002',
+    videoId: 'vid_sum_1',
+    projectId: 'proj_1',
+    locationId: 'loc_1',
+    ownerId: 'u1',
+    category: 'alligator_crack' as const,
+    rddCode: 'D20',
+    displayLabel: 'Alligator Crack',
+    firstTimestampSec: 1,
+    lastTimestampSec: 2,
+    bestTimestampSec: 1.5,
+    bestFrameNumber: 37,
+    observationCount: 3,
+    peakConfidence: 0.66,
+    meanConfidence: 0.61,
+    bbox: { x: 0.3, y: 0.6, w: 0.2, h: 0.1 },
+    areaRatio: 0.03,
+    inDrivingPath: true,
+    severity: 'MODERATE' as const,
+    severityReason: 'Lane fatigue cracking',
+    verificationStatus: 'DETECTED',
+    qualityFlags: [],
+    evidenceFrameNumbers: [37],
+    requiresHumanInspection: true,
+    createdAt: '2026-12-06T11:00:00Z',
+    updatedAt: '2026-12-06T11:00:00Z',
+  };
+
+  const trafficIntel = {
+    videoId: 'vid_sum_1',
+    projectId: 'proj_1',
+    locationId: 'loc_1',
+    totalUniqueVehicles: 5,
+    totalUniquePedestrians: 1,
+    countsByClass: { car: 4, motorcycle: 1 },
+    countsByDirection: { N: 5 },
+    identityCompleteness: { complete: true, discardedShortTracklets: 0, fragmentationRatio: 0, note: 'OK' },
+    countingLines: [],
+    virtualZones: [],
+    overallDensityLevel: 'MODERATE' as const,
+    peakConcurrentVehicles: 4,
+    peakOccupancyRatio: 0.12,
+    densityTimeline: [],
+    congestionEvents: [],
+    wrongWayStatus: 'REQUIRES_DIRECTION_CONFIG' as const,
+    wrongWayNote: 'No corridor flow direction configured.',
+    wrongWayEvents: [],
+    suddenBrakingEvents: [],
+    abruptManeuverEvents: [],
+    nearMissCount: 0,
+    measurementDisclaimer: 'Uncalibrated pixel-space motion.',
+  };
+
+  const summary = buildRoadshadowAiVideoSummary({
+    video: {
+      id: 'vid_sum_1',
+      fileName: 'road.mp4',
+      title: 'Road Clip',
+      cameraId: 'cam_1',
+      durationSec: 12,
+      width: 1280,
+      height: 720,
+      fps: 25,
+      status: 'Completed',
+      createdAt: '2026-12-06T11:00:00Z',
+      updatedAt: '2026-12-06T11:01:00Z',
+    },
+    events: [],
+    roadDamage: {
+      status: 'COMPLETED',
+      modelName: 'rdd2022_yolov8n',
+      supportedCategories: ['longitudinal_crack', 'transverse_crack', 'alligator_crack', 'pothole'],
+      unsupportedCategories: ['waterlogging'],
+      inspectionStatus: 'COMPLETED',
+      sampledFrames: 12,
+      suitableFrames: 12,
+      degradedFrames: 0,
+      insufficientFrames: 0,
+      skippedCorruptFrames: 0,
+      rawDefectObservations: 3,
+      uniqueDefects: 1,
+      duplicatesGrouped: 2,
+      qualityFlags: [],
+      countsByCategory: { alligator_crack: 1 },
+      countsBySeverity: { MODERATE: 1 },
+      limitationsNote: 'No physical depth estimate',
+      defects: [defect],
+    },
+    trafficIntelligence: trafficIntel,
+  });
+
+  assert.equal(summary.consistencyAudit?.passed, true);
+  assert.equal(summary.roadDamageAnalysis?.uniqueDefects, 1);
+  assert.equal(summary.trafficOverviewExtended?.wrongWayStatus, 'REQUIRES_DIRECTION_CONFIG');
+
+  const rdAnswer = answerSafetyConsultantQuestion('Were any potholes or cracks found?', {
+    events: [],
+    fingerprints: [],
+    locations: [],
+    roadDefects: [defect],
+  });
+  assert.match(rdAnswer.answer, /DEF-002/);
+
+  const missingAnswer = answerSafetyConsultantQuestion('Were any potholes found?', {
+    events: [],
+    fingerprints: [],
+    locations: [],
+    roadDefects: [],
+  });
+  assert.ok(Boolean(missingAnswer.unsupportedNotice));
 });
 

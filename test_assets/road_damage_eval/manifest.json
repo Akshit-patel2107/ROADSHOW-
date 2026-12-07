@@ -1,0 +1,50 @@
+[
+  {
+    "id": "RD-01",
+    "query_category": "pothole",
+    "title": "File:Falcon asphalt recycler for pothole repair.JPG",
+    "license": "CC BY-SA 3.0",
+    "filename": "pothole_01.jpg",
+    "bytes": 150454
+  },
+  {
+    "id": "RD-02",
+    "query_category": "pothole",
+    "title": "File:Pothole in an asphalt pavement.jpg",
+    "license": "CC BY-SA 4.0",
+    "filename": "pothole_02.jpg",
+    "bytes": 321954
+  },
+  {
+    "id": "RD-03",
+    "query_category": "pothole",
+    "title": "File:Pothole semi-permanent repair cut edges.png",
+    "license": "Public domain",
+    "filename": "pothole_03.jpg",
+    "bytes": 658760
+  },
+  {
+    "id": "RD-04",
+    "query_category": "crack",
+    "title": "File:Asphalt Cracks (42291397720).jpg",
+    "license": "CC BY 2.0",
+    "filename": "crack_04.jpg",
+    "bytes": 356466
+  },
+  {
+    "id": "RD-05",
+    "query_category": "crack",
+    "title": "File:Deteriorated asphalt.jpg",
+    "license": "CC BY-SA 3.0",
+    "filename": "crack_05.jpg",
+    "bytes": 404143
+  },
+  {
+    "id": "RD-06",
+    "query_category": "crack",
+    "title": "File:It starts with a crack... (35815932072).jpg",
+    "license": "CC BY 2.0",
+    "filename": "crack_06.jpg",
+    "bytes": 422189
+  }
+]

@@ -26,6 +26,7 @@ import {
   type GeminiVideoAnalysis,
 } from './src/engine/geminiVideoAnalysis';
 import { mapCvConflictsToConflictEvents } from './src/engine/cvTrajectoryAnalyzer';
+import { computeRoadRiskAssessment } from './src/engine/roadRiskEngine';
 import { buildRoadshadowAiVideoSummary } from './src/engine/videoIntelligenceSummary';
 import {
   deduplicateAdjacentFrames,
@@ -52,12 +53,16 @@ import type {
   CvVideoMetadata,
   FrameDetection,
   ProcessingTimings,
+  RoadDefectRecord,
+  RoadRiskAssessmentRecord,
   RoadshadowAiVideoSummary,
   SegmentProgressSummary,
   TrackedTrajectory,
+  TrafficIntelligenceRecord,
   TrafficIntervalStat,
   UnusualActivityRecord,
   VideoCoverageSummary,
+  VideoRoadDamageSummary,
 } from './src/types/roadshadow';
 
 const execFileAsync = promisify(execFile);
@@ -1718,6 +1723,9 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         restricted_zones:
           (cfg as unknown as { restrictedZones?: Array<{ label: string; polygon: number[][] }> })
             .restrictedZones ?? undefined,
+        enable_road_damage: (cfg as unknown as { enableRoadDamage?: boolean }).enableRoadDamage ?? true,
+        expected_direction_deg: (cfg as unknown as { expectedDirectionDeg?: number }).expectedDirectionDeg ?? undefined,
+        expected_flow_label: (cfg as unknown as { expectedFlowLabel?: string }).expectedFlowLabel ?? undefined,
       };
 
       const fileBytes = await fs.promises.readFile(localFile.fullPath);
@@ -1871,6 +1879,8 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         processing_time_ms: number;
         warnings: string[];
         annotated_video_ready: boolean;
+        road_damage?: Record<string, unknown>;
+        traffic_intelligence?: Record<string, unknown>;
       };
 
       let annotatedVideoUrl: string | undefined;
@@ -1987,6 +1997,181 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       }
 
       const dbVideoRow = sqliteDb.getVideoById(afterPoll.videoId);
+      const nowIso = new Date().toISOString();
+
+      // Phase 2: Map Road Damage defects + extract defect evidence frames
+      let roadDamageSummary: VideoRoadDamageSummary | undefined;
+      let roadDefectRows: Array<Record<string, unknown>> = [];
+      const rawRd = cvResult.road_damage;
+      if (rawRd && typeof rawRd === 'object') {
+        const rawDefs = Array.isArray((rawRd as { defects?: unknown[] }).defects)
+          ? ((rawRd as { defects: Array<Record<string, unknown>> }).defects)
+          : [];
+        const mappedDefects: RoadDefectRecord[] = [];
+        for (let dIdx = 0; dIdx < rawDefs.length; dIdx += 1) {
+          const d = rawDefs[dIdx];
+          const defectCode = String(d.defect_id || `DEF-${String(dIdx + 1).padStart(4, '0')}`);
+          const tsSec = Number(d.best_timestamp_sec ?? d.first_timestamp_sec ?? 0);
+          let shotUrl: string | undefined;
+          let shotPath: string | undefined;
+          if (dIdx < 16) {
+            const shot = await extractIncidentScreenshot(
+              localFile.fullPath,
+              tsSec,
+              `def_${afterPoll.videoId}_${dIdx + 1}.jpg`
+            );
+            if (shot) {
+              shotPath = shot.fullPath;
+              shotUrl = shot.url;
+            }
+          }
+          const rec: RoadDefectRecord & { evidenceScreenshotPath?: string } = {
+            id: `def_${afterPoll.videoId}_${defectCode}`,
+            defectId: defectCode,
+            videoId: afterPoll.videoId,
+            projectId: afterPoll.projectId,
+            locationId: afterPoll.locationId,
+            ownerId: afterPoll.ownerId,
+            category: String(d.category || 'pothole'),
+            rddCode: String(d.rdd_code || 'D40'),
+            displayLabel: String(d.display_label || d.category || 'Road defect'),
+            firstTimestampSec: Number(d.first_timestamp_sec ?? tsSec),
+            lastTimestampSec: Number(d.last_timestamp_sec ?? tsSec),
+            bestTimestampSec: tsSec,
+            bestFrameNumber: Number(d.best_frame_number ?? 0),
+            observationCount: Number(d.observation_count ?? 1),
+            peakConfidence: Number(d.peak_confidence ?? 0.5),
+            meanConfidence: Number(d.mean_confidence ?? 0.5),
+            bbox: {
+              x: Number(d.x_norm ?? 0),
+              y: Number(d.y_norm ?? 0),
+              w: Number(d.w_norm ?? 0),
+              h: Number(d.h_norm ?? 0),
+            },
+            areaRatio: Number(d.area_ratio ?? 0),
+            inDrivingPath: Boolean(d.in_driving_path),
+            severity: (String(d.severity || 'UNKNOWN') as RoadDefectRecord['severity']),
+            severityReason: String(d.severity_reason || ''),
+            verificationStatus: String(d.verification_status || 'Candidate - Requires Inspection'),
+            qualityFlags: Array.isArray(d.quality_flags) ? d.quality_flags.map(String) : [],
+            evidenceFrameNumbers: Array.isArray(d.evidence_frame_numbers)
+              ? d.evidence_frame_numbers.map(Number)
+              : [],
+            evidenceScreenshotUrl: shotUrl,
+            evidenceScreenshotPath: shotPath,
+            requiresHumanInspection: true,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          mappedDefects.push(rec);
+          roadDefectRows.push(rec as unknown as Record<string, unknown>);
+        }
+        roadDamageSummary = {
+          status: String(rawRd.status || 'ok'),
+          modelName: String(rawRd.model_name || 'rdd2022_yolov8n.pt'),
+          modelBenchmark: rawRd.model_benchmark ? String(rawRd.model_benchmark) : undefined,
+          supportedCategories: Array.isArray(rawRd.supported_categories)
+            ? rawRd.supported_categories.map(String)
+            : [],
+          unsupportedCategories: Array.isArray(rawRd.unsupported_categories)
+            ? rawRd.unsupported_categories.map(String)
+            : [],
+          inspectionStatus: String(rawRd.inspection_status || 'COMPLETED'),
+          sampledFrames: Number(rawRd.sampled_frames ?? 0),
+          suitableFrames: Number(rawRd.suitable_frames ?? 0),
+          degradedFrames: Number(rawRd.degraded_frames ?? 0),
+          insufficientFrames: Number(rawRd.insufficient_frames ?? 0),
+          skippedCorruptFrames: Number(rawRd.skipped_corrupt_frames ?? 0),
+          rawDefectObservations: Number(rawRd.raw_defect_observations ?? 0),
+          uniqueDefects: mappedDefects.length,
+          duplicatesGrouped: Number(rawRd.duplicates_grouped ?? 0),
+          qualityFlags: Array.isArray(rawRd.quality_flags) ? rawRd.quality_flags.map(String) : [],
+          countsByCategory: (rawRd.counts_by_category as Record<string, number>) || {},
+          countsBySeverity: (rawRd.counts_by_severity as Record<string, number>) || {},
+          limitationsNote: String(rawRd.limitations_note || ''),
+          defects: mappedDefects,
+        };
+      }
+
+      // Phase 3: Map Traffic Intelligence
+      let trafficIntelligenceRecord: TrafficIntelligenceRecord | undefined;
+      const rawTi = cvResult.traffic_intelligence;
+      if (rawTi && typeof rawTi === 'object') {
+        trafficIntelligenceRecord = {
+          videoId: afterPoll.videoId,
+          projectId: afterPoll.projectId,
+          locationId: afterPoll.locationId,
+          totalUniqueVehicles: Number(rawTi.total_unique_vehicles ?? 0),
+          totalUniquePedestrians: Number(rawTi.total_unique_pedestrians ?? 0),
+          countsByClass: (rawTi.counts_by_class as Record<string, number>) || {},
+          countsByDirection: (rawTi.counts_by_direction as Record<string, number>) || {},
+          identityCompleteness: (rawTi.identity_completeness as TrafficIntelligenceRecord['identityCompleteness']) || {
+            complete: true,
+            discardedShortTracklets: 0,
+            fragmentationRatio: 0,
+            note: 'ByteTrack IDs are temporary trajectory handles.',
+          },
+          countingLines: (rawTi.counting_lines as TrafficIntelligenceRecord['countingLines']) || [],
+          virtualZones: (rawTi.virtual_zones as TrafficIntelligenceRecord['virtualZones']) || [],
+          overallDensityLevel:
+            (rawTi.overall_density_level as TrafficIntelligenceRecord['overallDensityLevel']) || 'LOW',
+          peakConcurrentVehicles: Number(rawTi.peak_concurrent_vehicles ?? 0),
+          peakOccupancyRatio: Number(rawTi.peak_occupancy_ratio ?? 0),
+          densityTimeline: (rawTi.density_timeline as TrafficIntelligenceRecord['densityTimeline']) || [],
+          congestionEvents: (rawTi.congestion_events as TrafficIntelligenceRecord['congestionEvents']) || [],
+          wrongWayStatus:
+            (rawTi.wrong_way_status as TrafficIntelligenceRecord['wrongWayStatus']) ||
+            'REQUIRES_DIRECTION_CONFIG',
+          wrongWayNote: String(rawTi.wrong_way_note || ''),
+          wrongWayEvents: (rawTi.wrong_way_events as TrafficIntelligenceRecord['wrongWayEvents']) || [],
+          suddenBrakingEvents:
+            (rawTi.sudden_braking_events as TrafficIntelligenceRecord['suddenBrakingEvents']) || [],
+          abruptManeuverEvents:
+            (rawTi.abrupt_maneuver_events as TrafficIntelligenceRecord['abruptManeuverEvents']) || [],
+          nearMissCount: Number(rawTi.near_miss_count ?? 0),
+          measurementDisclaimer: String(rawTi.measurement_disclaimer || ''),
+        };
+      }
+
+      // Phase 4: Experimental Unified Road Risk Assessment
+      const riskVideoStub = {
+        id: afterPoll.videoId,
+        projectId: afterPoll.projectId,
+        locationId: afterPoll.locationId,
+        cameraId: dbVideoRow?.camera_id ? String(dbVideoRow.camera_id) : 'camera',
+        ownerId: afterPoll.ownerId,
+        title: dbVideoRow?.title ? String(dbVideoRow.title) : localFile.fileName,
+        fileName: localFile.fileName,
+        mimeType: 'video/mp4' as const,
+        fileSizeBytes: Number(dbVideoRow?.file_size_bytes || 0),
+        fileUrl: String(dbVideoRow?.file_url || ''),
+        recordingDate: dbVideoRow?.recording_date ? String(dbVideoRow.recording_date) : nowIso.slice(0, 10),
+        recordingTime: dbVideoRow?.recording_time ? String(dbVideoRow.recording_time) : '00:00',
+        latitude: dbVideoRow?.latitude !== null && dbVideoRow?.latitude !== undefined ? Number(dbVideoRow.latitude) : undefined,
+        longitude: dbVideoRow?.longitude !== null && dbVideoRow?.longitude !== undefined ? Number(dbVideoRow.longitude) : undefined,
+        roadType: dbVideoRow?.road_type ? String(dbVideoRow.road_type) : 'Intersection',
+        description: '',
+        durationSec: effectiveDuration,
+        status: 'Completed' as const,
+        isDemonstration: false,
+        calibration: cvResult.calibration,
+        roadDamage: roadDamageSummary,
+        trafficIntelligence: trafficIntelligenceRecord,
+        createdAt: dbVideoRow?.created_at ? String(dbVideoRow.created_at) : afterPoll.createdAt,
+        updatedAt: nowIso,
+      };
+      const experimentalRisk: RoadRiskAssessmentRecord = computeRoadRiskAssessment({
+        scopeType: 'video',
+        scopeId: afterPoll.videoId,
+        scopeName: riskVideoStub.title,
+        projectId: afterPoll.projectId,
+        locationId: afterPoll.locationId,
+        videoId: afterPoll.videoId,
+        videos: [riskVideoStub],
+        events: conflictEvents,
+        defects: roadDamageSummary?.defects || [],
+      });
+
       const aiSummary = buildRoadshadowAiVideoSummary({
         video: {
           id: afterPoll.videoId,
@@ -1999,17 +2184,19 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           fps: effectiveFps,
           status: 'Completed',
           createdAt: dbVideoRow?.created_at ? String(dbVideoRow.created_at) : afterPoll.createdAt,
-          updatedAt: new Date().toISOString(),
+          updatedAt: nowIso,
           detectionsSummary: cvResult.detections_summary,
           tracks: cvResult.tracks || [],
           unusualActivities,
           trafficIntervals,
           coverage: coverageSummary,
           geminiAnalysis: geminiSummary,
+          roadDamage: roadDamageSummary,
+          trafficIntelligence: trafficIntelligenceRecord,
         },
         job: {
           createdAt: afterPoll.createdAt,
-          updatedAt: new Date().toISOString(),
+          updatedAt: nowIso,
           status: 'Completed',
           engineMode: 'CV_SERVICE',
           modelVersion: cvResult.model_version || 'YOLOv8 + ByteTrack',
@@ -2019,6 +2206,9 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         trafficIntervals,
         coverage: coverageSummary,
         geminiAnalysis: geminiSummary,
+        roadDamage: roadDamageSummary,
+        trafficIntelligence: trafficIntelligenceRecord,
+        experimentalRisk,
       });
 
       const fullPayload = {
@@ -2034,6 +2224,9 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         trafficIntervals,
         coverage: coverageSummary,
         aiSummary,
+        roadDamage: roadDamageSummary,
+        trafficIntelligence: trafficIntelligenceRecord,
+        experimentalRisk,
         snapshotTimestampsSec: cvResult.snapshot_timestamps_sec || [],
         thresholds: cvResult.thresholds,
         detections: cvResult.detections || [],
@@ -2126,6 +2319,14 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           coverage: coverageSummary,
           aiSummary,
           geminiAnalysis: geminiSummary,
+          roadDamage: roadDamageSummary
+            ? {
+                summary: roadDamageSummary as unknown as Record<string, unknown>,
+                defects: roadDefectRows,
+              }
+            : undefined,
+          trafficIntelligence: trafficIntelligenceRecord as unknown as Record<string, unknown> | undefined,
+          experimentalRisk: experimentalRisk as unknown as Record<string, unknown>,
           events: conflictEvents as unknown as Array<Record<string, unknown>>,
         });
       }
@@ -3402,6 +3603,99 @@ async function startServer() {
     } catch {
       res.status(500).json({ error: 'Unable to read persisted analysis payload.' });
     }
+  });
+
+  // Phase 2: Road Damage & Defect Inspection API
+  app.get('/api/road-damage', requireAuth(), (req, res) => {
+    const caller = req.authContext!;
+    const videoId = typeof req.query.videoId === 'string' ? req.query.videoId : undefined;
+    const defects = sqliteDb.listRoadDefectsForUser(caller.uid, caller.isAdmin, videoId);
+    const workspace = sqliteDb.getWorkspaceSnapshot(caller.uid, caller.isAdmin);
+    const summaries = (workspace.videos as Array<Record<string, unknown>>)
+      .filter((v) => (!videoId || v.id === videoId) && v.roadDamage)
+      .map((v) => ({ videoId: v.id, title: v.title, roadDamage: v.roadDamage }));
+    res.json({ defects, summaries });
+  });
+
+  app.patch('/api/road-damage/:defectId/inspect', requireAuth(['ADMINISTRATOR', 'ANALYST']), (req, res) => {
+    const caller = req.authContext!;
+    const body = req.body as { verificationStatus?: string; severity?: string; analystNotes?: string };
+    const status = String(body?.verificationStatus || '').trim();
+    if (!status) {
+      res.status(400).json({ error: 'verificationStatus is required.' });
+      return;
+    }
+    try {
+      const ok = sqliteDb.inspectRoadDefect(req.params.defectId, caller.uid, caller.isAdmin, {
+        verificationStatus: status,
+        severity: body?.severity,
+        analystNotes: body?.analystNotes,
+        reviewedBy: caller.email || caller.uid,
+      });
+      if (!ok) {
+        res.status(404).json({ error: 'Road defect record not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(err instanceof Error && err.message === 'FORBIDDEN' ? 403 : 500).json({
+        error: err instanceof Error ? err.message : 'Unable to update road defect inspection status.',
+      });
+    }
+  });
+
+  // Phase 3: Traffic Intelligence Analytics API
+  app.get('/api/traffic-intelligence', requireAuth(), (req, res) => {
+    const caller = req.authContext!;
+    const videoId = typeof req.query.videoId === 'string' ? req.query.videoId : undefined;
+    const records = sqliteDb.listTrafficAnalyticsForUser(caller.uid, caller.isAdmin, videoId);
+    res.json({ records });
+  });
+
+  // Phase 4: Explainable Road Risk Intelligence API (EXPERIMENTAL heuristic model)
+  app.get('/api/risk-intelligence', requireAuth(), (req, res) => {
+    const caller = req.authContext!;
+    const stored = sqliteDb.listRiskAssessmentsForUser(caller.uid, caller.isAdmin);
+    const ws = sqliteDb.getWorkspaceSnapshot(caller.uid, caller.isAdmin);
+    const allDefs = sqliteDb.listRoadDefectsForUser(caller.uid, caller.isAdmin) as unknown as RoadDefectRecord[];
+    const allTi = sqliteDb.listTrafficAnalyticsForUser(caller.uid, caller.isAdmin) as unknown as TrafficIntelligenceRecord[];
+    const tiByVid: Record<string, TrafficIntelligenceRecord> = {};
+    for (const r of allTi) {
+      tiByVid[r.videoId] = r;
+    }
+    const locs = ws.locations as unknown as Array<{
+      id: string;
+      name: string;
+      projectId: string;
+      latitude: number;
+      longitude: number;
+      address?: string;
+      city?: string;
+      state?: string;
+      country?: string;
+      locationType?: string;
+      description?: string;
+      ownerId?: string;
+      createdAt?: string;
+      updatedAt?: string;
+    }>;
+    const locationRisks = locs.map((loc) =>
+      computeRoadRiskAssessment({
+        scopeType: 'location',
+        scopeId: loc.id,
+        scopeName: loc.name,
+        projectId: loc.projectId,
+        locationId: loc.id,
+        videos: (ws.videos as unknown as Parameters<typeof computeRoadRiskAssessment>[0]['videos']).filter(
+          (v) => v.locationId === loc.id
+        ),
+        events: (ws.conflictEvents as unknown as ConflictEvent[]).filter((e) => e.locationId === loc.id),
+        defects: allDefs.filter((d) => d.locationId === loc.id),
+        trafficRecords: tiByVid,
+        location: loc as unknown as Parameters<typeof computeRoadRiskAssessment>[0]['location'],
+      })
+    );
+    res.json({ videoAssessments: stored, locationAssessments: locationRisks });
   });
 
   // Validate 4+ point camera ground-plane calibration via Python CV worker

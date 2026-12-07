@@ -18,6 +18,8 @@ cv_worker/.venv/
 cv_worker/__pycache__/
 cv_worker/.ultralytics/
 cv_worker/*.pt
+cv_worker/models/*.pt
+test_assets/rdd2022_eval/*.parquet
 *.db
 *.db-wal
 *.db-shm

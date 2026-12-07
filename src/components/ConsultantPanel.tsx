@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, ExternalLink, Loader2, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
@@ -7,15 +7,21 @@ import { computeRoadSafetyPriorityIndex } from '../engine/safetyPriorityIndex';
 import { generateSmartSafetyRecommendations } from '../engine/actionEngine';
 import { runDigitalTwinScenario } from '../engine/digitalTwinSimulator';
 import { roadshadowFetch } from '../lib/apiClient';
-import type { DigitalTwinInterventionId, SafetyConsultantAnswer } from '../types/roadshadow';
+import type {
+  DigitalTwinInterventionId,
+  RoadDefectRecord,
+  RoadRiskAssessmentRecord,
+  SafetyConsultantAnswer,
+  TrafficIntelligenceRecord,
+} from '../types/roadshadow';
 
 const QUICK_PROMPTS = [
   'Which location has the highest observed conflict frequency?',
   'What was the most common conflict type?',
-  'Which incidents involved pedestrians?',
+  'Were any potholes or road cracks detected?',
+  'Which video had the highest traffic congestion or wrong-way events?',
+  'Which road location has the highest experimental risk score?',
   'Show the evidence behind the highest-risk incident',
-  'What engineering intervention could address this pattern?',
-  'Compare the baseline and proposed junction layouts',
 ];
 
 export function ConsultantPanel({
@@ -39,6 +45,45 @@ export function ConsultantPanel({
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<SafetyConsultantAnswer | null>(null);
+  const [roadDefects, setRoadDefects] = useState<RoadDefectRecord[]>([]);
+  const [trafficRecords, setTrafficRecords] = useState<TrafficIntelligenceRecord[]>([]);
+  const [riskAssessments, setRiskAssessments] = useState<RoadRiskAssessmentRecord[]>([]);
+
+  useEffect(() => {
+    if (isDemoMode || !currentUser) return;
+    let active = true;
+    void (async () => {
+      try {
+        const [rdRes, trRes, rkRes] = await Promise.all([
+          roadshadowFetch('/api/road-damage', { isDemoMode, demoRole: currentUser.role }),
+          roadshadowFetch('/api/traffic-intelligence', { isDemoMode, demoRole: currentUser.role }),
+          roadshadowFetch('/api/risk-intelligence', { isDemoMode, demoRole: currentUser.role }),
+        ]);
+        if (!active) return;
+        if (rdRes.ok) {
+          const d = await rdRes.json();
+          if (Array.isArray(d.defects)) setRoadDefects(d.defects);
+        }
+        if (trRes.ok) {
+          const d = await trRes.json();
+          if (Array.isArray(d.records)) setTrafficRecords(d.records);
+        }
+        if (rkRes.ok) {
+          const d = await rkRes.json();
+          const combined = [
+            ...(Array.isArray(d.locationAssessments) ? d.locationAssessments : []),
+            ...(Array.isArray(d.videoAssessments) ? d.videoAssessments : []),
+          ];
+          setRiskAssessments(combined);
+        }
+      } catch {
+        // Optional enrichment; fallback cleanly
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isDemoMode]);
 
   const scoped = useMemo(() => {
     const events = conflictEvents.filter((e) =>
@@ -96,6 +141,15 @@ export function ConsultantPanel({
       priorityIndex: scoped.priorityIndex,
       recommendations: scoped.recommendations,
       digitalTwinComparison: scoped.digitalTwinComparison,
+      roadDefects: roadDefects.filter((d) =>
+        selectedProjectId === 'ALL' ? true : d.projectId === selectedProjectId
+      ),
+      trafficRecords: trafficRecords.filter((t) =>
+        selectedProjectId === 'ALL' ? true : t.projectId === selectedProjectId
+      ),
+      riskAssessments: riskAssessments.filter((r) =>
+        selectedProjectId === 'ALL' ? true : r.projectId === selectedProjectId
+      ),
     });
     setAnswer(deterministic);
 

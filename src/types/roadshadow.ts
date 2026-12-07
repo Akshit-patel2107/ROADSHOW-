@@ -409,6 +409,236 @@ export interface RoadshadowAiVideoSummary {
     isAutomatedRecommendation: true;
     requiresEngineeringReview: true;
   }>;
+  roadDamageAnalysis?: {
+    inspectionStatus: string;
+    uniqueDefects: number;
+    countsByCategory: Record<string, number>;
+    countsBySeverity: Record<string, number>;
+    limitationsNote: string;
+    topDefects: Array<{
+      defectId: string;
+      category: string;
+      severity: string;
+      confidence: number;
+      timestampSec: number;
+      observationCount: number;
+    }>;
+  };
+  trafficOverviewExtended?: {
+    overallDensityLevel: string;
+    peakConcurrentVehicles: number;
+    congestionEventsCount: number;
+    wrongWayStatus: string;
+    wrongWayCount: number;
+    suddenBrakingCount: number;
+    measurementDisclaimer: string;
+  };
+  riskInsights?: {
+    isExperimentalModel: true;
+    riskCategory: ExperimentalRiskCategory;
+    riskScore: number | null;
+    dataCompletenessPct: number;
+    suggestedNextAction: string;
+    contributingFactors: Array<{ factor: string; source: string; detail: string; points: number }>;
+  };
+  consistencyAudit?: {
+    passed: boolean;
+    warnings: string[];
+    checkedAt: string;
+  };
+}
+
+export type RoadDefectCategory =
+  | 'longitudinal_crack'
+  | 'transverse_crack'
+  | 'alligator_crack'
+  | 'pothole';
+
+export type RoadDefectSeverity = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
+
+export interface RoadDefectRecord {
+  id: string;
+  defectId: string;
+  videoId: string;
+  projectId: string;
+  locationId: string;
+  ownerId: string;
+  category: RoadDefectCategory | string;
+  rddCode: string;
+  displayLabel: string;
+  firstTimestampSec: number;
+  lastTimestampSec: number;
+  bestTimestampSec: number;
+  bestFrameNumber: number;
+  observationCount: number;
+  peakConfidence: number;
+  meanConfidence: number;
+  bbox: { x: number; y: number; w: number; h: number };
+  areaRatio: number;
+  inDrivingPath: boolean;
+  severity: RoadDefectSeverity;
+  severityReason: string;
+  verificationStatus: string;
+  qualityFlags: string[];
+  evidenceFrameNumbers: number[];
+  evidenceScreenshotUrl?: string;
+  requiresHumanInspection: boolean;
+  analystNotes?: string;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoRoadDamageSummary {
+  status: string;
+  modelName: string;
+  modelBenchmark?: string;
+  supportedCategories: string[];
+  unsupportedCategories: string[];
+  inspectionStatus: string;
+  sampledFrames: number;
+  suitableFrames: number;
+  degradedFrames: number;
+  insufficientFrames: number;
+  skippedCorruptFrames: number;
+  rawDefectObservations: number;
+  uniqueDefects: number;
+  duplicatesGrouped: number;
+  qualityFlags: string[];
+  countsByCategory: Record<string, number>;
+  countsBySeverity: Record<string, number>;
+  limitationsNote: string;
+  defects: RoadDefectRecord[];
+}
+
+export interface TrafficIntelligenceRecord {
+  videoId: string;
+  projectId?: string;
+  locationId?: string;
+  totalUniqueVehicles: number;
+  totalUniquePedestrians: number;
+  countsByClass: Record<string, number>;
+  countsByDirection: Record<string, number>;
+  identityCompleteness: {
+    complete: boolean;
+    discardedShortTracklets: number;
+    fragmentationRatio: number;
+    note: string;
+  };
+  countingLines: Array<{
+    line_id: string;
+    label: string;
+    unique_crossings: number;
+    by_direction: Record<string, number>;
+    by_class: Record<string, number>;
+  }>;
+  virtualZones: Array<{
+    zone_id: string;
+    label: string;
+    unique_entered: number;
+    unique_exited: number;
+  }>;
+  overallDensityLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'VERY HIGH';
+  peakConcurrentVehicles: number;
+  peakOccupancyRatio: number;
+  densityTimeline: Array<{
+    start_sec: number;
+    end_sec: number;
+    active_vehicles: number;
+    active_pedestrians: number;
+    occupancy_ratio: number;
+    density_level: string;
+  }>;
+  congestionEvents: Array<{
+    id: string;
+    status: string;
+    start_timestamp_sec: number;
+    end_timestamp_sec: number;
+    duration_sec: number;
+    estimated_queue_size: number;
+    confidence: number;
+    reason: string;
+  }>;
+  wrongWayStatus: 'ACTIVE' | 'REQUIRES_DIRECTION_CONFIG';
+  wrongWayNote: string;
+  wrongWayEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    expected_direction: string;
+    observed_direction: string;
+    opposition_deg: number;
+    timestamp_sec: number;
+    confidence: number;
+    explanation: string;
+  }>;
+  suddenBrakingEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    timestamp_sec: number;
+    frame_number: number;
+    label: string;
+    drop_pct: number;
+    confidence: number;
+    note: string;
+  }>;
+  abruptManeuverEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    timestamp_sec: number;
+    frame_number: number;
+    label: string;
+    confidence: number;
+  }>;
+  nearMissCount: number;
+  measurementDisclaimer: string;
+}
+
+export type ExperimentalRiskCategory =
+  | 'LOW'
+  | 'MODERATE'
+  | 'HIGH'
+  | 'VERY HIGH'
+  | 'INSUFFICIENT DATA';
+
+export interface RoadRiskAssessmentRecord {
+  id: string;
+  scopeType: 'video' | 'location' | 'project';
+  scopeId: string;
+  scopeName: string;
+  projectId: string;
+  locationId?: string;
+  videoId?: string;
+  isExperimentalModel: true;
+  experimentalLabel: string;
+  riskCategory: ExperimentalRiskCategory;
+  riskScore: number | null;
+  dataCompletenessPct: number;
+  evidenceQuality: 'HIGH' | 'MODERATE' | 'LOW' | 'INSUFFICIENT';
+  latitude: number | null;
+  longitude: number | null;
+  locationStatusLabel: string;
+  locationAvailable: boolean;
+  contributingFactors: Array<{
+    factor: string;
+    source: string;
+    points: number;
+    detail: string;
+    verifiedStatus: string;
+  }>;
+  supportingEventIds: string[];
+  supportingDefectIds: string[];
+  timeRangeAnalyzed: string;
+  confidenceLimitations: string[];
+  inspectionPriorityRank:
+    | 'PRIORITY_HIGH'
+    | 'PRIORITY_MEDIUM'
+    | 'PRIORITY_LOW'
+    | 'INSPECTION_NEEDED_POOR_EVIDENCE';
+  suggestedNextAction: string;
+  computedAt: string;
 }
 
 export interface CalibrationPointPair {
@@ -541,6 +771,9 @@ export interface VideoAnalysisRecord {
   trafficIntervals?: TrafficIntervalStat[];
   coverage?: VideoCoverageSummary;
   aiSummary?: RoadshadowAiVideoSummary;
+  roadDamage?: VideoRoadDamageSummary;
+  trafficIntelligence?: TrafficIntelligenceRecord;
+  experimentalRisk?: RoadRiskAssessmentRecord;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
@@ -588,6 +821,9 @@ export interface VideoRecord {
   trafficIntervals?: TrafficIntervalStat[];
   coverage?: VideoCoverageSummary;
   aiSummary?: RoadshadowAiVideoSummary;
+  roadDamage?: VideoRoadDamageSummary;
+  trafficIntelligence?: TrafficIntelligenceRecord;
+  experimentalRisk?: RoadRiskAssessmentRecord;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
