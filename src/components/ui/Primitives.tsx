@@ -25,17 +25,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#E9B94D] hover:bg-[#DBA738] text-[#263833] font-semibold border border-[#CFA032] shadow-[0_4px_14px_-4px_rgba(52,75,69,0.22)] hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-5px_rgba(52,75,69,0.24)]',
+    'bg-[#E8B978] hover:bg-[#D99A55] text-[#263B52] font-semibold border border-[#C88943] shadow-[0_4px_14px_-4px_rgba(38,59,82,0.22)] hover:-translate-y-0.5 hover:shadow-[0_8px_18px_-5px_rgba(38,59,82,0.24)]',
   forest:
-    'bg-[#398B78] hover:bg-[#2F7565] text-[#FFFFFF] font-medium border border-[#327B6A] shadow-xs hover:-translate-y-0.5 hover:shadow-[0_6px_16px_-4px_rgba(57,139,120,0.28)]',
+    'bg-[#648EBA] hover:bg-[#527BA6] text-[#FFFFFF] font-medium border border-[#527BA6] shadow-xs hover:-translate-y-0.5 hover:shadow-[0_6px_16px_-4px_rgba(100,142,186,0.28)]',
   glassDark:
-    'bg-[#FFFFFF]/90 hover:bg-[#EDF4EC] text-[#344B45] font-medium border border-[#B9D9CC] backdrop-blur-md shadow-xs hover:-translate-y-0.5',
+    'bg-[#F1E9DC]/92 hover:bg-[#E5D4B9] text-[#263B52] font-medium border border-[#9DBDDD] backdrop-blur-md shadow-xs hover:-translate-y-0.5',
   secondary:
-    'bg-[#FFFFFF] hover:bg-[#EDF4EC] text-[#344B45] font-medium border border-[#DCE5DC]',
+    'bg-[#FFFFFF] hover:bg-[#F1E9DC] text-[#263B52] font-medium border border-[#D6CBB8]',
   ghost:
-    'bg-transparent hover:bg-[#DCEBDD]/70 text-[#344B45] font-medium border border-transparent',
+    'bg-transparent hover:bg-[#E5D4B9]/65 text-[#263B52] font-medium border border-transparent',
   danger:
-    'bg-[#FDF0EE] hover:bg-[#F9DFDA] text-[#8D3326] font-medium border border-[#F2CBC4]',
+    'bg-[#FCEEEA] hover:bg-[#F7DFD8] text-[#853123] font-medium border border-[#E5B7AB]',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -88,11 +88,11 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const CARD_TONES: Record<NonNullable<CardProps['tone']>, string> = {
-  white: 'bg-[#FFFFFF] border-[#DCE5DC] text-[#344B45]',
-  glass: 'bg-[#FFFFFF]/88 backdrop-blur-[14px] border-[#DCE5DC] text-[#344B45]',
-  sage: 'bg-[#EDF4EC] border-[#DCE5DC] text-[#344B45]',
-  forest: 'bg-[#EDF4EC] border-[#B9D9CC] text-[#344B45]',
-  dark: 'bg-[#263833] border-[#344B45] text-[#F5F8F2]',
+  white: 'bg-[#FFFFFF] border-[#D6CBB8] text-[#263B52]',
+  glass: 'bg-[#FFFFFF]/90 backdrop-blur-[14px] border-[#D6CBB8] text-[#263B52]',
+  sage: 'bg-[#E5D4B9]/45 border-[#D6CBB8] text-[#263B52]',
+  forest: 'bg-[#9DBDDD]/25 border-[#9DBDDD] text-[#263B52]',
+  dark: 'bg-[#263B52] border-[#648EBA] text-[#F1E9DC]',
 };
 
 const CARD_PADDINGS: Record<NonNullable<CardProps['padding']>, string> = {
@@ -138,12 +138,12 @@ export interface StatCardProps {
 }
 
 const STAT_TONE_BAR: Record<SemanticTone, string> = {
-  critical: 'bg-[#D97868]',
-  high: 'bg-[#D97868]',
-  medium: 'bg-[#E9B94D]',
-  low: 'bg-[#398B78]',
-  forest: 'bg-[#398B78]',
-  neutral: 'bg-[#52645C]',
+  critical: 'bg-[#C66A58]',
+  high: 'bg-[#C68E72]',
+  medium: 'bg-[#D99A55]',
+  low: 'bg-[#789B83]',
+  forest: 'bg-[#648EBA]',
+  neutral: 'bg-[#263B52]',
 };
 
 export function StatCard({

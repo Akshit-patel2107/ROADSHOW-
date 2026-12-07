@@ -17,7 +17,7 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { firebaseProjectConfig } from '../lib/firebase';
 import { TRANSITION_PRESETS } from '../tokens/motionTokens';
-import { GlassCard, SceneBackground } from '../components/scenes';
+import { GlassCard } from '../components/scenes';
 
 export type AuthMode = 'login' | 'register' | 'reset';
 
@@ -240,24 +240,24 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left: Clean Light Authentication Form Column */}
-      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-[#F5F8F2]">
+    <div className="min-h-screen bg-[#F1E9DC] text-[#263B52] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left: Warm Cream Authentication Form Column */}
+      <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-[#F1E9DC]">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 text-left group cursor-pointer rounded-full pr-2"
           >
-            <span className="w-9 h-9 rounded-full bg-[#398B78] flex items-center justify-center shadow-xs">
-              <Shield className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
+            <span className="w-9 h-9 rounded-full bg-[#263B52] flex items-center justify-center shadow-xs">
+              <Shield className="w-4 h-4 text-[#E8B978]" aria-hidden="true" />
             </span>
             <span className="leading-tight">
-              <span className="block font-semibold tracking-tight text-sm text-[#344B45]">
-                ROADSHADOW
+              <span className="block font-semibold tracking-tight text-sm text-[#263B52]">
+                ROADSHOW 2.0
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#398B78]">
-                Safety Intelligence
+              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#648EBA]">
+                Road Intelligence
               </span>
             </span>
           </button>
@@ -265,9 +265,9 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#DCE5DC] text-xs font-medium text-[#344B45] hover:bg-[#EDF4EC] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] border border-[#D6CBB8] text-xs font-medium text-[#263B52] hover:bg-[#E5D4B9]/60 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#398B78]" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#648EBA]" />
             <span>Back to home</span>
           </button>
         </div>
@@ -277,20 +277,20 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PRESETS.page}
-          className="w-full max-w-md mx-auto my-8 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-6 sm:p-8 shadow-[0_14px_34px_-14px_rgba(52,75,69,0.1)] space-y-5"
+          className="w-full max-w-md mx-auto my-8 bg-[#FFFFFF] border border-[#D6CBB8] rounded-[22px] p-6 sm:p-8 shadow-[0_14px_34px_-14px_rgba(38,59,82,0.14)] space-y-5"
         >
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#648EBA]">
               {accountScope === 'local' ? 'Local-First Workspace Access' : 'Cloud Connected Workspace'}
             </p>
-            <h1 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#344B45] mt-1">
+            <h1 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#263B52] mt-1">
               {mode === 'login'
-                ? 'Sign in to ROADSHADOW'
+                ? 'Sign in to ROADSHOW 2.0'
                 : mode === 'register'
                   ? 'Create analyst account'
                   : 'Reset password'}
             </h1>
-            <p className="text-sm text-[#52645C] mt-1.5 leading-relaxed">
+            <p className="text-sm text-[#43586D] mt-1.5 leading-relaxed">
               {mode === 'login'
                 ? 'Access your traffic intelligence workspace via Local SQLite, Google Sign-In, or Demo Mode.'
                 : mode === 'register'
@@ -300,7 +300,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           </div>
 
           {mode !== 'reset' && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-xs font-medium">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[#E5D4B9]/55 border border-[#D6CBB8] text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
@@ -403,7 +403,7 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             disabled={busy}
             onClick={handleGoogle}
             data-testid="google-signin-btn"
-            className="w-full h-11 flex items-center justify-center gap-2.5 px-5 bg-[#E9B94D] hover:bg-[#DBA738] disabled:opacity-60 text-[#263833] text-sm font-semibold rounded-full border border-[#CFA032] shadow-xs transition-all duration-[200ms] cursor-pointer active:scale-[0.99]"
+            className="w-full h-11 flex items-center justify-center gap-2.5 px-5 bg-[#E8B978] hover:bg-[#D99A55] disabled:opacity-60 text-[#263B52] text-sm font-semibold rounded-full border border-[#C88943] shadow-xs transition-all duration-[200ms] cursor-pointer active:scale-[0.99]"
           >
             {busyAction === 'google' ? (
               <>
@@ -572,19 +572,19 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             )}
           </div>
 
-          <div className="pt-4 border-t border-[#DCE5D9]">
-            <div className="p-4 rounded-[20px] bg-[#E4ECE0]/60 border border-[#DCE5D9] space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#0F3D2E]">
-                <PlaySquare className="w-4 h-4 text-[#527B61]" />
+          <div className="pt-4 border-t border-[#D6CBB8]">
+            <div className="p-4 rounded-[20px] bg-[#9DBDDD]/25 border border-[#9DBDDD]/60 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#263B52]">
+                <PlaySquare className="w-4 h-4 text-[#648EBA]" />
                 <span>Evaluate with Demonstration Dataset</span>
               </div>
-              <p className="text-xs text-[#727D73] leading-relaxed">
+              <p className="text-xs text-[#43586D] leading-relaxed">
                 Explore the Anand Road Safety Pilot dataset before uploading private corridor footage.
               </p>
               <button
                 type="button"
                 onClick={() => enterDemoMode('ADMINISTRATOR')}
-                className="w-full h-9 inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] hover:bg-[#F4F7F1] text-[#0F3D2E] border border-[#DCE5D9] text-xs font-medium rounded-full transition-colors cursor-pointer"
+                className="w-full h-9 inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] hover:bg-[#F1E9DC] text-[#263B52] border border-[#D6CBB8] text-xs font-medium rounded-full transition-colors cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>Launch Demonstration Mode</span>
@@ -593,29 +593,38 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
           </div>
         </motion.div>
 
-        <p className="text-center text-[11px] text-[#727D73]">
+        <p className="text-center text-[11px] text-[#43586D]">
           TEAM ADIT · IIT Bombay I-Hack · Local SQLite WAL &amp; Firebase Hybrid Workspace
         </p>
       </div>
 
-      {/* Right: Serene Anime Countryside Garden & Porch Backdrop */}
-      <SceneBackground
-        scene="login"
-        className="lg:col-span-6 border-t lg:border-t-0 lg:border-l border-[#DCE5DC] min-h-[420px] lg:min-h-screen flex flex-col justify-between"
-      >
+      {/* Right: Illustrated Sky-to-Sage Scenic Corridor Backdrop */}
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#9DBDDD] via-[#E5D4B9] to-[#789B83] lg:col-span-6 border-t lg:border-t-0 lg:border-l border-[#D6CBB8] min-h-[420px] lg:min-h-screen flex flex-col justify-between">
+        <svg
+          viewBox="0 0 800 900"
+          preserveAspectRatio="xMidYMid slice"
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-80"
+          aria-hidden="true"
+        >
+          <circle cx="610" cy="210" r="82" fill="#E8B978" opacity="0.85" />
+          <path d="M0 540 L180 410 L390 495 L610 385 L800 470 L800 900 L0 900 Z" fill="#648EBA" opacity="0.45" />
+          <path d="M0 640 Q260 570 540 640 T800 610 L800 900 L0 900 Z" fill="#789B83" />
+          <path d="M360 900 C395 790, 480 735, 535 645" fill="none" stroke="#263B52" strokeWidth="68" strokeLinecap="round" />
+          <path d="M360 900 C395 790, 480 735, 535 645" fill="none" stroke="#E8B978" strokeWidth="3" className="rs-svg-flow" />
+        </svg>
         <div
           onMouseMove={handleIllustrationPointer}
           onMouseLeave={() => setTilt({ x: 0, y: 0 })}
-          className="h-full flex flex-col justify-between p-8 sm:p-12 lg:p-14"
+          className="relative z-10 h-full flex flex-col justify-between p-8 sm:p-12 lg:p-14"
         >
           <GlassCard tone="glass" padding="lg" className="max-w-lg space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#398B78]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#648EBA]">
               Predictive Road Safety · Calm Precision
             </p>
-            <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#344B45] leading-[1.12]">
+            <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#263B52] leading-[1.12]">
               Every vehicle path, conflict vector, and risk corridor mapped cleanly.
             </h2>
-            <p className="text-sm text-[#52645C] leading-relaxed">
+            <p className="text-sm text-[#43586D] leading-relaxed">
               Built for transport engineers: calibrated ground-plane TTC/PET analysis, ByteTrack ID persistence, and verified local SQLite archives.
             </p>
           </GlassCard>
@@ -629,30 +638,30 @@ export function AuthScreen({ initialMode = 'login' }: { initialMode?: AuthMode }
             }}
           >
             <GlassCard tone="elevated" padding="sm" className="inline-flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#398B78]" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#789B83]" aria-hidden="true" />
               <div className="text-xs">
-                <p className="font-medium text-[#344B45]">Local-First &amp; Offline Capable</p>
-                <p className="text-[#52645C]">Zero mandatory cloud storage fees</p>
+                <p className="font-medium text-[#263B52]">Local-First &amp; Offline Capable</p>
+                <p className="text-[#43586D]">Zero mandatory cloud storage fees</p>
               </div>
             </GlassCard>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-4">
             <GlassCard tone="elevated" padding="sm">
-              <p className="font-medium text-[#344B45]">YOLOv8 + ByteTrack</p>
-              <p className="text-[#52645C] mt-0.5">6 traffic classes tracked locally</p>
+              <p className="font-medium text-[#263B52]">YOLOv8 + ByteTrack</p>
+              <p className="text-[#43586D] mt-0.5">6 traffic classes tracked locally</p>
             </GlassCard>
             <GlassCard tone="elevated" padding="sm">
-              <p className="font-medium text-[#344B45]">TTC &amp; PET Physics</p>
-              <p className="text-[#52645C] mt-0.5">4-point homography validated</p>
+              <p className="font-medium text-[#263B52]">TTC &amp; PET Physics</p>
+              <p className="text-[#43586D] mt-0.5">4-point homography validated</p>
             </GlassCard>
             <GlassCard tone="elevated" padding="sm">
-              <p className="font-medium text-[#344B45]">SQLite WAL + Backups</p>
-              <p className="text-[#52645C] mt-0.5">SHA-256 verified integrity</p>
+              <p className="font-medium text-[#263B52]">SQLite WAL + Backups</p>
+              <p className="text-[#43586D] mt-0.5">SHA-256 verified integrity</p>
             </GlassCard>
           </div>
         </div>
-      </SceneBackground>
+      </div>
     </div>
   );
 }

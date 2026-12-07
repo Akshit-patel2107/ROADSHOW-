@@ -1,34 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  --rs-bg-main: #F5F8F2;
-  --rs-bg-secondary: #EDF4EC;
-  --rs-soft-sage: #DCEBDD;
-  --rs-mint: #B9D9CC;
-  --rs-teal: #398B78;
-  --rs-heading: #344B45;
-  --rs-body: #52645C;
-  --rs-accent: #E9B94D;
+  --rs-sky-blue: #9DBDDD;
+  --rs-deep-blue: #648EBA;
+  --rs-forest-sage: #789B83;
+  --rs-leaf-green: #A6BE91;
+  --rs-sunshine-gold: #E8B978;
+  --rs-warm-amber: #D99A55;
+  --rs-terracotta: #C68E72;
+  --rs-ocean-teal: #7FAEAA;
+  --rs-sand-beige: #E5D4B9;
+  --rs-warm-cream: #F1E9DC;
+  --rs-slate-navy: #263B52;
+
+  /* Application theme mapping */
+  --rs-bg-main: #F1E9DC;
+  --rs-bg-secondary: #E5D4B9;
+  --rs-soft-sage: #C7D7C1;
+  --rs-mint: #7FAEAA;
+  --rs-teal: #648EBA;
+  --rs-heading: #263B52;
+  --rs-body: #43586D;
+  --rs-accent: #E8B978;
   --rs-white: #FFFFFF;
-  --rs-border: #DCE5DC;
-  --rs-danger: #D97868;
+  --rs-border: #D6CBB8;
+  --rs-danger: #C68E72;
 
   /* Compatibility aliases */
-  --rs-forest: #398B78;
-  --rs-mid-green: #398B78;
-  --rs-light-sage: #DCEBDD;
-  --rs-lime: #E9B94D;
-  --rs-road-yellow: #E9B94D;
-  --rs-text-primary: #344B45;
-  --rs-text-secondary: #52645C;
-  --rs-bg-primary: #F5F8F2;
+  --rs-forest: #789B83;
+  --rs-mid-green: #648EBA;
+  --rs-light-sage: #E5D4B9;
+  --rs-lime: #E8B978;
+  --rs-road-yellow: #E8B978;
+  --rs-text-primary: #263B52;
+  --rs-text-secondary: #43586D;
+  --rs-bg-primary: #F1E9DC;
   --rs-bg-card: #FFFFFF;
-  --rs-accent-primary: #398B78;
-  --rs-accent-analytics: #398B78;
-  --rs-risk-critical: #D97868;
-  --rs-risk-high: #D97868;
-  --rs-risk-medium: #E9B94D;
-  --rs-risk-low: #398B78;
+  --rs-accent-primary: #648EBA;
+  --rs-accent-analytics: #648EBA;
+  --rs-risk-critical: #C66A58;
+  --rs-risk-high: #C68E72;
+  --rs-risk-medium: #D99A55;
+  --rs-risk-low: #789B83;
 }
 
 @layer base {
@@ -40,7 +53,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
     letter-spacing: -0.02em;
     color: var(--rs-heading);
   }
@@ -54,7 +67,7 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #398B78;
+    outline: 2px solid #648EBA;
     outline-offset: 2px;
   }
 }
@@ -64,17 +77,17 @@
 }
 
 .rs-glass {
-  background: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid #DCE5DC;
+  border: 1px solid #D6CBB8;
 }
 
 .rs-glass-forest {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(241, 233, 220, 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid #B9D9CC;
+  border: 1px solid #9DBDDD;
 }
 
 /* Custom calm scrollbars */
@@ -84,19 +97,19 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F5F8F2;
+  background: #F1E9DC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #B9D9CC;
+  background: #9DBDDD;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #398B78;
+  background: #648EBA;
 }
 
-/* Loading skeleton subtle shimmer */
+/* Loading skeleton shimmer */
 @keyframes rs-shimmer {
   0% {
     background-position: -200% 0;
@@ -107,12 +120,12 @@
 }
 
 .rs-skeleton {
-  background: linear-gradient(90deg, #EDF4EC 25%, #DCEBDD 50%, #EDF4EC 75%);
+  background: linear-gradient(90deg, #E5D4B9 25%, #F1E9DC 50%, #E5D4B9 75%);
   background-size: 200% 100%;
   animation: rs-shimmer 1.6s ease-in-out infinite;
 }
 
-/* Subtle SVG route line drift */
+/* Continuous vector road dash motion */
 @keyframes rs-dash-flow {
   0% {
     stroke-dashoffset: 160;
@@ -123,125 +136,61 @@
 }
 
 .rs-svg-flow {
-  stroke-dasharray: 12 10;
-  animation: rs-dash-flow 8s linear infinite;
+  stroke-dasharray: 14 12;
+  animation: rs-dash-flow 7s linear infinite;
 }
 
 @keyframes rs-cloud-drift {
-  0% {
-    transform: translate3d(-4%, 0, 0);
-  }
-  50% {
-    transform: translate3d(4%, -4px, 0);
-  }
-  100% {
-    transform: translate3d(-4%, 0, 0);
-  }
-}
-
-@keyframes rs-grass-sway {
   0%, 100% {
-    transform: translate3d(0, 0, 0) skewX(0deg);
+    transform: translate3d(-12px, 0, 0);
   }
   50% {
-    transform: translate3d(5px, 0, 0) skewX(-1.4deg);
-  }
-}
-
-@keyframes rs-wind-chime-sway {
-  0%, 100% {
-    transform: rotate(-3.2deg);
-  }
-  50% {
-    transform: rotate(3.6deg);
-  }
-}
-
-@keyframes rs-particle-float {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-    opacity: 0.35;
-  }
-  50% {
-    transform: translate3d(10px, -18px, 0);
-    opacity: 0.8;
-  }
-}
-
-@keyframes rs-bus-suspension {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -1.5px, 0);
+    transform: translate3d(14px, -3px, 0);
   }
 }
 
 .rs-cloud-drift {
-  animation: rs-cloud-drift 32s ease-in-out infinite;
-  will-change: transform;
+  animation: rs-cloud-drift 18s ease-in-out infinite;
 }
 
-.rs-grass-sway {
-  animation: rs-grass-sway 4.2s ease-in-out infinite;
-  transform-origin: bottom center;
-  will-change: transform;
-}
-
-.rs-wind-chime-sway {
-  animation: rs-wind-chime-sway 6.4s ease-in-out infinite;
-  transform-origin: top center;
-  will-change: transform;
-}
-
-.rs-particle-float {
-  animation: rs-particle-float 8.5s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.rs-bus-suspension {
-  animation: rs-bus-suspension 1.8s ease-in-out infinite;
-  will-change: transform;
-}
-
-[data-scene-paused="true"] .rs-cloud-drift,
-[data-scene-paused="true"] .rs-grass-sway,
-[data-scene-paused="true"] .rs-wind-chime-sway,
-[data-scene-paused="true"] .rs-particle-float,
-[data-scene-paused="true"] .rs-bus-suspension,
-[data-scene-paused="true"] .rs-svg-flow {
-  animation-play-state: paused !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rs-cloud-drift,
-  .rs-grass-sway,
-  .rs-wind-chime-sway,
-  .rs-particle-float,
-  .rs-bus-suspension,
-  .rs-svg-flow {
-    animation: none !important;
-    transform: none !important;
+@keyframes rs-sun-pulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.04) rotate(8deg);
   }
 }
 
-/* Leaflet light nature map styling */
-.leaflet-container {
-  background: #EDF4EC;
+.rs-sun-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rs-sun-pulse 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-svg-flow,
+  .rs-cloud-drift,
+  .rs-sun-rays,
+  .rs-skeleton {
+    animation: none !important;
+  }
+}
+
+/* Leaflet map refinement inside internal app */
+.roadshadow-map-surface .leaflet-container {
+  background: #E5D4B9;
   font-family: 'Inter', system-ui, sans-serif;
 }
 
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: #FFFFFF !important;
-  color: #344B45 !important;
-  border: 1px solid #DCE5DC;
-  border-radius: 16px !important;
-  box-shadow: 0 12px 28px -8px rgba(52, 75, 69, 0.12) !important;
+.roadshadow-map-surface .leaflet-popup-content-wrapper {
+  background: #FFFFFF;
+  color: #263B52;
+  border: 1px solid #D6CBB8;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px -10px rgba(38, 59, 82, 0.2);
 }
 
-.leaflet-control-attribution {
-  font-size: 10px !important;
-  background: rgba(245, 248, 242, 0.9) !important;
-  color: #52645C !important;
+.roadshadow-map-surface .leaflet-popup-tip {
+  background: #FFFFFF;
 }

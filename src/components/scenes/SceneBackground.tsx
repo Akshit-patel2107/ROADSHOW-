@@ -217,22 +217,21 @@ export function SceneBackground({
       )}
 
       {scene === 'dashboard' && (
-        <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none bg-[#FFFFFF]">
-          <img
-            src={dashboardHeaderImg}
-            alt=""
-            decoding="async"
-            className="w-full h-full object-cover object-bottom opacity-80"
-          />
-          {!isMobile && !prefersReducedMotion && (
-            <AnimatedClouds
-              opacity={0.22}
-              durationSec={38}
-              reducedMotion={prefersReducedMotion}
-              className="hidden md:block absolute inset-x-0 top-0 z-[2]"
-            />
-          )}
-          <div className="absolute inset-0 z-[3] bg-gradient-to-r from-[#FFFFFF]/92 via-[#F5F8F2]/75 to-[#EDF4EC]/45" />
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none bg-[#F1E9DC]">
+          <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="w-full h-full opacity-90">
+            <defs>
+              <linearGradient id="dashBgGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#F1E9DC" />
+                <stop offset="55%" stopColor="#E5D4B9" />
+                <stop offset="100%" stopColor="#9DBDDD" stopOpacity="0.65" />
+              </linearGradient>
+            </defs>
+            <rect width="1200" height="260" fill="url(#dashBgGrad)" />
+            <circle cx="1050" cy="65" r="44" fill="#E8B978" opacity="0.65" />
+            <path d="M520 260 L740 155 L930 215 L1120 130 L1200 175 L1200 260 Z" fill="#648EBA" opacity="0.22" />
+            <path d="M440 260 Q720 195 1200 225 L1200 260 Z" fill="#789B83" opacity="0.24" />
+            <path d="M760 260 C840 215, 960 195, 1080 175" fill="none" stroke="#263B52" strokeWidth="14" strokeLinecap="round" opacity="0.25" />
+          </svg>
         </div>
       )}
 

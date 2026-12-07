@@ -439,8 +439,8 @@ export function ConflictEventsPage() {
       )}
 
       {/* Split Table + Inspection & Validation Panel */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] overflow-hidden flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+        <div className="lg:col-span-7 min-w-0 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] overflow-hidden flex flex-col">
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -551,7 +551,7 @@ export function ConflictEventsPage() {
         </div>
 
         {/* Right: Transparent Risk Scoring Breakdown & Human Validation */}
-        <div className="xl:col-span-5">
+        <div className="lg:col-span-5 min-w-0">
           {selectedEvent ? (
             <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-5">
               <div className="flex flex-col gap-3">

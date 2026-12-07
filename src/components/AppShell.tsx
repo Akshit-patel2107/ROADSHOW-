@@ -38,12 +38,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const sidebarBanner = isDemoMode ? (
-    <div className="mx-3 mt-3 px-3.5 py-2.5 bg-[#EDF4EC] border border-[#DCE5DC] rounded-[16px]">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-[#344B45]">
-        <Activity className="w-3.5 h-3.5 shrink-0 text-[#398B78]" aria-hidden="true" />
+    <div className="mx-3 mt-3 px-3.5 py-2.5 bg-[#9DBDDD]/30 border border-[#9DBDDD]/60 rounded-[16px]">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-[#263B52]">
+        <Activity className="w-3.5 h-3.5 shrink-0 text-[#648EBA]" aria-hidden="true" />
         <span>Demonstration Dataset</span>
       </div>
-      <p className="text-[11px] text-[#52645C] mt-0.5 leading-snug">
+      <p className="text-[11px] text-[#43586D] mt-0.5 leading-snug">
         Precomputed Anand safety pilot records.
       </p>
     </div>
@@ -51,26 +51,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarFooter = (
     <div className="space-y-2">
-      <div className="px-3.5 py-2.5 rounded-[16px] bg-[#FFFFFF] border border-[#DCE5DC]">
-        <p className="text-xs font-medium text-[#344B45] truncate">
+      <div className="px-3.5 py-2.5 rounded-[16px] bg-[#FFFFFF] border border-[#D6CBB8]">
+        <p className="text-xs font-medium text-[#263B52] truncate">
           {currentUser?.displayName || 'User'}
         </p>
-        <p className="text-[11px] text-[#52645C] truncate mt-0.5">
+        <p className="text-[11px] text-[#43586D] truncate mt-0.5">
           {currentUser?.role || 'VIEWER'} · {isDemoMode ? 'Demo Workspace' : 'Local SQLite (WAL)'}
         </p>
       </div>
-      <p className="px-1 text-[10px] tracking-[0.06em] uppercase text-[#52645C] truncate">
+      <p className="px-1 text-[10px] tracking-[0.06em] uppercase text-[#43586D] truncate">
         TEAM ADIT · IIT Bombay I-Hack
       </p>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#F5F8F2] text-[#344B45] flex">
+    <div className="min-h-screen bg-[#F1E9DC] text-[#263B52] flex">
       {/* Desktop collapsible left sidebar */}
       <aside
         className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-[width] duration-300 ${
-          sidebarCollapsed ? 'w-[76px]' : 'w-64'
+          sidebarCollapsed ? 'w-[72px]' : 'w-60 xl:w-64'
         }`}
       >
         <Sidebar
@@ -111,8 +111,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main viewport column */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[radial-gradient(circle_at_top_right,rgba(237,244,236,0.9),transparent_55%)]">
-        <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF]/86 backdrop-blur-[14px] border-b border-[#DCE5DC] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="flex-1 flex flex-col min-w-0 bg-[radial-gradient(circle_at_top_right,rgba(157,189,221,0.28),transparent_55%)]">
+        <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF]/90 backdrop-blur-[14px] border-b border-[#D6CBB8] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -123,8 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="w-4 h-4" />
             </button>
 
-            <span className="hidden sm:inline lg:hidden font-semibold tracking-tight text-sm text-[#344B45] whitespace-nowrap shrink-0">
-              ROADSHADOW
+            <span className="hidden sm:inline md:hidden font-semibold tracking-tight text-sm text-[#263B52] whitespace-nowrap shrink-0">
+              ROADSHOW 2.0
             </span>
 
             {/* Current Project Switcher */}
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 id="header-project-select"
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="h-9 bg-[#F5F8F2] border border-[#DCE5DC] text-[#344B45] text-xs sm:text-sm font-medium rounded-full px-3.5 w-full max-w-[195px] sm:max-w-[260px] truncate focus:outline-none focus:border-[#398B78]"
+                className="h-9 bg-[#F1E9DC] border border-[#D6CBB8] text-[#263B52] text-xs sm:text-sm font-medium rounded-full px-3.5 w-full min-w-[140px] sm:min-w-[200px] sm:max-w-[280px] xl:max-w-[320px] truncate focus:outline-none focus:border-[#648EBA]"
               >
                 <option value="ALL">All Active Projects ({projects.length})</option>
                 {projects.map((p) => (
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onChange={setGlobalSearch}
               placeholder="Search locations, events, videos..."
               ariaLabel="Global workspace search"
-              className="hidden md:block w-56 lg:w-72"
+              className="hidden xl:block w-60 2xl:w-72"
             />
 
             <div className="hidden sm:block">
@@ -302,7 +302,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 w-full min-w-0 px-4 pt-4 pb-32 sm:px-6 sm:pt-6 sm:pb-32 lg:p-8 lg:pb-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

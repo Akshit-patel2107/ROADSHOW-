@@ -1,96 +1,103 @@
 /**
- * ROADSHADOW 2.0 Central Design Token System
- * Light, Sunlit Nature-Inspired Automotive AI Identity
+ * ROADSHOW 2.0 Central Multi-Colour Nature Design Token System
+ * Harmonized Slate Navy, Sky Blue, Forest Sage, Warm Sand, Ocean Teal & Sunshine Gold
  */
 
 export const COLORS = {
-  background: '#F5F8F2', // Primary background
-  secondaryBg: '#EDF4EC', // Secondary background
-  softSage: '#DCEBDD', // Soft sage
-  mint: '#B9D9CC', // Mint
-  primaryTeal: '#398B78', // Primary teal
-  heading: '#344B45', // Heading text
-  body: '#52645C', // Body text
-  accentYellow: '#E9B94D', // Primary accent (yellow/amber CTA)
-  accentYellowHover: '#DBA738',
-  accentYellowBorder: '#CFA032',
-  surfaceWhite: '#FFFFFF', // White cards
-  border: '#DCE5DC', // Borders
-  dangerCoral: '#D97868', // Danger / high-risk
+  background: '#F1E9DC', // Warm Cream primary canvas
+  secondaryBg: '#E5D4B9', // Sand Beige secondary surface
+  softSage: '#C7D7C1',
+  mint: '#A6BE91', // Leaf Green
+  primaryTeal: '#7FAEAA', // Ocean Teal
+  forestSage: '#789B83', // Forest Sage
+  skyBlue: '#9DBDDD', // Sky Blue
+  deepBlue: '#648EBA', // Deep Blue
+  sunshineGold: '#E8B978', // Sunshine Gold
+  warmAmber: '#D99A55', // Warm Amber
+  terracotta: '#C68E72', // Terracotta
+  slateNavy: '#263B52', // Slate Navy headings & key anchors
+  heading: '#263B52',
+  body: '#43586D',
+  accentYellow: '#E8B978',
+  accentYellowHover: '#D99A55',
+  accentYellowBorder: '#C88943',
+  surfaceWhite: '#FFFFFF',
+  border: '#D6CBB8',
+  dangerCoral: '#C66A58',
 
-  // Compatibility aliases mapped cleanly onto the light palette
-  forest: '#398B78',
-  midGreen: '#398B78',
-  lightSage: '#DCEBDD',
-  lime: '#E9B94D',
-  roadYellow: '#E9B94D',
-  roadYellowHover: '#DBA738',
-  roadYellowBorder: '#CFA032',
-  skyCream: '#F5F8F2',
-  skyMist: '#EDF4EC',
-  sunsetAmber: '#E9B94D',
-  textPrimary: '#344B45',
-  textSecondary: '#52645C',
-  surfaceMuted: '#EDF4EC',
-  darkVideoSurface: '#263833',
+  // Compatibility aliases preserving existing component imports
+  forest: '#789B83',
+  midGreen: '#648EBA',
+  lightSage: '#E5D4B9',
+  lime: '#E8B978',
+  roadYellow: '#E8B978',
+  roadYellowHover: '#D99A55',
+  roadYellowBorder: '#C88943',
+  skyCream: '#F1E9DC',
+  skyMist: '#9DBDDD',
+  sunsetAmber: '#D99A55',
+  textPrimary: '#263B52',
+  textSecondary: '#43586D',
+  surfaceMuted: '#E5D4B9',
+  darkVideoSurface: '#263B52',
 
   status: {
-    critical: '#D97868',
-    criticalBg: '#FDF2F0',
-    criticalBorder: '#F2CBC4',
-    high: '#D97868',
-    highBg: '#FDF4F1',
-    highBorder: '#F2CFC7',
-    medium: '#E9B94D',
-    mediumBg: '#FEF9EC',
-    mediumBorder: '#F2DC9F',
-    low: '#398B78',
-    lowBg: '#EDF6F3',
-    lowBorder: '#B9D9CC',
-    info: '#398B78',
-    infoBg: '#EDF4EC',
-    infoBorder: '#DCE5DC',
+    critical: '#C66A58',
+    criticalBg: '#FCEEEA',
+    criticalBorder: '#E5B7AB',
+    high: '#C68E72',
+    highBg: '#FAF0EB',
+    highBorder: '#E3C0AF',
+    medium: '#D99A55',
+    mediumBg: '#FCF4E6',
+    mediumBorder: '#EAD0A6',
+    low: '#789B83',
+    lowBg: '#EDF4EE',
+    lowBorder: '#BDD2C2',
+    info: '#648EBA',
+    infoBg: '#EBF2F8',
+    infoBorder: '#B9CEE3',
   },
 } as const;
 
 export const GLASS = {
-  surface: 'rgba(255, 255, 255, 0.86)',
-  surfaceElevated: 'rgba(255, 255, 255, 0.94)',
-  surfaceMuted: 'rgba(237, 244, 236, 0.85)',
-  surfaceForest: 'rgba(255, 255, 255, 0.92)',
-  border: 'rgba(220, 229, 220, 0.95)',
-  borderDark: 'rgba(185, 217, 204, 0.7)',
+  surface: 'rgba(255, 255, 255, 0.88)',
+  surfaceElevated: 'rgba(255, 255, 255, 0.95)',
+  surfaceMuted: 'rgba(241, 233, 220, 0.88)',
+  surfaceForest: 'rgba(229, 212, 185, 0.9)',
+  border: 'rgba(214, 203, 184, 0.95)',
+  borderDark: 'rgba(157, 189, 221, 0.65)',
   blurPx: 14,
 } as const;
 
 export const RISK_SEMANTIC_META = {
   low: {
     label: 'Safe · Low Risk',
-    color: '#398B78',
-    bg: '#EDF6F3',
-    border: '#B9D9CC',
-    text: '#2B6C5D',
+    color: '#789B83',
+    bg: '#EDF4EE',
+    border: '#BDD2C2',
+    text: '#2F553C',
   },
   moderate: {
     label: 'Warning · Moderate Risk',
-    color: '#E9B94D',
-    bg: '#FEF9EC',
-    border: '#F2DC9F',
-    text: '#7A5810',
+    color: '#D99A55',
+    bg: '#FCF4E6',
+    border: '#EAD0A6',
+    text: '#82521D',
   },
   high: {
     label: 'High Risk',
-    color: '#D97868',
-    bg: '#FDF4F1',
-    border: '#F2CFC7',
-    text: '#9B4132',
+    color: '#C68E72',
+    bg: '#FAF0EB',
+    border: '#E3C0AF',
+    text: '#82462D',
   },
   critical: {
     label: 'Critical High Risk',
-    color: '#D97868',
-    bg: '#FDF0EE',
-    border: '#ECB8AF',
-    text: '#8D3326',
+    color: '#C66A58',
+    bg: '#FCEEEA',
+    border: '#E5B7AB',
+    text: '#853123',
   },
 } as const;
 
@@ -117,40 +124,19 @@ export const RADIUS = {
 
 export const TYPOGRAPHY = {
   fontSans: "'Inter', 'Manrope', system-ui, -apple-system, sans-serif",
-  fontDisplay: "'Inter', 'Manrope', system-ui, -apple-system, sans-serif",
+  fontDisplay: "'Plus Jakarta Sans', 'Manrope', 'Inter', system-ui, sans-serif",
   fontMono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
-  sizes: {
-    hero: 'clamp(2.75rem, 5.2vw, 4.35rem)',
-    section: 'clamp(2.05rem, 3.8vw, 3.1rem)',
-    pageHeading: 'clamp(1.625rem, 2.5vw, 2.05rem)',
-    cardHeading: 'clamp(1rem, 1.3vw, 1.2rem)',
-    body: '0.9375rem',
-    bodySm: '0.875rem',
-    eyebrow: '0.6875rem',
-  },
-  weights: {
-    light: 300,
-    regular: 400,
-    medium: 500,
-    semibold: 600,
-  },
-  lineHeights: {
-    tight: 1.08,
-    snug: 1.22,
-    normal: 1.58,
-    relaxed: 1.72,
-  },
-  letterSpacing: {
-    hero: '-0.028em',
-    heading: '-0.02em',
-    eyebrow: '0.12em',
-  },
 } as const;
 
-export const SHADOWS = {
-  subtle: '0 4px 16px -6px rgba(52, 75, 69, 0.08), 0 1px 3px rgba(52, 75, 69, 0.04)',
-  glass: '0 10px 28px -10px rgba(52, 75, 69, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
-  cardHover: '0 14px 30px -10px rgba(57, 139, 120, 0.14), 0 2px 6px rgba(52, 75, 69, 0.05)',
-  floatingNav: '0 12px 32px -12px rgba(52, 75, 69, 0.14), 0 2px 8px rgba(52, 75, 69, 0.05)',
-  heroCard: '0 16px 36px -14px rgba(52, 75, 69, 0.14)',
+export const CHART_THEME = {
+  gridStroke: '#D6CBB8',
+  axisTick: '#43586D',
+  tooltipBg: '#FFFFFF',
+  tooltipBorder: '#B9CEE3',
+  tooltipText: '#263B52',
+  seriesPrimary: '#648EBA', // Deep Blue
+  seriesSecondary: '#7FAEAA', // Ocean Teal
+  seriesAmber: '#D99A55', // Warm Amber
+  seriesSage: '#789B83', // Forest Sage
+  seriesTerracotta: '#C68E72', // Terracotta
 } as const;

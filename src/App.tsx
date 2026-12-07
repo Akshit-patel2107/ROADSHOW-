@@ -156,6 +156,7 @@ function RoadshadowAppContent() {
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/upload" element={<UploadVideoPage />} />
           <Route path="/videos" element={<VideoLibraryPage />} />
+          <Route path="/history" element={<VideoLibraryPage />} />
           <Route path="/video-analysis" element={<VideoAnalysisPage />} />
           <Route path="/video-analysis/:videoId" element={<VideoAnalysisPage />} />
           <Route path="/live-analysis" element={<LiveAnalysisPage />} />

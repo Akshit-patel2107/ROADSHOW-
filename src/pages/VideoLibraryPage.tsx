@@ -364,10 +364,10 @@ export function VideoLibraryPage() {
               <div
                 key={v.id}
                 data-testid={`video-library-item-${v.id}`}
-                className="bg-[#FFFFFF] border border-[#DCE5DC] hover:border-[#398B78]/70 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center gap-4 transition-colors"
+                className="bg-[#FFFFFF] border border-[#D6CBB8] hover:border-[#648EBA]/70 rounded-xl p-4 flex flex-col xl:flex-row xl:items-center gap-4 transition-colors min-w-0"
               >
                 {/* Thumbnail */}
-                <div className="w-full lg:w-44 aspect-video rounded-lg bg-[#1F2D29] border border-[#DCE5DC] overflow-hidden shrink-0 relative">
+                <div className="w-full xl:w-48 aspect-video rounded-lg bg-[#263B52] border border-[#D6CBB8] overflow-hidden shrink-0 relative">
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
@@ -430,7 +430,7 @@ export function VideoLibraryPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 lg:w-[320px] xl:w-[356px] lg:justify-end shrink-0">
+                <div className="w-full xl:w-[340px] flex flex-wrap items-center gap-2 xl:justify-end min-w-0">
                   <button
                     type="button"
                     onClick={() => navigate(`/video-analysis/${v.id}`)}

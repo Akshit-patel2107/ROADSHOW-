@@ -799,8 +799,8 @@ export function VideoAnalysisPage() {
       )}
 
       {/* Main Player + Event Details Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+        <div className="lg:col-span-8 min-w-0 space-y-4">
           <div
             ref={playerContainerRef}
             className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] overflow-hidden shadow-[0_12px_28px_-12px_rgba(52,75,69,0.12)]"
@@ -1613,7 +1613,7 @@ export function VideoAnalysisPage() {
         </div>
 
         {/* Right Column: Detected Timeline Events & Risk Explanation */}
-        <div className="xl:col-span-4 space-y-4">
+        <div className="lg:col-span-4 min-w-0 space-y-4">
           <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3">
             <h2 className="text-base font-semibold text-[#344B45]">
               Detected Events ({relatedEvents.length})

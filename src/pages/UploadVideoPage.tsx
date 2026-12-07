@@ -730,7 +730,7 @@ export function UploadVideoPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Video Upload &amp; Processing Centre</h1>
@@ -799,7 +799,7 @@ export function UploadVideoPage() {
               setRefreshingHealth(false);
             }
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#1B3A5E] border border-[#DCE5DC] rounded-md text-xs text-[#344B45] whitespace-nowrap shrink-0 self-start"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#E5D4B9] border border-[#D6CBB8] rounded-md text-xs text-[#263B52] whitespace-nowrap shrink-0 self-start"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshingHealth ? 'animate-spin' : ''}`} />
           Check Worker Status
@@ -812,9 +812,12 @@ export function UploadVideoPage() {
         </div>
       )}
 
-      <form onSubmit={startUploadAndProcess} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Metadata Form */}
-        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4">
+      <form
+        onSubmit={startUploadAndProcess}
+        className="w-full min-w-0 grid grid-cols-1 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-6 items-start"
+      >
+        {/* Left Metadata Form (55% on desktop) */}
+        <div className="w-full min-w-0 bg-[#FFFFFF] border border-[#D6CBB8] rounded-[22px] p-5 sm:p-6 space-y-4">
           <h2 className="text-base font-semibold text-[#344B45]">Footage Metadata</h2>
 
           <div>
@@ -999,9 +1002,9 @@ export function UploadVideoPage() {
           </div>
         </div>
 
-        {/* Right File Dropzone, Preview & Live Processing Status */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4">
+        {/* Right File Dropzone, Preview & Live Processing Status (45% on desktop) */}
+        <div className="w-full min-w-0 space-y-4">
+          <div className="w-full min-w-0 bg-[#FFFFFF] border border-[#D6CBB8] rounded-[22px] p-5 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-[#344B45]">Video File &amp; Preview</h2>
 
             <div
@@ -1140,7 +1143,7 @@ export function UploadVideoPage() {
                   {selectedEngine === 'CV_SERVICE' ? 'YOLOv8 + ByteTrack + TTC/PET' : 'Gemini Multimodal'}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={isPipelineActive(workflowStatus)}
@@ -1177,7 +1180,7 @@ export function UploadVideoPage() {
             {selectedEngine === 'CV_SERVICE' && (
               <div className="p-3 rounded-md bg-[#EDF4EC] border border-[#DCE5DC] space-y-3 text-xs">
                 <p className="font-semibold text-[#344B45]">YOLOv8 &amp; ByteTrack Parameters</p>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label htmlFor="cv-conf" className="block text-[11px] text-[#52645C] mb-1">
                       Confidence ({confThreshold.toFixed(2)})
@@ -1251,11 +1254,11 @@ export function UploadVideoPage() {
 
                 {/* Camera Calibration Mode A / Mode B */}
                 <div className="pt-2 border-t border-[#DCE5DC] space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#344B45]">
                       Camera Calibration Mode
                     </span>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap gap-1">
                       <button
                         type="button"
                         onClick={() => setCalibrationMode('uncalibrated')}
@@ -1749,7 +1752,7 @@ export function UploadVideoPage() {
           <button
             type="button"
             onClick={() => void loadBackendJobs()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#1B3A5E] border border-[#DCE5DC] rounded-md text-xs text-[#344B45] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4EC] hover:bg-[#E5D4B9] border border-[#D6CBB8] rounded-md text-xs text-[#263B52] transition-colors whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingJobs ? 'animate-spin' : ''}`} />
             Refresh Jobs

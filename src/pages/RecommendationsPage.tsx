@@ -329,8 +329,8 @@ export function RecommendationsPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+        <div className="lg:col-span-5 min-w-0 space-y-4">
           <form
             onSubmit={handleManualAdd}
             className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
@@ -485,7 +485,7 @@ export function RecommendationsPage() {
           </form>
         </div>
 
-        <div className="xl:col-span-7 space-y-4">
+        <div className="lg:col-span-7 min-w-0 space-y-4">
           {scoped.length === 0 ? (
             <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No safety recommendations documented for this project yet.

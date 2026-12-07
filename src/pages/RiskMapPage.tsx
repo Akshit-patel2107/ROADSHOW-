@@ -173,7 +173,7 @@ export function RiskMapPage() {
     : [];
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       <PageHeader
         eyebrow="Spatial Road Intelligence"
         title="Corridor Risk Map"
@@ -187,8 +187,8 @@ export function RiskMapPage() {
       />
 
       {/* Main Spatial Canvas + Floating Controls + Location Side Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <div className="xl:col-span-8 rounded-[26px] bg-[#FFFFFF] border border-[#DCE5DC] overflow-hidden shadow-[0_6px_24px_-10px_rgba(15,61,46,0.08)] flex flex-col relative">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+        <div className="lg:col-span-8 min-w-0 rounded-[26px] bg-[#FFFFFF] border border-[#DCE5DC] overflow-hidden shadow-[0_6px_24px_-10px_rgba(15,61,46,0.08)] flex flex-col relative">
           {/* Floating Map Controls Pill Bar */}
           <div className="p-3 sm:p-4 bg-[#F5F8F2]/90 border-b border-[#DCE5DC] flex flex-wrap items-center justify-between gap-3">
             <SearchBar
@@ -196,7 +196,7 @@ export function RiskMapPage() {
               onChange={setSearchTerm}
               placeholder="Search corridors or cities..."
               ariaLabel="Search map locations"
-              className="flex-1 min-w-[200px] max-w-xs"
+              className="w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs"
             />
 
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by risk level">
@@ -265,7 +265,7 @@ export function RiskMapPage() {
             <div ref={mapContainerRef} data-testid="risk-map-canvas" className="h-full min-h-[500px] lg:min-h-[580px] w-full z-10 relative" />
 
             {/* Compact Floating Legend */}
-            <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFFFF]/95 backdrop-blur border border-[#DCE5DC] shadow-md absolute bottom-4 left-4 z-20">
+            <div className="hidden sm:flex flex-wrap items-center gap-1.5 sm:gap-2 px-3.5 py-2 rounded-2xl sm:rounded-full bg-[#FFFFFF]/95 backdrop-blur border border-[#D6CBB8] shadow-md absolute bottom-4 left-4 max-w-[calc(100%-2rem)] z-20">
               <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#52645C] mr-1">
                 Legend
               </span>
@@ -277,7 +277,7 @@ export function RiskMapPage() {
         </div>
 
         {/* Corridor Side Panel */}
-        <Card tone="white" padding="md" className="xl:col-span-4 flex flex-col justify-between space-y-5">
+        <Card tone="white" padding="md" className="lg:col-span-4 min-w-0 flex flex-col justify-between space-y-5">
           {activeLocation ? (
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-2">
@@ -375,7 +375,7 @@ export function RiskMapPage() {
             <p className="text-sm text-[#52645C]">No monitored corridors found.</p>
           )}
 
-          <div className="pt-2 border-t border-[#DCE5DC] flex items-center justify-between">
+          <div className="pt-2 border-t border-[#D6CBB8] flex flex-wrap items-center justify-between gap-2">
             <Button variant="secondary" size="sm" leftIcon={<Navigation className="w-3.5 h-3.5" />} onClick={() => navigate('/locations')}>
               Manage Locations
             </Button>

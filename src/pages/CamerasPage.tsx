@@ -934,7 +934,7 @@ export function CamerasPage() {
       {activeTab === 'rtsp' && (
         <form
           onSubmit={handleSaveRtsp}
-          className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4 max-w-3xl"
+          className="w-full min-w-0 bg-[#FFFFFF] border border-[#D6CBB8] rounded-[22px] p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-start gap-3 p-3.5 rounded-md bg-[#EDF4EC] border border-[#DCE5DC]">
             <ShieldCheck className="w-5 h-5 text-[#398B78] shrink-0 mt-0.5" />

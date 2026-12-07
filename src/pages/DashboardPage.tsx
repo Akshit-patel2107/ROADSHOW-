@@ -599,12 +599,12 @@ export function DashboardPage() {
       </motion.section>
 
       {/* D. Trend Chart + E. Recent Alerts */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         <ChartWrapper
           eyebrow="Temporal Intelligence"
           title="Conflict Event Trend"
           subtitle="Observed conflict cadence computed from recorded event timestamps"
-          className="xl:col-span-8"
+          className="lg:col-span-8 min-w-0"
           controls={
             <div
               role="group"
@@ -666,7 +666,7 @@ export function DashboardPage() {
         </ChartWrapper>
 
         {/* E. Recent Alerts Panel */}
-        <Card tone="white" padding="md" className="xl:col-span-4 flex flex-col">
+        <Card tone="white" padding="md" className="lg:col-span-4 min-w-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#398B78]">
@@ -863,12 +863,12 @@ export function DashboardPage() {
       </section>
 
       {/* Secondary Breakdown Charts & Evidence Video Thumbnails */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         <ChartWrapper
           eyebrow="Category Mix"
           title="Vehicle & Road-User Category Mix"
           subtitle="Tracked road users across analysed footage"
-          className="xl:col-span-5"
+          className="lg:col-span-5 min-w-0"
         >
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -883,7 +883,7 @@ export function DashboardPage() {
           </div>
         </ChartWrapper>
 
-        <Card tone="white" padding="md" className="xl:col-span-7 space-y-4">
+        <Card tone="white" padding="md" className="lg:col-span-7 min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#398B78]">
@@ -992,8 +992,8 @@ export function DashboardPage() {
       </section>
 
       {/* Monitored Locations Table + Latest AI Insights */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-7 space-y-3">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+        <div className="lg:col-span-7 min-w-0 space-y-3">
           <div className="flex items-center justify-between px-1">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#398B78]">Corridors</p>
@@ -1030,7 +1030,7 @@ export function DashboardPage() {
           </Table>
         </div>
 
-        <Card tone="white" padding="md" className="xl:col-span-5 space-y-4" data-testid="dashboard-gemini-insights">
+        <Card tone="white" padding="md" className="lg:col-span-5 min-w-0 space-y-4" data-testid="dashboard-gemini-insights">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#398B78]">AI Insights</p>

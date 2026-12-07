@@ -137,7 +137,7 @@ export function Sidebar({
   return (
     <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#DCE5DC] select-none">
       <div
-        className={`h-16 px-4 flex items-center border-b border-[#DCE5DC] shrink-0 ${
+        className={`h-16 px-4 flex items-center border-b border-[#D6CBB8] shrink-0 ${
           collapsed ? 'justify-center' : 'justify-between'
         }`}
       >
@@ -145,18 +145,18 @@ export function Sidebar({
           type="button"
           onClick={onBrandClick}
           className="flex items-center gap-2.5 text-left rounded-full focus-visible:outline-none cursor-pointer"
-          title="ROADSHADOW 2.0 Overview"
+          title="ROADSHOW 2.0 Overview"
         >
-          <span className="w-9 h-9 rounded-full bg-[#398B78] flex items-center justify-center shrink-0 shadow-xs">
-            <Shield className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
+          <span className="w-9 h-9 rounded-full bg-[#263B52] flex items-center justify-center shrink-0 shadow-xs">
+            <Shield className="w-4 h-4 text-[#E8B978]" aria-hidden="true" />
           </span>
           {!collapsed && (
             <span className="leading-tight">
-              <span className="block font-semibold tracking-tight text-sm text-[#344B45] whitespace-nowrap">
-                ROADSHADOW
+              <span className="block font-semibold tracking-tight text-sm text-[#263B52] whitespace-nowrap">
+                ROADSHOW 2.0
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#398B78]">
-                Safety Intelligence
+              <span className="block text-[10px] uppercase tracking-[0.12em] text-[#648EBA]">
+                Road Intelligence
               </span>
             </span>
           )}
@@ -167,7 +167,7 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation drawer"
-            className="lg:hidden p-1.5 rounded-full text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC]"
+            className="lg:hidden p-1.5 rounded-full text-[#43586D] hover:text-[#263B52] hover:bg-[#E5D4B9]/60"
           >
             <X className="w-5 h-5" />
           </button>
@@ -178,7 +178,7 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="hidden lg:inline-flex w-7 h-7 rounded-full border border-[#DCE5DC] bg-[#F5F8F2] hover:bg-[#DCEBDD] text-[#398B78] items-center justify-center shrink-0 transition-colors cursor-pointer"
+            className="hidden lg:inline-flex w-7 h-7 rounded-full border border-[#D6CBB8] bg-[#F1E9DC] hover:bg-[#9DBDDD]/40 text-[#263B52] items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
           </button>
@@ -191,7 +191,7 @@ export function Sidebar({
         {SIDEBAR_NAV_GROUPS.map((group) => (
           <div key={group.label}>
             {!collapsed && (
-              <p className="px-3.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#52645C]">
+              <p className="px-3.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#43586D]">
                 {group.label}
               </p>
             )}
@@ -210,8 +210,8 @@ export function Sidebar({
                           collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3.5 py-2'
                         } rounded-full text-[13px] font-medium transition-colors whitespace-nowrap ${
                           isActive
-                            ? 'bg-[#DCEBDD] text-[#344B45] font-semibold'
-                            : 'text-[#52645C] hover:text-[#344B45] hover:bg-[#EDF4EC]'
+                            ? 'bg-[#9DBDDD]/45 text-[#263B52] font-semibold'
+                            : 'text-[#43586D] hover:text-[#263B52] hover:bg-[#E5D4B9]/55'
                         }`
                       }
                     >
@@ -220,14 +220,14 @@ export function Sidebar({
                           <span className="flex items-center gap-2.5 min-w-0">
                             <Icon
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'text-[#398B78]' : 'text-[#52645C]'
+                                isActive ? 'text-[#263B52]' : 'text-[#648EBA]'
                               }`}
                               aria-hidden="true"
                             />
                             {!collapsed && <span className="truncate">{item.label}</span>}
                           </span>
                           {!collapsed && item.to === '/notifications' && unreadCount > 0 && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-[#D97868] text-white rounded-full">
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-[#C68E72] text-white rounded-full">
                               {unreadCount}
                             </span>
                           )}
@@ -243,7 +243,7 @@ export function Sidebar({
       </nav>
 
       {!collapsed && footer && (
-        <div className="p-3 border-t border-[#DCE5DC] shrink-0 bg-[#EDF4EC]/60">{footer}</div>
+        <div className="p-3 border-t border-[#D6CBB8] shrink-0 bg-[#E5D4B9]/40">{footer}</div>
       )}
     </div>
   );

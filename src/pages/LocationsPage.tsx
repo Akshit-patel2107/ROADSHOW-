@@ -174,11 +174,11 @@ export function LocationsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         {/* Left: Add Location Form + Interactive Map Picker */}
         <form
           onSubmit={handleCreate}
-          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
+          className="lg:col-span-5 min-w-0 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
         >
           <div className="flex items-center gap-2">
             <Plus className="w-4 h-4 text-[#398B78]" />
@@ -360,7 +360,7 @@ export function LocationsPage() {
         </form>
 
         {/* Right: Locations Directory */}
-        <div className="xl:col-span-7 space-y-3">
+        <div className="lg:col-span-7 min-w-0 space-y-3">
           {scopedLocations.length === 0 ? (
             <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No locations registered for this project yet. Use the form on the left to add your first monitored road site.

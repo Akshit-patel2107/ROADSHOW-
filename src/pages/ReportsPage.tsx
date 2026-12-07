@@ -627,10 +627,10 @@ export function ReportsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         <form
           onSubmit={handleCreate}
-          className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
+          className="lg:col-span-5 min-w-0 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-[#344B45]">Generate Report</h2>
@@ -767,7 +767,7 @@ export function ReportsPage() {
           </button>
         </form>
 
-        <div className="xl:col-span-7 space-y-4">
+        <div className="lg:col-span-7 min-w-0 space-y-4">
           {scopedReports.length === 0 ? (
             <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center text-sm text-[#52645C]">
               No road safety reports generated yet.

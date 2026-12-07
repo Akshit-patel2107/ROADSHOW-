@@ -6,26 +6,26 @@ const RISK_META: Record<
   { colorClass: string; pillClass: string; Icon: typeof AlertOctagon; label: string }
 > = {
   Critical: {
-    colorClass: 'text-[#D97868]',
-    pillClass: 'bg-[#FDF0EE] text-[#8D3326] border-[#ECB8AF]',
+    colorClass: 'text-[#C66A58]',
+    pillClass: 'bg-[#FCEEEA] text-[#853123] border-[#E5B7AB]',
     Icon: AlertOctagon,
     label: 'Critical risk',
   },
   High: {
-    colorClass: 'text-[#D97868]',
-    pillClass: 'bg-[#FDF4F1] text-[#9B4132] border-[#F2CFC7]',
+    colorClass: 'text-[#C68E72]',
+    pillClass: 'bg-[#FAF0EB] text-[#82462D] border-[#E3C0AF]',
     Icon: AlertTriangle,
     label: 'High risk',
   },
   Medium: {
-    colorClass: 'text-[#7A5810]',
-    pillClass: 'bg-[#FEF9EC] text-[#7A5810] border-[#F2DC9F]',
+    colorClass: 'text-[#D99A55]',
+    pillClass: 'bg-[#FCF4E6] text-[#82521D] border-[#EAD0A6]',
     Icon: Info,
     label: 'Warning risk',
   },
   Low: {
-    colorClass: 'text-[#398B78]',
-    pillClass: 'bg-[#EDF6F3] text-[#2B6C5D] border-[#B9D9CC]',
+    colorClass: 'text-[#789B83]',
+    pillClass: 'bg-[#EDF4EE] text-[#2F553C] border-[#BDD2C2]',
     Icon: ShieldCheck,
     label: 'Safe · Low risk',
   },

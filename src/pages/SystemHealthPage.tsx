@@ -484,7 +484,7 @@ export function SystemHealthPage() {
   const jobsCount = Math.max(processingJobs.length, health?.database.tables.processing_jobs || 0);
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Storage &amp; System Health</h1>

@@ -82,7 +82,7 @@ export function LiveAnalysisPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="w-full min-w-0 space-y-6">
       <div>
         <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[#344B45]">Live CCTV &amp; RTSP Analysis Adapter</h1>
         <p className="text-sm text-[#52645C] mt-1">

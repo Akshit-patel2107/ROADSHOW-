@@ -292,9 +292,9 @@ export function JunctionImprovementLabPage() {
       )}
 
       {/* Main Digital Twin Canvas + 8 Interventions Controls */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         {/* Left: Interactive Junction Digital Twin SVG */}
-        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
+        <div className="lg:col-span-7 min-w-0 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[#344B45] flex items-center gap-2">
@@ -594,7 +594,7 @@ export function JunctionImprovementLabPage() {
         </div>
 
         {/* Right: 8 Engineering Interventions Checklist */}
-        <div className="xl:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[24px] p-5 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#344B45]">
               Engineering Interventions ({DIGITAL_TWIN_INTERVENTIONS.length})
