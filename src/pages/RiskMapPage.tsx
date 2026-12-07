@@ -5,13 +5,19 @@ import 'leaflet/dist/leaflet.css';
 import { Camera, Layers, MapPin, Navigation } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { getRiskColorHex, RiskIndicator } from '../components/RiskBadge';
+import { roadshadowFetch } from '../lib/apiClient';
 import { Button, Card, Chip, PageHeader, SearchBar } from '../components/ui';
-import type { RiskCategory } from '../types/roadshadow';
+import type {
+  IncidentRecord,
+  InspectionTaskRecord,
+  RiskCategory,
+  RoadDefectRecord,
+} from '../types/roadshadow';
 
 const ALL_RISKS: RiskCategory[] = ['Critical', 'High', 'Medium', 'Low'];
 
 export function RiskMapPage() {
-  const { locations, cameras, conflictEvents, selectedProjectId } = useRoadshadow();
+  const { locations, cameras, conflictEvents, selectedProjectId, isDemoMode } = useRoadshadow();
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -19,7 +25,26 @@ export function RiskMapPage() {
   const [selectedRisks, setSelectedRisks] = useState<RiskCategory[]>(ALL_RISKS);
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [showClusters, setShowClusters] = useState(true);
+  const [showDefectsLayer, setShowDefectsLayer] = useState(true);
+  const [showIncidentsLayer, setShowIncidentsLayer] = useState(true);
+  const [showInspectionsLayer, setShowInspectionsLayer] = useState(true);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [apiDefects, setApiDefects] = useState<RoadDefectRecord[]>([]);
+  const [apiIncidents, setApiIncidents] = useState<IncidentRecord[]>([]);
+  const [apiTasks, setApiTasks] = useState<InspectionTaskRecord[]>([]);
+
+  useEffect(() => {
+    if (isDemoMode) return;
+    Promise.all([
+      roadshadowFetch('/api/road-damage').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      roadshadowFetch('/api/phase6/incidents').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      roadshadowFetch('/api/phase6/inspections').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([rd, inc, tsk]) => {
+      if (rd && Array.isArray(rd.defects)) setApiDefects(rd.defects);
+      if (inc && Array.isArray(inc.incidents)) setApiIncidents(inc.incidents);
+      if (tsk && Array.isArray(tsk.tasks)) setApiTasks(tsk.tasks);
+    });
+  }, [isDemoMode]);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -158,10 +183,72 @@ export function RiskMapPage() {
       }
     }
 
+    if (showIncidentsLayer) {
+      for (const inc of apiIncidents) {
+        if (!inc.locationAvailable || inc.latitude === null || inc.longitude === null || inc.latitude === undefined || inc.longitude === undefined) continue;
+        bounds.push([inc.latitude, inc.longitude]);
+        const m = L.circleMarker([inc.latitude + 0.0005, inc.longitude + 0.0005], {
+          radius: 7,
+          color: '#FFFFFF',
+          weight: 2,
+          fillColor: '#B91C1C',
+          fillOpacity: 0.95,
+        }).addTo(group);
+        m.bindTooltip(`[Incident ${inc.status}] ${inc.title}`, { direction: 'top' });
+        m.on('click', () => navigate(`/incidents?id=${inc.id}`));
+      }
+    }
+
+    if (showInspectionsLayer) {
+      for (const t of apiTasks) {
+        if (!t.locationAvailable || t.latitude === null || t.longitude === null || t.latitude === undefined || t.longitude === undefined) continue;
+        bounds.push([t.latitude, t.longitude]);
+        const m = L.circleMarker([t.latitude - 0.0005, t.longitude + 0.0005], {
+          radius: 7,
+          color: '#FFFFFF',
+          weight: 2,
+          fillColor: '#0E7490',
+          fillOpacity: 0.95,
+        }).addTo(group);
+        m.bindTooltip(`[Inspection ${t.status}] ${t.title}`, { direction: 'top' });
+        m.on('click', () => navigate(`/inspections?task=${t.id}`));
+      }
+    }
+
+    if (showDefectsLayer) {
+      const locCoordMap = new Map(scopedLocations.map((l) => [l.id, l]));
+      for (const d of apiDefects) {
+        const loc = locCoordMap.get(d.locationId);
+        if (!loc || (Math.abs(loc.latitude) < 1e-6 && Math.abs(loc.longitude) < 1e-6)) continue;
+        bounds.push([loc.latitude, loc.longitude]);
+        const m = L.circleMarker([loc.latitude - 0.0004, loc.longitude - 0.0004], {
+          radius: 6,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#9A3412',
+          fillOpacity: 0.9,
+        }).addTo(group);
+        m.bindTooltip(`[Road Defect] ${d.displayLabel} (${d.severity})`, { direction: 'top' });
+        m.on('click', () => navigate(`/road-damage?videoId=${d.videoId}`));
+      }
+    }
+
     if (bounds.length > 0) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [52, 52], maxZoom: 14 });
     }
-  }, [scopedLocations, filteredEvents, showHeatmap, showClusters]);
+  }, [
+    scopedLocations,
+    filteredEvents,
+    showHeatmap,
+    showClusters,
+    showIncidentsLayer,
+    showInspectionsLayer,
+    showDefectsLayer,
+    apiIncidents,
+    apiTasks,
+    apiDefects,
+    navigate,
+  ]);
 
   const activeLocation =
     scopedLocations.find((l) => l.id === selectedLocationId) ?? scopedLocations[0] ?? null;
@@ -256,6 +343,33 @@ export function RiskMapPage() {
                 }`}
               >
                 {showClusters ? 'Clustered' : 'Individual Pins'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowIncidentsLayer((v) => !v)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-full border ${
+                  showIncidentsLayer ? 'bg-[#D97868]/15 border-[#D97868]/40 text-[#991B1B]' : 'bg-[#FFFFFF] border-[#DCE5DC] text-[#52645C]'
+                }`}
+              >
+                Incidents ({apiIncidents.filter((i) => i.locationAvailable).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDefectsLayer((v) => !v)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-full border ${
+                  showDefectsLayer ? 'bg-[#F28C38]/15 border-[#F28C38]/40 text-[#9A3412]' : 'bg-[#FFFFFF] border-[#DCE5DC] text-[#52645C]'
+                }`}
+              >
+                Defects ({apiDefects.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowInspectionsLayer((v) => !v)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-full border ${
+                  showInspectionsLayer ? 'bg-[#0E7490]/15 border-[#0E7490]/40 text-[#0E7490]' : 'bg-[#FFFFFF] border-[#DCE5DC] text-[#52645C]'
+                }`}
+              >
+                Tasks ({apiTasks.filter((t) => t.locationAvailable).length})
               </button>
             </div>
           </div>
@@ -383,6 +497,15 @@ export function RiskMapPage() {
               Inspect All Events
             </Button>
           </div>
+          {(apiIncidents.some((i) => !i.locationAvailable) || apiTasks.some((t) => !t.locationAvailable)) && (
+            <div className="p-3 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] text-[11px] text-[#52645C] space-y-1">
+              <p className="font-semibold text-[#344B45]">Unlocated Records (GPS Unavailable)</p>
+              <p>
+                {apiIncidents.filter((i) => !i.locationAvailable).length} incident(s) and{' '}
+                {apiTasks.filter((t) => !t.locationAvailable).length} task(s) lack verified GPS coordinates and are intentionally omitted from the map (filterable by video/source instead).
+              </p>
+            </div>
+          )}
         </Card>
       </div>
     </div>

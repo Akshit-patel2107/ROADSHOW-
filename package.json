@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test firestore.rules.test.ts src/engine/engine.test.ts src/engine/geminiVideoAnalysis.test.ts src/engine/videoIntelligenceSummary.test.ts src/engine/videoPipelinePlanner.test.ts src/engine/winningFeatures.test.ts src/server/localFirst.test.ts src/server/cloudHybrid.test.ts"
+    "test": "tsx --test firestore.rules.test.ts src/engine/engine.test.ts src/engine/geminiVideoAnalysis.test.ts src/engine/videoIntelligenceSummary.test.ts src/engine/videoPipelinePlanner.test.ts src/engine/winningFeatures.test.ts src/server/localFirst.test.ts src/server/cloudHybrid.test.ts src/server/phase6.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

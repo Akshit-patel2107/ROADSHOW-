@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseProvider } from './providers';
+import { Phase6Store } from './phase6Store';
 
 export interface SqliteUserRow {
   uid: string;
@@ -77,6 +78,7 @@ export class SqliteDatabaseService implements DatabaseProvider {
   public readonly mode = 'sqlite' as const;
   private dbPath: string;
   private db!: DatabaseSync;
+  public phase6!: Phase6Store;
 
   constructor(dbPath: string) {
     this.dbPath = path.resolve(dbPath);
@@ -108,6 +110,7 @@ export class SqliteDatabaseService implements DatabaseProvider {
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec('PRAGMA synchronous = NORMAL;');
     this.db.exec('PRAGMA busy_timeout = 5000;');
+    this.phase6 = new Phase6Store(this.db, (fn) => this.runInTransaction(fn));
     this.runMigrations();
   }
 
@@ -652,6 +655,15 @@ export class SqliteDatabaseService implements DatabaseProvider {
           .run(4, 'phase2_to_5_road_damage_traffic_risk_tables', new Date().toISOString());
       });
     }
+
+    if (!applied.has(5)) {
+      this.runInTransaction(() => {
+        Phase6Store.applyMigrationV5(this.db);
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(5, 'phase6_operations_command_centre', new Date().toISOString());
+      });
+    }
   }
 
   public getHealth() {
@@ -909,6 +921,7 @@ export class SqliteDatabaseService implements DatabaseProvider {
 
   // --- Workspace Hydration (SQLite-backed) ---
   public ensureStarterWorkspaceForUser(uid: string): void {
+    this.phase6.ensureUserOrganisation(uid);
     const count = this.db
       .prepare('SELECT COUNT(*) AS cnt FROM projects WHERE owner_id = ?')
       .get(uid) as { cnt?: number };

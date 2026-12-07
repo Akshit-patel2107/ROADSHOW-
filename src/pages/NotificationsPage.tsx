@@ -10,15 +10,35 @@ import {
   Info,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
+import { roadshadowFetch } from '../lib/apiClient';
 
 export function NotificationsPage() {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useRoadshadow();
+  const { notifications, currentUser, isDemoMode, pushToast, markNotificationRead, markAllNotificationsRead } = useRoadshadow();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const navigate = useNavigate();
 
+  const handleRunEscalation = async () => {
+    if (isDemoMode) return;
+    const resp = await roadshadowFetch('/api/phase6/notifications/escalate', {
+      method: 'POST',
+    });
+    if (resp.ok) {
+      const d = await resp.json();
+      pushToast({
+        type: 'info',
+        title: 'Escalation Check Completed',
+        description: `${d.escalatedNotificationsCreated ?? 0} overdue/unreviewed alert(s) evaluated cleanly.`,
+      });
+    }
+  };
+
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const filtered =
-    filter === 'unread' ? notifications.filter((n) => !n.read) : notifications;
+  const filtered = notifications.filter((n) => {
+    if (filter === 'unread' && n.read) return false;
+    if (categoryFilter !== 'ALL' && (n.category || 'system') !== categoryFilter) return false;
+    return true;
+  });
 
   const sorted = [...filtered].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -32,11 +52,32 @@ export function NotificationsPage() {
             Notifications
           </h1>
           <p className="text-sm text-[#52645C] mt-1">
-            Processing job completions, critical near-miss alerts, and recurring conflict fingerprint notices.
+            Processing job completions, critical near-miss alerts, task assignments, and SLA escalations. External email/SMS providers require explicit backend SMTP/SMS integration (currently in-app only).
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {currentUser?.role === 'ADMINISTRATOR' && (
+            <button
+              type="button"
+              onClick={() => void handleRunEscalation()}
+              className="px-3 py-1.5 text-xs font-medium rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-[#344B45]"
+            >
+              Evaluate SLA Escalations
+            </button>
+          )}
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="px-2.5 py-1.5 text-xs rounded-full border border-[#DCE5DC] bg-[#FFFFFF] text-[#344B45]"
+          >
+            <option value="ALL">All Categories</option>
+            <option value="incident">Incidents</option>
+            <option value="inspection">Inspections</option>
+            <option value="escalation">Escalations</option>
+            <option value="stream">Streams</option>
+            <option value="system">System / Processing</option>
+          </select>
           <div className="inline-flex rounded-md border border-[#DCE5DC] bg-[#EDF4EC] p-0.5">
             <button
               type="button"

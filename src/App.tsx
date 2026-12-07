@@ -22,6 +22,10 @@ import { RiskMapPage } from './pages/RiskMapPage';
 import { RoadDamagePage } from './pages/RoadDamagePage';
 import { TrafficIntelligencePage } from './pages/TrafficIntelligencePage';
 import { RiskIntelligencePage } from './pages/RiskIntelligencePage';
+import { CommandCentrePage } from './pages/CommandCentrePage';
+import { IncidentsPage } from './pages/IncidentsPage';
+import { InspectionsMaintenancePage } from './pages/InspectionsMaintenancePage';
+import { OrganisationPage } from './pages/OrganisationPage';
 import { LocationsPage } from './pages/LocationsPage';
 import { CamerasPage } from './pages/CamerasPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -155,6 +159,11 @@ function RoadshadowAppContent() {
           <Route path="/register" element={<Navigate to={safeRedirectTarget} replace />} />
           <Route path="/forgot-password" element={<Navigate to={safeRedirectTarget} replace />} />
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/command-centre" element={<CommandCentrePage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/inspections" element={<InspectionsMaintenancePage mode="inspections" />} />
+          <Route path="/maintenance" element={<InspectionsMaintenancePage mode="maintenance" />} />
+          <Route path="/organisation" element={<OrganisationPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/upload" element={<UploadVideoPage />} />

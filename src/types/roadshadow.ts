@@ -113,6 +113,9 @@ export interface UserProfile {
   email: string;
   photoURL?: string;
   role: UserRole;
+  orgId?: string;
+  orgRole?: OrgRole;
+  orgName?: string;
   notifyCriticalEvents: boolean;
   notifyJobCompletion: boolean;
   notifyWeeklySummary: boolean;
@@ -1011,6 +1014,13 @@ export interface SafetyReport {
 export interface AppNotification {
   id: string;
   userId: string;
+  orgId?: string;
+  category?: string;
+  priority?: IncidentPriority;
+  dedupKey?: string;
+  relatedType?: string;
+  relatedId?: string;
+  escalated?: boolean;
   title: string;
   message: string;
   severity: 'info' | 'warning' | 'critical' | 'success';
@@ -1021,13 +1031,15 @@ export interface AppNotification {
 
 export interface AuditLogEntry {
   id: string;
+  orgId?: string;
   actorId: string;
   actorName: string;
-  actorRole: UserRole;
+  actorRole: UserRole | OrgRole;
   action: string;
   targetType: string;
   targetId: string;
   details: string;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -1278,4 +1290,305 @@ export interface SafetyConsultantAnswer {
   citations: SafetyConsultantCitation[];
   unsupportedNotice?: string;
   generatedBy: 'deterministic_retrieval' | 'gemini_grounded_retrieval';
+}
+
+// =========================================================================
+// Phase 6 — Command Centre, Video Sources, Incidents, Inspections & Orgs
+// =========================================================================
+
+export type OrgRole =
+  | 'SUPER_ADMIN'
+  | 'ORGANISATION_ADMIN'
+  | 'INCIDENT_REVIEWER'
+  | 'FIELD_INSPECTOR'
+  | 'ANALYST'
+  | 'VIEWER';
+
+export type OrganisationType =
+  | 'Municipal authority'
+  | 'Highway operator'
+  | 'Traffic management organisation'
+  | 'Road inspection agency'
+  | 'Private infrastructure operator';
+
+export interface OrganisationRecord {
+  id: string;
+  name: string;
+  orgType: OrganisationType;
+  settings: {
+    escalationHours: number;
+    emailDeliveryConfigured: boolean;
+    smsDeliveryConfigured: boolean;
+    requireResolutionNotes: boolean;
+    notifyCategories: string[];
+    priorityFilter: IncidentPriority | 'ALL';
+    frequency: 'immediate' | 'hourly_digest' | 'daily_digest';
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrgMembershipRecord {
+  id: string;
+  orgId: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  orgRole: OrgRole;
+  department: string;
+  status: 'Active' | 'Suspended';
+  lastLogin?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VideoSourceType =
+  | 'Uploaded video'
+  | 'Uploaded image'
+  | 'Authorised CCTV stream'
+  | 'RTSP stream'
+  | 'Dashcam / mobile survey'
+  | 'Other configured source';
+
+export type VideoSourceConnectionStatus =
+  | 'CONNECTED'
+  | 'CONNECTING'
+  | 'DISCONNECTED'
+  | 'AUTHENTICATION FAILED'
+  | 'STREAM ERROR'
+  | 'PROCESSING'
+  | 'PAUSED'
+  | 'UNAVAILABLE';
+
+export interface VideoSourceRecord {
+  id: string;
+  orgId: string;
+  projectId: string;
+  locationId?: string;
+  cameraId?: string;
+  ownerId: string;
+  sourceName: string;
+  sourceType: VideoSourceType;
+  connectionStatus: VideoSourceConnectionStatus;
+  processingStatus: string;
+  permissionStatus: 'AUTHORISED' | 'PENDING_AUTHORISATION' | 'REVOKED';
+  lastConnectedAt?: string | null;
+  lastProcessedAt?: string | null;
+  lastError?: string | null;
+  config: {
+    protocol?: 'rtsp' | 'rtsps' | 'file' | 'http';
+    streamHost?: string;
+    streamPort?: number;
+    streamPath?: string;
+    hasCredentials?: boolean;
+    inferenceFps?: number;
+    maxResolutionWidth?: number;
+    retryAttempts?: number;
+    backoffSec?: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IncidentPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type IncidentStatus =
+  | 'NEW'
+  | 'UNDER REVIEW'
+  | 'VERIFIED'
+  | 'ACTION REQUIRED'
+  | 'ASSIGNED'
+  | 'IN PROGRESS'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REJECTED'
+  | 'FALSE POSITIVE';
+
+export interface IncidentRecord {
+  id: string;
+  orgId: string;
+  sourceEventId: string;
+  sourceEventTable: 'conflict_events' | 'road_defects' | 'traffic_analytics' | 'risk_assessments';
+  videoId?: string;
+  projectId: string;
+  locationId?: string;
+  ownerId: string;
+  incidentType: string;
+  title: string;
+  description: string;
+  aiConfidence: number | null;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  priority: IncidentPriority;
+  status: IncidentStatus;
+  assignedDepartment?: string;
+  assignedToUid?: string | null;
+  assignedToName?: string | null;
+  timestampSec?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAvailable: boolean;
+  evidenceUrls: string[];
+  trackIds: string[];
+  humanNotes?: string;
+  resolutionNotes?: string;
+  reviewedByUid?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  resolvedByUid?: string | null;
+  resolvedAt?: string | null;
+  createdByUid: string;
+  updatedByUid: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IncidentHistoryRecord {
+  id: string;
+  incidentId: string;
+  orgId: string;
+  actorUid: string;
+  actorName: string;
+  actorRole: string;
+  fromStatus: string | null;
+  toStatus: string;
+  action: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export type InspectionTaskStatus =
+  | 'OPEN'
+  | 'ASSIGNED'
+  | 'ACCEPTED'
+  | 'IN PROGRESS'
+  | 'INSPECTION COMPLETED'
+  | 'REPAIR REQUIRED'
+  | 'REPAIR IN PROGRESS'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type InspectionEvidenceStage = 'ai_detection' | 'field_inspection' | 'repair_completion';
+
+export interface InspectionTaskRecord {
+  id: string;
+  orgId: string;
+  defectIds: string[];
+  riskAssessmentId?: string | null;
+  incidentId?: string | null;
+  videoId?: string | null;
+  locationId?: string | null;
+  ownerId: string;
+  title: string;
+  description: string;
+  priority: IncidentPriority;
+  assignedTeam: string;
+  assignedToUid?: string | null;
+  assignedToName?: string | null;
+  status: InspectionTaskStatus;
+  dueDate?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAvailable: boolean;
+  resolutionNotes?: string | null;
+  repairVerifiedByUid?: string | null;
+  repairVerifiedByName?: string | null;
+  assignedAt?: string | null;
+  completedAt?: string | null;
+  closedAt?: string | null;
+  createdByUid: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InspectionFindingRecord {
+  id: string;
+  taskId: string;
+  orgId: string;
+  inspectorUid: string;
+  inspectorName: string;
+  notes: string;
+  observedCondition: string;
+  repairRequired: boolean;
+  evidencePhotos: Array<{
+    url: string;
+    stage: InspectionEvidenceStage;
+    caption?: string;
+    uploadedAt: string;
+  }>;
+  gpsLat?: number | null;
+  gpsLng?: number | null;
+  gpsSource?: 'browser_gps' | 'manual_entry' | 'location_record' | 'unavailable';
+  createdAt: string;
+}
+
+export interface CommandCentreOverview {
+  totalVideosAnalysed: number;
+  verifiedAccidents: number;
+  accidentCandidatesAwaitingReview: number;
+  nearMissCandidates: number;
+  roadDamageObservations: number;
+  highPriorityRoadDefects: number;
+  trafficCongestionEvents: number;
+  wrongWayCandidates: number;
+  openInspectionTasks: number;
+  resolvedInspectionTasks: number;
+  processingJobsRunning: number;
+  openIncidents: number;
+  overdueInspectionTasks: number;
+}
+
+export interface CommandCentreFeedItem {
+  id: string;
+  category:
+    | 'Accident Candidate'
+    | 'Verified Accident'
+    | 'Near-Miss Candidate'
+    | 'Pothole / Road Defect'
+    | 'Congestion Event'
+    | 'Wrong-Way Candidate'
+    | 'High-Priority Risk'
+    | 'Incident Workflow'
+    | 'Inspection Task';
+  title: string;
+  timestamp: string;
+  videoId?: string;
+  videoTitle?: string;
+  locationId?: string;
+  locationName?: string;
+  locationAvailable: boolean;
+  confidence: number | null;
+  verificationStatus: string;
+  priority: IncidentPriority;
+  thumbnailUrl?: string;
+  linkPath: string;
+  sourceRecordId: string;
+}
+
+export interface OperationalMetricsSummary {
+  avgReviewHours: number | null;
+  avgAssignmentHours: number | null;
+  avgInspectionCompletionHours: number | null;
+  openIncidents: number;
+  resolvedIncidents: number;
+  overdueTasks: number;
+  resolvedTasks: number;
+  repeatedlyObservedDefects: number;
+  incidentsByCategory: Record<string, number>;
+  exclusionsDisclosed: string[];
+}
+
+export interface OperationalReportRecord {
+  id: string;
+  orgId: string;
+  reportType: string;
+  title: string;
+  filters: Record<string, unknown>;
+  metrics: OperationalMetricsSummary;
+  summaryText: string;
+  limitationsText: string;
+  generatedByUid: string;
+  generatedByName: string;
+  createdAt: string;
 }

@@ -4,10 +4,22 @@ import { AlertCircle, CheckCircle2, Radio, RefreshCw, ShieldCheck, Upload } from
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { roadshadowFetch } from '../lib/apiClient';
 
+import type { VideoSourceRecord, VideoSourceType } from '../types/roadshadow';
+
+const SOURCE_TYPE_OPTIONS: VideoSourceType[] = [
+  'Uploaded video',
+  'Uploaded image',
+  'Authorised CCTV stream',
+  'RTSP stream',
+  'Dashcam / mobile survey',
+  'Other configured source',
+];
+
 export function LiveAnalysisPage() {
   const {
     cameras,
     locations,
+    projects,
     selectedProjectId,
     serverHealth,
     refreshServerHealth,
@@ -16,6 +28,74 @@ export function LiveAnalysisPage() {
     pushToast,
   } = useRoadshadow();
   const navigate = useNavigate();
+
+  const [sources, setSources] = useState<VideoSourceRecord[]>([]);
+  const [srcName, setSrcName] = useState('');
+  const [srcType, setSrcType] = useState<VideoSourceType>('Dashcam / mobile survey');
+  const [srcHost, setSrcHost] = useState('');
+  const [srcFps, setSrcFps] = useState(2);
+  const [probingId, setProbingId] = useState<string | null>(null);
+
+  const loadSources = async () => {
+    if (isDemoMode) return;
+    const resp = await roadshadowFetch('/api/phase6/sources');
+    if (resp.ok) {
+      const d = await resp.json();
+      setSources(Array.isArray(d.sources) ? d.sources : []);
+    }
+  };
+
+  useEffect(() => {
+    void loadSources();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemoMode]);
+
+  const handleCreateSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const projId = selectedProjectId !== 'ALL' ? selectedProjectId : projects[0]?.id || 'proj_default';
+    const resp = await roadshadowFetch('/api/phase6/sources', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: projId,
+        locationId: locations[0]?.id,
+        sourceName: srcName,
+        sourceType: srcType,
+        config: {
+          streamHost: srcHost.trim() || undefined,
+          inferenceFps: Number(srcFps) || 2,
+          protocol: srcType.includes('RTSP') ? 'rtsp' : 'file',
+        },
+      }),
+    });
+    const d = await resp.json();
+    if (!resp.ok) {
+      pushToast({ type: 'error', title: 'Source Rejected', description: d.error || 'Unable to register source' });
+      return;
+    }
+    pushToast({ type: 'success', title: 'Video Source Registered', description: `${d.source.sourceName} (${d.source.connectionStatus})` });
+    setSrcName('');
+    setSrcHost('');
+    await loadSources();
+  };
+
+  const handleProbeSource = async (id: string) => {
+    setProbingId(id);
+    try {
+      const resp = await roadshadowFetch(`/api/phase6/sources/${id}/probe`, { method: 'POST' });
+      const d = await resp.json();
+      if (resp.ok && d.source) {
+        pushToast({
+          type: d.source.connectionStatus === 'CONNECTED' ? 'success' : 'info',
+          title: `Source Probe: ${d.source.connectionStatus}`,
+          description: d.source.lastError || d.source.processingStatus,
+        });
+        await loadSources();
+      }
+    } finally {
+      setProbingId(null);
+    }
+  };
 
   const scopedCameras = useMemo(
     () =>
@@ -291,6 +371,79 @@ export function LiveAnalysisPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Phase 6.2 Authorised Video Source Management & Honest Probe Status */}
+      <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[#344B45]">
+              Video Source Registry &amp; Stream Health ({sources.length})
+            </h2>
+            <p className="text-xs text-[#52645C] mt-0.5">
+              Tracks uploaded videos, dashcam surveys, and authorised stream endpoints with real TCP connectivity checks and backoff status — zero simulated live CCTV feeds.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleCreateSource} className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] text-xs">
+          <input
+            type="text"
+            required
+            value={srcName}
+            onChange={(e) => setSrcName(e.target.value)}
+            placeholder="Source Name (e.g., NH-48 Survey Van 02)"
+            className="sm:col-span-2 px-2.5 py-1.5 rounded border border-[#DCE5DC] bg-[#FFFFFF]"
+          />
+          <select
+            value={srcType}
+            onChange={(e) => setSrcType(e.target.value as VideoSourceType)}
+            className="px-2.5 py-1.5 rounded border border-[#DCE5DC] bg-[#FFFFFF]"
+          >
+            {SOURCE_TYPE_OPTIONS.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={srcHost}
+            onChange={(e) => setSrcHost(e.target.value)}
+            placeholder="Stream host (RTSP only)"
+            className="px-2.5 py-1.5 rounded border border-[#DCE5DC] bg-[#FFFFFF]"
+          />
+          <button type="submit" className="px-3 py-1.5 rounded-full bg-[#344B45] text-white font-medium">
+            Register Source
+          </button>
+        </form>
+
+        {sources.length > 0 && (
+          <div className="divide-y divide-[#DCE5DC] text-xs">
+            {sources.map((s) => (
+              <div key={s.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-[#344B45]">
+                    {s.sourceName} <span className="font-normal text-[#52645C]">· {s.sourceType}</span>
+                  </p>
+                  <p className="text-[11px] text-[#52645C]">
+                    Status: <strong className="font-mono text-[#344B45]">{s.connectionStatus}</strong> ·{' '}
+                    {s.processingStatus}
+                    {s.lastError ? ` · Error: ${s.lastError}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={probingId === s.id}
+                  onClick={() => void handleProbeSource(s.id)}
+                  className="px-3 py-1 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-[#344B45] font-medium hover:border-[#398B78]"
+                >
+                  {probingId === s.id ? 'Probing...' : 'Probe Connection'}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

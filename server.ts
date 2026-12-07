@@ -17,6 +17,7 @@ import { SqliteDatabaseService } from './src/server/sqliteDb';
 import { BackupManager } from './src/server/backupManager';
 import { TunnelManager } from './src/server/tunnelManager';
 import { createWorkspaceRouter, type RouteAuthContext } from './src/server/workspaceRoutes';
+import { createPhase6Router } from './src/server/phase6Routes';
 import {
   buildDetectionsSummaryFromGemini,
   classifyGeminiApiError,
@@ -3288,6 +3289,19 @@ async function startServer() {
       getFfmpegExecutable: () => resolveFfmpegExecutable(),
       recordSystemError,
       getRecentSystemErrors: () => [...recentSystemErrors],
+    })
+  );
+
+  app.use(
+    createPhase6Router({
+      sqliteDb,
+      storageProvider,
+      requireAuth: requireAuth as any,
+      getQueueSummary,
+      probeCvWorkerHealth: async (force?: boolean) =>
+        (await probeCvWorkerHealth(force)) as unknown as Record<string, unknown>,
+      getRecentSystemErrors: () => [...recentSystemErrors],
+      isBlockedHost,
     })
   );
 
