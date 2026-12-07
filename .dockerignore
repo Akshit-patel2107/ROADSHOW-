@@ -1,0 +1,10 @@
+node_modules
+dist
+ROADSHADOW_DATA
+ROADSHADOW_FINAL_AUDIT
+uploads
+test_assets
+cv_worker
+.env
+.git
+*.log

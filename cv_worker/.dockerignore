@@ -1,0 +1,6 @@
+.venv
+__pycache__
+.ultralytics
+jobs_data
+*.pyc
+.pytest_cache
