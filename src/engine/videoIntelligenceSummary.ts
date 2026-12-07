@@ -4,11 +4,14 @@ import type {
   CvTrackRecord,
   GeminiVideoAnalysis,
   ProcessingJob,
+  RoadRiskAssessmentRecord,
   RoadshadowAiVideoSummary,
+  TrafficIntelligenceRecord,
   TrafficIntervalStat,
   UnusualActivityRecord,
   VideoCoverageSummary,
   VideoRecord,
+  VideoRoadDamageSummary,
 } from '../types/roadshadow';
 
 export function formatVideoTimestamp(sec: number): string {
@@ -26,17 +29,25 @@ function mapRiskToClassification(
   ev: ConflictEvent
 ): 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' {
   if (
+    ev.verificationStatus === 'ACCIDENT CANDIDATE' ||
+    ev.verificationStatus === 'POSSIBLE COLLISION' ||
     ev.riskCategory === 'Critical' ||
     ev.severity === 'critical' ||
     ev.interactionTier === 'Suspected accident' ||
-    ev.interactionTier === 'Possible collision'
+    ev.interactionTier === 'Possible collision' ||
+    ev.interactionTier === 'Accident candidate'
   ) {
     return 'CRITICAL';
   }
-  if (ev.riskCategory === 'High' || ev.severity === 'high') {
+  if (ev.verificationStatus === 'NEAR MISS' || ev.riskCategory === 'High' || ev.severity === 'high') {
     return 'HIGH';
   }
-  if (ev.riskCategory === 'Medium' || ev.severity === 'moderate' || ev.severity === 'medium') {
+  if (
+    ev.verificationStatus === 'UNCERTAIN EVENT' ||
+    ev.riskCategory === 'Medium' ||
+    ev.severity === 'moderate' ||
+    ev.severity === 'medium'
+  ) {
     return 'MEDIUM';
   }
   return 'LOW';
@@ -75,6 +86,9 @@ export interface BuildVideoSummaryInput {
     | 'trafficIntervals'
     | 'coverage'
     | 'geminiAnalysis'
+    | 'roadDamage'
+    | 'trafficIntelligence'
+    | 'experimentalRisk'
   >;
   cameraName?: string;
   job?: Pick<ProcessingJob, 'createdAt' | 'updatedAt' | 'status' | 'engineMode' | 'modelVersion'> | null;
@@ -83,6 +97,9 @@ export interface BuildVideoSummaryInput {
   trafficIntervals?: TrafficIntervalStat[];
   coverage?: VideoCoverageSummary;
   geminiAnalysis?: GeminiVideoAnalysis;
+  roadDamage?: VideoRoadDamageSummary;
+  trafficIntelligence?: TrafficIntelligenceRecord;
+  experimentalRisk?: RoadRiskAssessmentRecord;
 }
 
 /**
@@ -152,10 +169,13 @@ export function buildRoadshadowAiVideoSummary(
 
   const possibleCollisions = dedupedEvents.filter(
     (e) =>
+      e.verificationStatus === 'ACCIDENT CANDIDATE' ||
+      e.verificationStatus === 'POSSIBLE COLLISION' ||
       e.conflictType === 'Possible collision' ||
       e.conflictType === 'Suspected accident' ||
       e.interactionTier === 'Possible collision' ||
-      e.interactionTier === 'Suspected accident'
+      e.interactionTier === 'Suspected accident' ||
+      e.interactionTier === 'Accident candidate'
   );
 
   // 1. Executive Summary (grounded in real observed metrics)
@@ -193,11 +213,22 @@ export function buildRoadshadowAiVideoSummary(
       ? `${unusual.length} unusual activity observation(s) (such as counter-flow movement or suspected corridor obstruction) were flagged separately for human review.`
       : '';
 
+  const rd = input.roadDamage ?? video.roadDamage;
+  const ti = input.trafficIntelligence ?? video.trafficIntelligence;
+  const rk = input.experimentalRisk;
+
+  const roadDamageSentence = rd
+    ? rd.uniqueDefects > 0
+      ? `Road-surface inspection identified ${rd.uniqueDefects} unique defect candidate(s) (${Object.entries(rd.countsByCategory).map(([k, v]) => `${v} ${k}`).join(', ')}).`
+      : `Road-surface inspection status: ${rd.inspectionStatus} (${rd.uniqueDefects} defects grouped).`
+    : '';
+
   const executiveSummary = [
     trafficSentence,
     conflictSentence,
     unusualSentence,
     collisionSentence,
+    roadDamageSentence,
     !coverageComplete ? coverageNote : '',
   ]
     .filter(Boolean)
@@ -230,13 +261,20 @@ export function buildRoadshadowAiVideoSummary(
         ttcSec: ev.estimatedTtcSec,
         petSec: ev.estimatedPetSec ?? null,
         minSeparationText: minSepText,
+        verificationStateLabel: ev.verificationStatus,
+        eventSubtype: ev.eventSubtype,
+        fusionReasons: ev.fusionReasons,
         verificationStatus:
+          ev.verificationStatus === 'ACCIDENT CANDIDATE' ||
+          ev.verificationStatus === 'POSSIBLE COLLISION' ||
           ev.interactionTier === 'Possible collision' ||
           ev.interactionTier === 'Suspected accident' ||
           ev.conflictType === 'Possible collision' ||
           ev.conflictType === 'Suspected accident'
-            ? `Possible collision / Requires human verification (${ev.validationStatus || 'Pending review'})`
-            : ev.validationStatus || 'Pending review',
+            ? `${ev.verificationStatus || 'Possible collision'} / Requires human verification (${ev.validationStatus || 'Pending review'})`
+            : ev.verificationStatus
+              ? `${ev.verificationStatus} (${ev.validationStatus || 'Pending review'})`
+              : ev.validationStatus || 'Pending review',
       };
     })
     .sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || a.timestampSec - b.timestampSec);
@@ -412,6 +450,66 @@ export function buildRoadshadowAiVideoSummary(
     });
   }
 
+  const roadDamageAnalysis = rd
+    ? {
+        inspectionStatus: rd.inspectionStatus,
+        uniqueDefects: rd.uniqueDefects,
+        countsByCategory: rd.countsByCategory || {},
+        countsBySeverity: rd.countsBySeverity || {},
+        limitationsNote: rd.limitationsNote,
+        topDefects: (rd.defects || []).slice(0, 6).map((d) => ({
+          defectId: d.defectId,
+          category: d.category,
+          severity: d.severity,
+          confidence: d.peakConfidence,
+          timestampSec: d.bestTimestampSec,
+          observationCount: d.observationCount,
+        })),
+      }
+    : undefined;
+
+  const trafficOverviewExtended = ti
+    ? {
+        overallDensityLevel: ti.overallDensityLevel,
+        peakConcurrentVehicles: ti.peakConcurrentVehicles,
+        congestionEventsCount: (ti.congestionEvents || []).length,
+        wrongWayStatus: ti.wrongWayStatus,
+        wrongWayCount: (ti.wrongWayEvents || []).length,
+        suddenBrakingCount: (ti.suddenBrakingEvents || []).length,
+        measurementDisclaimer: ti.measurementDisclaimer,
+      }
+    : undefined;
+
+  const riskInsights = rk
+    ? {
+        isExperimentalModel: true as const,
+        riskCategory: rk.riskCategory,
+        riskScore: rk.riskScore,
+        dataCompletenessPct: rk.dataCompletenessPct,
+        suggestedNextAction: rk.suggestedNextAction,
+        contributingFactors: rk.contributingFactors.map((f) => ({
+          factor: f.factor,
+          source: f.source,
+          detail: f.detail,
+          points: f.points,
+        })),
+      }
+    : undefined;
+
+  // Phase 5.7 Consistency Audit against real structured records
+  const auditWarnings: string[] = [];
+  if (possibleCollisions.length === 0 && /confirmed crash|confirmed accident/i.test(executiveSummary)) {
+    auditWarnings.push('Executive summary wording must not claim confirmed crashes when 0 collision candidates exist.');
+  }
+  const trackIdSet = new Set(tracks.map((t) => t.id));
+  for (const inc of majorIncidents) {
+    for (const tid of inc.trackIds) {
+      if (trackIdSet.size > 0 && !trackIdSet.has(tid)) {
+        auditWarnings.push(`Incident ${inc.id} references Track ID ${tid} missing from persistent tracks.`);
+      }
+    }
+  }
+
   return {
     generatedAt: new Date().toISOString(),
     generatorMode: gemini ? 'local_cv_plus_gemini' : 'local_deterministic_cv',
@@ -450,5 +548,13 @@ export function buildRoadshadowAiVideoSummary(
       hourlySummaries,
     },
     recommendations,
+    roadDamageAnalysis,
+    trafficOverviewExtended,
+    riskInsights,
+    consistencyAudit: {
+      passed: auditWarnings.length === 0,
+      warnings: auditWarnings,
+      checkedAt: new Date().toISOString(),
+    },
   };
 }

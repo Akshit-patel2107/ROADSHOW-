@@ -1,4 +1,9 @@
-import type { UserRole } from '../types/roadshadow';
+import type {
+  IncidentStatus,
+  InspectionTaskStatus,
+  OrgRole,
+  UserRole,
+} from '../types/roadshadow';
 
 export const ALLOWED_VIDEO_MIME_TYPES = [
   'video/mp4',
@@ -92,6 +97,100 @@ export function canPerformAction(
     ].includes(action);
   }
   return false;
+}
+
+export type OrgPermissionAction =
+  | 'manage_platform_orgs'
+  | 'manage_org_members'
+  | 'manage_video_sources'
+  | 'upload_video'
+  | 'review_events'
+  | 'manage_incidents'
+  | 'assign_tasks'
+  | 'perform_field_inspection'
+  | 'create_reports'
+  | 'view_analytics'
+  | 'view_audit_logs'
+  | 'view_system_health';
+
+export function resolveEffectiveOrgRole(
+  legacyRole: UserRole | string,
+  explicitOrgRole?: OrgRole | string | null,
+  isFirstUser = false
+): OrgRole {
+  const allowed: OrgRole[] = [
+    'SUPER_ADMIN',
+    'ORGANISATION_ADMIN',
+    'INCIDENT_REVIEWER',
+    'FIELD_INSPECTOR',
+    'ANALYST',
+    'VIEWER',
+  ];
+  if (explicitOrgRole && (allowed as string[]).includes(explicitOrgRole)) {
+    return explicitOrgRole as OrgRole;
+  }
+  if (legacyRole === 'ADMINISTRATOR') {
+    return isFirstUser ? 'SUPER_ADMIN' : 'ORGANISATION_ADMIN';
+  }
+  if (legacyRole === 'ANALYST') return 'ANALYST';
+  return 'VIEWER';
+}
+
+export function canPerformOrgAction(orgRole: OrgRole, action: OrgPermissionAction): boolean {
+  if (orgRole === 'SUPER_ADMIN') return true;
+  if (orgRole === 'ORGANISATION_ADMIN') {
+    return action !== 'manage_platform_orgs';
+  }
+  if (orgRole === 'INCIDENT_REVIEWER') {
+    return ['review_events', 'manage_incidents', 'view_analytics', 'create_reports'].includes(action);
+  }
+  if (orgRole === 'FIELD_INSPECTOR') {
+    return ['perform_field_inspection', 'view_analytics'].includes(action);
+  }
+  if (orgRole === 'ANALYST') {
+    return ['upload_video', 'create_reports', 'view_analytics', 'manage_video_sources'].includes(action);
+  }
+  return false;
+}
+
+export const INCIDENT_TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
+  NEW: ['UNDER REVIEW', 'VERIFIED', 'REJECTED', 'FALSE POSITIVE'],
+  'UNDER REVIEW': ['VERIFIED', 'ACTION REQUIRED', 'REJECTED', 'FALSE POSITIVE'],
+  VERIFIED: ['ACTION REQUIRED', 'ASSIGNED', 'RESOLVED', 'REJECTED'],
+  'ACTION REQUIRED': ['ASSIGNED', 'IN PROGRESS', 'RESOLVED', 'REJECTED'],
+  ASSIGNED: ['IN PROGRESS', 'ACTION REQUIRED', 'RESOLVED', 'REJECTED'],
+  'IN PROGRESS': ['RESOLVED', 'ACTION REQUIRED', 'REJECTED'],
+  RESOLVED: ['CLOSED', 'IN PROGRESS'],
+  CLOSED: ['UNDER REVIEW'],
+  REJECTED: ['UNDER REVIEW'],
+  'FALSE POSITIVE': ['UNDER REVIEW'],
+};
+
+export function canTransitionIncident(fromStatus: IncidentStatus, toStatus: IncidentStatus): boolean {
+  if (fromStatus === toStatus) return true;
+  return (INCIDENT_TRANSITIONS[fromStatus] || []).includes(toStatus);
+}
+
+export const INSPECTION_TRANSITIONS: Record<InspectionTaskStatus, InspectionTaskStatus[]> = {
+  OPEN: ['ASSIGNED', 'ACCEPTED', 'IN PROGRESS', 'CANCELLED', 'REJECTED'],
+  ASSIGNED: ['ACCEPTED', 'IN PROGRESS', 'INSPECTION COMPLETED', 'REPAIR REQUIRED', 'CANCELLED', 'REJECTED'],
+  ACCEPTED: ['IN PROGRESS', 'INSPECTION COMPLETED', 'REPAIR REQUIRED', 'CANCELLED', 'REJECTED'],
+  'IN PROGRESS': ['INSPECTION COMPLETED', 'REPAIR REQUIRED', 'CANCELLED', 'REJECTED'],
+  'INSPECTION COMPLETED': ['REPAIR REQUIRED', 'REPAIR IN PROGRESS', 'RESOLVED', 'CLOSED', 'CANCELLED'],
+  'REPAIR REQUIRED': ['REPAIR IN PROGRESS', 'RESOLVED', 'CANCELLED'],
+  'REPAIR IN PROGRESS': ['RESOLVED', 'REPAIR REQUIRED', 'CANCELLED'],
+  RESOLVED: ['CLOSED', 'REPAIR IN PROGRESS'],
+  CLOSED: ['OPEN'],
+  REJECTED: ['OPEN'],
+  CANCELLED: ['OPEN'],
+};
+
+export function canTransitionInspection(
+  fromStatus: InspectionTaskStatus,
+  toStatus: InspectionTaskStatus
+): boolean {
+  if (fromStatus === toStatus) return true;
+  return (INSPECTION_TRANSITIONS[fromStatus] || []).includes(toStatus);
 }
 
 export function sanitizeFirestoreId(raw: string): string {

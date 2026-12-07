@@ -208,6 +208,13 @@ export function SystemHealthPage() {
   const [reconcileBusy, setReconcileBusy] = useState(false);
   const [tunnelBusy, setTunnelBusy] = useState(false);
   const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
+  const [opsDiag, setOpsDiag] = useState<{
+    checkedAt: string;
+    models: { cocoYolov8nAvailable: boolean; rdd2022DamageModelAvailable: boolean; cvWorkerReachable: boolean };
+    sourceBreakdown: Record<string, number>;
+    geminiConfigured: boolean;
+    overview?: { processingJobsRunning: number; openIncidents: number; overdueInspectionTasks: number };
+  } | null>(null);
 
   const loadHealth = useCallback(
     async (force = false) => {
@@ -224,6 +231,14 @@ export function SystemHealthPage() {
         setHealth(data);
         setCustomRoot(data.storage.rootDir);
         setDevicePref(data.hardware.processingDevicePreference || 'auto');
+
+        const opsResp = await roadshadowFetch(`/api/phase6/system-health${force ? '?refresh=1' : ''}`, {
+          isDemoMode,
+          demoRole: currentUser?.role,
+        }).catch(() => null);
+        if (opsResp && opsResp.ok) {
+          setOpsDiag(await opsResp.json());
+        }
       } catch (err) {
         pushToast({
           type: 'error',
@@ -1054,6 +1069,47 @@ export function SystemHealthPage() {
           </div>
         </div>
       </div>
+
+      {/* Phase 6 Operational Diagnostics (Admin-Only) */}
+      {opsDiag && (
+        <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#344B45] flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#398B78]" />
+              Phase 6 Model Weights, Queue &amp; Stream Source Readiness
+            </h2>
+            <span className="text-[11px] font-mono text-[#52645C]">
+              Checked {new Date(opsDiag.checkedAt).toLocaleTimeString()}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+              <p className="text-[#52645C]">YOLOv8 COCO Weights</p>
+              <p className="font-mono font-bold text-[#344B45]">
+                {opsDiag.models.cocoYolov8nAvailable ? 'PRESENT' : 'MISSING'}
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+              <p className="text-[#52645C]">RDD2022 Damage Weights</p>
+              <p className="font-mono font-bold text-[#344B45]">
+                {opsDiag.models.rdd2022DamageModelAvailable ? 'PRESENT' : 'MISSING'}
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+              <p className="text-[#52645C]">Open Incidents / Overdue Tasks</p>
+              <p className="font-mono font-bold text-[#344B45]">
+                {opsDiag.overview?.openIncidents ?? 0} / {opsDiag.overview?.overdueInspectionTasks ?? 0}
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+              <p className="text-[#52645C]">Gemini Narrative API</p>
+              <p className="font-mono font-bold text-[#344B45]">
+                {opsDiag.geminiConfigured ? 'CONFIGURED' : 'LOCAL FALLBACK'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* System Errors Log */}
       {health && health.recentErrors.length > 0 && (

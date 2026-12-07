@@ -6,7 +6,16 @@ import math
 from typing import Dict, List, Optional, Tuple
 
 from calibration import GroundPlaneCalibrator
+from collision_verifier import (
+    TrackMotionProfile,
+    VerificationVerdict,
+    _bbox_iou,
+    build_track_motion_profiles,
+    detect_single_vehicle_incidents,
+    verify_pair_candidate,
+)
 from config import HEAVY_CLASSES, MOTORIZED_CLASSES, VULNERABLE_CLASSES, settings
+from motion_analyzer import CameraMotionSample, CameraMotionSummary
 from schemas import (
     CvConflictEvidenceSchema,
     CvConflictRecordSchema,
@@ -308,10 +317,16 @@ def analyze_conflicts(
     frame_width: int,
     frame_height: int,
     calibrator: GroundPlaneCalibrator,
+    camera_samples_by_frame: Optional[Dict[int, CameraMotionSample]] = None,
+    camera_summary: Optional[CameraMotionSummary] = None,
+    enable_single_vehicle_checks: bool = True,
 ) -> Tuple[List[CvConflictRecordSchema], Dict[str, object]]:
     """
-    Evaluate pairs of moving road users frame-by-frame to identify near-misses and conflicts.
-    Supports both calibrated metric space and uncalibrated pixel space.
+    Evaluate pairs of moving road users using the 4-stage collision verification pipeline:
+      Stage A: Interaction candidate identification + track continuity / ID-switch checks
+      Stage B: Relative trajectory geometry & foreshortening-aware corridor alignment
+      Stage C: Temporal pre/during/post kinematic disruption & ROI optical-flow energy
+      Stage D: Explainable evidence fusion into verified event tiers + single-vehicle anomalies
     """
     use_calibrated = calibrator.is_calibrated
     frame_scale = max(frame_width, frame_height) / 1280.0
@@ -319,13 +334,17 @@ def analyze_conflicts(
     encroachment_px = round(settings.encroachment_radius_px * max(0.65, frame_scale), 1)
     min_closing_px = round(settings.min_closing_speed_px_per_s * max(0.65, frame_scale), 1)
 
+    track_profiles: Dict[str, TrackMotionProfile] = build_track_motion_profiles(enriched_tracks)
+
     # Index points by frame_number for fast aligned pairwise checks
     by_frame: Dict[int, List[Tuple[EnrichedTrack, KinematicPoint]]] = {}
     for tr in enriched_tracks.values():
         for pt in tr.points:
             by_frame.setdefault(pt.frame_number, []).append((tr, pt))
 
-    pair_best: Dict[Tuple[str, str], CvConflictRecordSchema] = {}
+    # Stage A: Collect co-occurring frame pairs and peak candidate interaction frame per track pair
+    pair_shared: Dict[Tuple[str, str], List[Tuple[KinematicPoint, KinematicPoint]]] = {}
+    pair_candidates: Dict[Tuple[str, str], Dict[str, object]] = {}
 
     for frame_num in sorted(by_frame.keys()):
         entries = by_frame[frame_num]
@@ -344,57 +363,55 @@ def analyze_conflicts(
                 if tr_a.object_class == "person" and tr_b.object_class == "person":
                     continue
 
-                # Skip stationary-stationary pairs (accounting for small uncalibrated bbox jitter)
-                spd_a_px = pa.speed_px_s or 0.0
-                spd_b_px = pb.speed_px_s or 0.0
+                if tr_a.track_id < tr_b.track_id:
+                    pair_key = (tr_a.track_id, tr_b.track_id)
+                    ta, pa_ord, tb, pb_ord = tr_a, pa, tr_b, pb
+                else:
+                    pair_key = (tr_b.track_id, tr_a.track_id)
+                    ta, pa_ord, tb, pb_ord = tr_b, pb, tr_a, pa
+
+                prof_a = track_profiles.get(ta.track_id)
+                prof_b = track_profiles.get(tb.track_id)
+                if prof_a is None or prof_b is None:
+                    continue
+                if prof_a.is_quasi_stationary and prof_b.is_quasi_stationary:
+                    continue
+
+                pair_shared.setdefault(pair_key, []).append((pa_ord, pb_ord))
+
+                spd_a_px = pa_ord.speed_px_s or 0.0
+                spd_b_px = pb_ord.speed_px_s or 0.0
                 jitter_floor = 16.0 * max(0.65, frame_scale)
                 if spd_a_px < jitter_floor and spd_b_px < jitter_floor:
                     continue
 
-                # Also reject pairs where BOTH tracks remain parked overall despite transient night bbox jitter
-                disp_a_net = math.hypot(
-                    tr_a.points[-1].smooth_gx_px - tr_a.points[0].smooth_gx_px,
-                    tr_a.points[-1].smooth_gy_px - tr_a.points[0].smooth_gy_px,
-                )
-                disp_b_net = math.hypot(
-                    tr_b.points[-1].smooth_gx_px - tr_b.points[0].smooth_gx_px,
-                    tr_b.points[-1].smooth_gy_px - tr_b.points[0].smooth_gy_px,
-                )
-                net_jitter_floor = 18.0 * max(0.65, frame_scale)
-                if (
-                    tr_a.direction_label == "Stationary"
-                    and tr_b.direction_label == "Stationary"
-                    and disp_a_net < net_jitter_floor
-                    and disp_b_net < net_jitter_floor
-                ):
-                    continue
-
-                box_a = max(pa.w_norm * frame_width, pa.h_norm * frame_height)
-                box_b = max(pb.w_norm * frame_width, pb.h_norm * frame_height)
+                box_a = max(pa_ord.w_norm * frame_width, pa_ord.h_norm * frame_height)
+                box_b = max(pb_ord.w_norm * frame_width, pb_ord.h_norm * frame_height)
                 min_horizon_px = max(24.0, 0.022 * float(max(frame_width, frame_height)))
 
-                dx_px = pb.smooth_gx_px - pa.smooth_gx_px
-                dy_px = pb.smooth_gy_px - pa.smooth_gy_px
+                dx_px = pb_ord.smooth_gx_px - pa_ord.smooth_gx_px
+                dy_px = pb_ord.smooth_gy_px - pa_ord.smooth_gy_px
                 sep_px = math.hypot(dx_px, dy_px)
+                box_iou = _bbox_iou(pa_ord, pb_ord)
 
                 cal_ready_pair = (
                     use_calibrated
-                    and pa.world_x_m is not None
-                    and pa.world_y_m is not None
-                    and pb.world_x_m is not None
-                    and pb.world_y_m is not None
-                    and pa.vx_m_s is not None
-                    and pa.vy_m_s is not None
-                    and pb.vx_m_s is not None
-                    and pb.vy_m_s is not None
+                    and pa_ord.world_x_m is not None
+                    and pa_ord.world_y_m is not None
+                    and pb_ord.world_x_m is not None
+                    and pb_ord.world_y_m is not None
+                    and pa_ord.vx_m_s is not None
+                    and pa_ord.vy_m_s is not None
+                    and pb_ord.vx_m_s is not None
+                    and pb_ord.vy_m_s is not None
                 )
 
                 sep_m: Optional[float] = None
                 if cal_ready_pair:
-                    dx_m = pb.world_x_m - pa.world_x_m  # type: ignore[operator]
-                    dy_m = pb.world_y_m - pa.world_y_m  # type: ignore[operator]
+                    dx_m = pb_ord.world_x_m - pa_ord.world_x_m  # type: ignore[operator]
+                    dy_m = pb_ord.world_y_m - pa_ord.world_y_m  # type: ignore[operator]
                     sep_m = math.hypot(dx_m, dy_m)
-                    if sep_m > settings.proximity_m * 1.4:
+                    if sep_m > settings.proximity_m * 1.45 and box_iou < 0.06:
                         continue
                 else:
                     if box_a < min_horizon_px and box_b < min_horizon_px:
@@ -403,11 +420,11 @@ def analyze_conflicts(
                         proximity_px,
                         max(42.0 * max(0.65, frame_scale), 1.45 * min(box_a, box_b)),
                     )
-                    if sep_px > scale_prox_px:
+                    if sep_px > scale_prox_px and box_iou < 0.06:
                         continue
 
-                rvx_px = pb.vx_px_s - pa.vx_px_s
-                rvy_px = pb.vy_px_s - pa.vy_px_s
+                rvx_px = pb_ord.vx_px_s - pa_ord.vx_px_s
+                rvy_px = pb_ord.vy_px_s - pa_ord.vy_px_s
                 ttc_px, closing_px, rel_speed_px = _compute_valid_ttc(
                     dx_px,
                     dy_px,
@@ -422,10 +439,10 @@ def analyze_conflicts(
                 closing_m: Optional[float] = None
                 rel_speed_m: Optional[float] = None
                 if cal_ready_pair:
-                    dx_m = pb.world_x_m - pa.world_x_m  # type: ignore[operator]
-                    dy_m = pb.world_y_m - pa.world_y_m  # type: ignore[operator]
-                    rvx_m = pb.vx_m_s - pa.vx_m_s  # type: ignore[operator]
-                    rvy_m = pb.vy_m_s - pa.vy_m_s  # type: ignore[operator]
+                    dx_m = pb_ord.world_x_m - pa_ord.world_x_m  # type: ignore[operator]
+                    dy_m = pb_ord.world_y_m - pa_ord.world_y_m  # type: ignore[operator]
+                    rvx_m = pb_ord.vx_m_s - pa_ord.vx_m_s  # type: ignore[operator]
+                    rvy_m = pb_ord.vy_m_s - pa_ord.vy_m_s  # type: ignore[operator]
                     ttc_m, closing_m, rel_speed_m = _compute_valid_ttc(
                         dx_m,
                         dy_m,
@@ -437,179 +454,305 @@ def analyze_conflicts(
                     )
 
                 effective_ttc = ttc_m if cal_ready_pair and ttc_m is not None else ttc_px
-                if effective_ttc is None:
-                    # Reject static overlap / receding objects / wide-miss passes
+                is_overlap_candidate = box_iou >= 0.08 or (
+                    sep_px <= 0.55 * max(20.0, 0.5 * (pa_ord.w_px + pb_ord.w_px))
+                )
+                if effective_ttc is None and not is_overlap_candidate:
                     continue
 
-                conv_deg = _angle_between_deg(
-                    (pa.vx_px_s, pa.vy_px_s), (pb.vx_px_s, pb.vy_px_s)
-                )
-                if conv_deg is None:
-                    conv_deg = 0.0
+                # Rank peak interaction moment: lowest TTC, highest IoU, smallest separation
+                ttc_term = (1.0 / max(0.1, effective_ttc)) if effective_ttc is not None else 0.0
+                prox_term = max(0.0, 1.0 - (sep_px / max(1.0, proximity_px)))
+                cand_score = 2.2 * box_iou + 1.4 * prox_term + 0.5 * ttc_term
 
-                scaled_decel_thresh = -220.0 * max(0.65, frame_scale)
-                low_spd_thresh = 22.0 * max(0.65, frame_scale)
-                high_spd_thresh = 95.0 * max(0.65, frame_scale)
-                abrupt_decel = (
-                    (pa.accel_px_s2 is not None and pa.accel_px_s2 < scaled_decel_thresh)
-                    or (pb.accel_px_s2 is not None and pb.accel_px_s2 < scaled_decel_thresh)
-                    or (spd_a_px < low_spd_thresh and spd_b_px > high_spd_thresh)
-                    or (spd_b_px < low_spd_thresh and spd_a_px > high_spd_thresh)
-                )
-                wrong_way = conv_deg >= 150.0
+                prev_cand = pair_candidates.get(pair_key)
+                if prev_cand is None or cand_score > float(prev_cand["cand_score"]):
+                    pair_candidates[pair_key] = {
+                        "cand_score": cand_score,
+                        "frame_num": frame_num,
+                        "tr_a": ta,
+                        "tr_b": tb,
+                        "pa": pa_ord,
+                        "pb": pb_ord,
+                        "prof_a": prof_a,
+                        "prof_b": prof_b,
+                        "sep_px": sep_px,
+                        "sep_m": sep_m,
+                        "effective_ttc": effective_ttc,
+                        "closing_px": closing_px,
+                        "closing_m": closing_m,
+                        "rel_speed_px": rel_speed_px,
+                        "rel_speed_m": rel_speed_m,
+                        "cal_ready_pair": cal_ready_pair,
+                    }
 
-                # Avoid flagging normal same-lane car-following unless abrupt braking + tight TTC
-                if conv_deg < settings.min_convergence_deg and not (
-                    abrupt_decel and effective_ttc <= 2.2
-                ):
-                    continue
+    conflicts: List[CvConflictRecordSchema] = []
+    status_counts: Dict[str, int] = {}
+    suppressed_counts: Dict[str, int] = {}
 
-                pet = _compute_valid_pet(
-                    tr_a,
-                    tr_b,
-                    use_calibrated=cal_ready_pair,
-                    encroachment_radius_px=encroachment_px,
-                    encroachment_radius_m=settings.encroachment_radius_m,
-                    max_pet_s=settings.max_pet_s,
-                )
+    for pair_key, cand in pair_candidates.items():
+        tr_a: EnrichedTrack = cand["tr_a"]  # type: ignore[assignment]
+        tr_b: EnrichedTrack = cand["tr_b"]  # type: ignore[assignment]
+        pa: KinematicPoint = cand["pa"]  # type: ignore[assignment]
+        pb: KinematicPoint = cand["pb"]  # type: ignore[assignment]
+        prof_a: TrackMotionProfile = cand["prof_a"]  # type: ignore[assignment]
+        prof_b: TrackMotionProfile = cand["prof_b"]  # type: ignore[assignment]
+        frame_num: int = cand["frame_num"]  # type: ignore[assignment]
+        sep_px: float = cand["sep_px"]  # type: ignore[assignment]
+        sep_m: Optional[float] = cand["sep_m"]  # type: ignore[assignment]
+        effective_ttc: Optional[float] = cand["effective_ttc"]  # type: ignore[assignment]
+        closing_px: float = cand["closing_px"]  # type: ignore[assignment]
+        closing_m: Optional[float] = cand["closing_m"]  # type: ignore[assignment]
+        rel_speed_px: float = cand["rel_speed_px"]  # type: ignore[assignment]
+        rel_speed_m: Optional[float] = cand["rel_speed_m"]  # type: ignore[assignment]
+        cal_ready_pair: bool = bool(cand["cal_ready_pair"])
 
-                evasive = tr_a.evasive_maneuver_detected or tr_b.evasive_maneuver_detected
-                avg_conf = round((pa.confidence + pb.confidence) / 2.0, 3)
+        shared_list = pair_shared.get(pair_key, [(pa, pb)])
+        pet = _compute_valid_pet(
+            tr_a,
+            tr_b,
+            use_calibrated=cal_ready_pair,
+            encroachment_radius_px=encroachment_px,
+            encroachment_radius_m=settings.encroachment_radius_m,
+            max_pet_s=settings.max_pet_s,
+        )
 
-                severity, risk_score, evidence_quality = _score_severity_and_risk(
-                    ttc=effective_ttc,
-                    pet=pet,
-                    min_sep_px=sep_px,
-                    min_sep_m=sep_m,
-                    rel_speed_px=rel_speed_px,
-                    rel_speed_m=rel_speed_m,
-                    convergence_deg=conv_deg,
-                    class_a=tr_a.object_class,
-                    class_b=tr_b.object_class,
-                    evasive=evasive,
-                    abrupt_decel=abrupt_decel,
-                    wrong_way=wrong_way,
-                    avg_conf=avg_conf,
-                    use_calibrated=cal_ready_pair,
-                )
+        # Execute Multi-Stage Verification (Stages A -> B -> C -> D)
+        verdict: VerificationVerdict = verify_pair_candidate(
+            tr_a=tr_a,
+            tr_b=tr_b,
+            prof_a=prof_a,
+            prof_b=prof_b,
+            shared_pairs=shared_list,
+            peak_pa=pa,
+            peak_pb=pb,
+            min_sep_px=sep_px,
+            ttc_s=effective_ttc,
+            pet_s=pet,
+            all_tracks=enriched_tracks,
+            calibrator=calibrator,
+            samples_by_frame=camera_samples_by_frame,
+            camera_summary=camera_summary,
+            frame_scale=frame_scale,
+        )
 
-                pair_key = (
-                    (tr_a.track_id, tr_b.track_id)
-                    if tr_a.track_id < tr_b.track_id
-                    else (tr_b.track_id, tr_a.track_id)
-                )
-                existing = pair_best.get(pair_key)
-                if existing is not None and existing.risk_score >= risk_score:
-                    continue
+        status_counts[verdict.verification_status] = status_counts.get(verdict.verification_status, 0) + 1
+        if not verdict.keep_as_event:
+            pat = verdict.geometry.geometry_pattern
+            suppressed_counts[pat] = suppressed_counts.get(pat, 0) + 1
+            continue
 
-                mid_x_px = round((pa.smooth_gx_px + pb.smooth_gx_px) / 2.0, 1)
-                mid_y_px = round((pa.smooth_gy_px + pb.smooth_gy_px) / 2.0, 1)
-                mid_x_norm = round(mid_x_px / max(1.0, float(frame_width)), 4)
-                mid_y_norm = round(mid_y_px / max(1.0, float(frame_height)), 4)
-                mid_world: Optional[Tuple[float, float]] = None
-                if cal_ready_pair:
-                    mid_world = (
-                        round((pa.world_x_m + pb.world_x_m) / 2.0, 2),  # type: ignore[operator]
-                        round((pa.world_y_m + pb.world_y_m) / 2.0, 2),  # type: ignore[operator]
-                    )
+        conv_deg = verdict.geometry.heading_convergence_deg or 0.0
+        wrong_way = conv_deg >= 145.0
+        abrupt_decel = verdict.temporal.abrupt_deceleration
+        evasive = verdict.temporal.evasive_maneuver
+        avg_conf = verdict.confidence
 
-                conflict_type = _classify_conflict_type(
-                    tr_a.object_class, tr_b.object_class, conv_deg, abrupt_decel
-                )
-                near_contact = (
-                    (cal_ready_pair and sep_m is not None and sep_m <= 1.15)
-                    or (
-                        not cal_ready_pair
-                        and sep_px <= min(20.0 * frame_scale, 0.38 * max(1.0, min(box_a, box_b)))
-                    )
-                )
-                if near_contact and abrupt_decel and (evasive or conv_deg >= 45.0) and effective_ttc <= 1.5:
-                    interaction_tier = "Suspected accident" if abrupt_decel and evasive else "Possible collision"
-                    conflict_type = "Possible collision"
-                    severity = "critical"
-                    risk_score = max(risk_score, 88.0)
-                elif risk_score >= 75:
-                    interaction_tier = "Near miss"
-                elif risk_score >= 52:
-                    interaction_tier = "Elevated trajectory conflict"
-                else:
-                    interaction_tier = "Potential conflict"
+        _, base_risk_score, _ = _score_severity_and_risk(
+            ttc=effective_ttc if effective_ttc is not None else 3.5,
+            pet=pet,
+            min_sep_px=sep_px,
+            min_sep_m=sep_m,
+            rel_speed_px=verdict.geometry.relative_speed_px_s,
+            rel_speed_m=verdict.geometry.relative_speed_m_s,
+            convergence_deg=conv_deg,
+            class_a=tr_a.object_class,
+            class_b=tr_b.object_class,
+            evasive=evasive,
+            abrupt_decel=abrupt_decel,
+            wrong_way=wrong_way,
+            avg_conf=avg_conf,
+            use_calibrated=cal_ready_pair,
+        )
 
-                measurement_mode = "calibrated" if cal_ready_pair else "uncalibrated_pixel"
-                method = (
-                    "calibrated_homography_ttc_pet"
-                    if cal_ready_pair
-                    else "image_space_ttc_pet"
-                )
-                assumptions = [
-                    "Ground-contact approximated by bounding-box bottom-center point.",
-                    (
-                        "World coordinates projected via validated planar road-surface homography."
-                        if cal_ready_pair
-                        else "Camera uncalibrated: TTC/PET use pixel-plane velocities and image-space thresholds."
-                    ),
-                    "Requires human verification before treating any severe interaction as a confirmed accident.",
-                ]
-                if pet is not None:
-                    assumptions.append(
-                        f"PET computed from non-simultaneous occupancy inside a {settings.encroachment_radius_m if cal_ready_pair else encroachment_px}{'m' if cal_ready_pair else 'px'} conflict zone."
-                    )
+        # Harmonize provisional risk score with multi-stage evidence score
+        if verdict.verification_status == "ACCIDENT CANDIDATE":
+            risk_score = max(base_risk_score, round(78.0 + 20.0 * verdict.evidence_score, 1))
+        elif verdict.verification_status == "POSSIBLE COLLISION":
+            risk_score = max(base_risk_score, round(68.0 + 20.0 * verdict.evidence_score, 1))
+        elif verdict.verification_status == "NEAR MISS":
+            risk_score = min(84.0, max(52.0, base_risk_score))
+        elif verdict.verification_status == "UNCERTAIN EVENT":
+            risk_score = min(64.0, max(32.0, round(base_risk_score * 0.78, 1)))
+        else:  # CLOSE INTERACTION
+            risk_score = min(48.0, max(20.0, round(base_risk_score * 0.65, 1)))
+        risk_score = round(max(0.0, min(100.0, risk_score)), 1)
 
-                sep_label = (
-                    f"{sep_m:.2f} m (~{int(round(sep_px))} px)"
-                    if sep_m is not None
-                    else f"{int(round(sep_px))} px (image space)"
-                )
-                explanation = (
-                    f"Tracked {tr_a.object_class} ({tr_a.track_id}) and {tr_b.object_class} ({tr_b.track_id}) "
-                    f"converged at {round(conv_deg)}° with {sep_label} clearance, "
-                    f"TTC {effective_ttc:.2f}s"
-                    + (f", PET {pet:.2f}s" if pet is not None else "")
-                    + f" [{measurement_mode}]."
-                )
+        mid_x_px = round((pa.smooth_gx_px + pb.smooth_gx_px) / 2.0, 1)
+        mid_y_px = round((pa.smooth_gy_px + pb.smooth_gy_px) / 2.0, 1)
+        mid_x_norm = round(mid_x_px / max(1.0, float(frame_width)), 4)
+        mid_y_norm = round(mid_y_px / max(1.0, float(frame_height)), 4)
+        mid_world: Optional[Tuple[float, float]] = None
+        if cal_ready_pair:
+            mid_world = (
+                round((pa.world_x_m + pb.world_x_m) / 2.0, 2),  # type: ignore[operator]
+                round((pa.world_y_m + pb.world_y_m) / 2.0, 2),  # type: ignore[operator]
+            )
 
-                pair_best[pair_key] = CvConflictRecordSchema(
-                    id=f"cnf_{pair_key[0]}_{pair_key[1]}_{frame_num}",
-                    track_a=tr_a.track_id,
-                    track_b=tr_b.track_id,
-                    types=[tr_a.object_class, tr_b.object_class],
-                    conflict_type=conflict_type,
-                    timestamp=round(pa.timestamp_sec, 3),
-                    frame_number=frame_num,
-                    ttc=effective_ttc,
-                    pet=pet,
-                    severity=severity,  # type: ignore[arg-type]
-                    risk_score=risk_score,
-                    confidence=avg_conf,
-                    location_xy=(mid_x_px, mid_y_px),
-                    location_xy_norm=(mid_x_norm, mid_y_norm),
-                    location_world_m=mid_world,
-                    method=method,
+        measurement_mode = "calibrated" if cal_ready_pair else "uncalibrated_pixel"
+        method = (
+            "multi_stage_calibrated_homography_flow"
+            if cal_ready_pair
+            else "multi_stage_image_space_flow"
+        )
+        assumptions = [
+            "Ground-contact approximated by bounding-box bottom-center point.",
+            (
+                "World coordinates projected via validated planar road-surface homography."
+                if cal_ready_pair
+                else "Camera uncalibrated: TTC/PET use pixel-plane velocities and box-scale clearance."
+            ),
+            *verdict.assumptions,
+            "Requires human verification before treating any severe interaction as a confirmed accident.",
+        ]
+        if pet is not None:
+            assumptions.append(
+                f"PET computed from non-simultaneous occupancy inside a {settings.encroachment_radius_m if cal_ready_pair else encroachment_px}{'m' if cal_ready_pair else 'px'} conflict zone."
+            )
+
+        sep_label = (
+            f"{sep_m:.2f} m (~{int(round(sep_px))} px)"
+            if sep_m is not None
+            else f"{int(round(sep_px))} px (image space)"
+        )
+        ttc_text = f"TTC {effective_ttc:.2f}s" if effective_ttc is not None else f"IoU {verdict.geometry.max_bbox_iou:.2f}"
+        reason_summary = "; ".join((verdict.fusion_reasons or verdict.geometry.reasons)[:2])
+        explanation = (
+            f"[{verdict.verification_status} · {verdict.event_subtype}] "
+            f"{tr_a.object_class} ({tr_a.track_id}) & {tr_b.object_class} ({tr_b.track_id}) "
+            f"({verdict.geometry.geometry_pattern}, angle {round(conv_deg)}°, sep {sep_label}, {ttc_text}"
+            + (f", PET {pet:.2f}s" if pet is not None else "")
+            + f"): {reason_summary}"
+        )
+
+        conflicts.append(
+            CvConflictRecordSchema(
+                id=f"cnf_{pair_key[0]}_{pair_key[1]}_{frame_num}",
+                track_a=tr_a.track_id,
+                track_b=tr_b.track_id,
+                types=[tr_a.object_class, tr_b.object_class],
+                conflict_type=verdict.conflict_type,
+                timestamp=round(pa.timestamp_sec, 3),
+                frame_number=frame_num,
+                ttc=effective_ttc,
+                pet=pet,
+                severity=verdict.severity,  # type: ignore[arg-type]
+                risk_score=risk_score,
+                confidence=avg_conf,
+                location_xy=(mid_x_px, mid_y_px),
+                location_xy_norm=(mid_x_norm, mid_y_norm),
+                location_world_m=mid_world,
+                method=method,
+                measurement_mode=measurement_mode,  # type: ignore[arg-type]
+                movement_direction=f"{tr_a.direction_label} vs {tr_b.direction_label}",
+                interaction_tier=verdict.interaction_tier,
+                verification_status=verdict.verification_status,
+                event_subtype=verdict.event_subtype,
+                evidence_score=verdict.evidence_score,
+                duration_sec=round(max(0.4, min(4.0, (tr_a.points[-1].timestamp_sec - pa.timestamp_sec))), 2),
+                evidence=CvConflictEvidenceSchema(
+                    ttc_s=effective_ttc,
+                    pet_s=pet,
+                    min_separation_px=safe_float(sep_px, None, 1),
+                    min_separation_m=safe_float(sep_m, None, 2),
+                    relative_speed_px_per_s=safe_float(verdict.geometry.relative_speed_px_s, None, 1),
+                    relative_speed_m_per_s=safe_float(verdict.geometry.relative_speed_m_s, None, 2),
+                    closing_rate_px_per_s=safe_float(verdict.geometry.closing_speed_px_s, None, 1),
+                    closing_rate_m_per_s=safe_float(verdict.geometry.closing_speed_m_s, None, 2),
+                    convergence_deg=safe_float(conv_deg, None, 1),
+                    evasive_maneuver_detected=evasive,
+                    abrupt_deceleration_detected=abrupt_decel,
+                    wrong_direction_detected=wrong_way,
                     measurement_mode=measurement_mode,  # type: ignore[arg-type]
-                    movement_direction=f"{tr_a.direction_label} vs {tr_b.direction_label}",
-                    interaction_tier=interaction_tier,
-                    duration_sec=round(max(0.4, min(4.0, (tr_a.points[-1].timestamp_sec - pa.timestamp_sec))), 2),
+                    evidence_quality=verdict.evidence_quality,  # type: ignore[arg-type]
+                    explanation=explanation,
+                    assumptions=list(dict.fromkeys(assumptions)),
+                    max_bbox_iou=verdict.geometry.max_bbox_iou,
+                    geometry_pattern=verdict.geometry.geometry_pattern,
+                    post_behavior=verdict.temporal.post_behavior,
+                    speed_drop_ratio_a=verdict.temporal.speed_drop_ratio_a,
+                    speed_drop_ratio_b=verdict.temporal.speed_drop_ratio_b,
+                    heading_deflection_deg=round(
+                        max(verdict.temporal.heading_deflection_a_deg, verdict.temporal.heading_deflection_b_deg),
+                        1,
+                    ),
+                    roi_motion_impulse=verdict.temporal.roi_impulse_ratio,
+                    track_stability_score=verdict.stability.stability_score,
+                    occlusion_suspected=verdict.stability.occlusion_suspected,
+                    id_switch_suspected=verdict.stability.id_switch_suspected,
+                    fusion_reasons=verdict.fusion_reasons,
+                    suppression_reasons=verdict.suppression_reasons,
+                ),
+            )
+        )
+
+    # Single-vehicle crash / rollover / isolated roadway spin-out checks
+    single_incidents: List[Dict[str, object]] = []
+    if enable_single_vehicle_checks:
+        single_incidents = detect_single_vehicle_incidents(
+            enriched_tracks=enriched_tracks,
+            profiles=track_profiles,
+            frame_width=frame_width,
+            frame_height=frame_height,
+            samples_by_frame=camera_samples_by_frame,
+            camera_summary=camera_summary,
+            frame_scale=frame_scale,
+        )
+        for inc in single_incidents:
+            tid = str(inc["track_id"])
+            st = str(inc["verification_status"])
+            sub = str(inc["event_subtype"])
+            status_counts[st] = status_counts.get(st, 0) + 1
+            loc_xy = inc["location_xy"]
+            loc_norm = inc["location_xy_norm"]
+            conflicts.append(
+                CvConflictRecordSchema(
+                    id=f"cnf_single_{tid}_{inc['frame_number']}",
+                    track_a=tid,
+                    track_b=tid,
+                    types=[str(inc["object_class"])],
+                    conflict_type=(
+                        "Single-vehicle rollover suspected"
+                        if sub == "rollover_suspected"
+                        else "Single-vehicle loss of control"
+                    ),
+                    timestamp=float(inc["timestamp"]),  # type: ignore[arg-type]
+                    frame_number=int(inc["frame_number"]),  # type: ignore[arg-type]
+                    ttc=None,
+                    pet=None,
+                    severity="high" if st == "POSSIBLE COLLISION" else "moderate",
+                    risk_score=74.0 if st == "POSSIBLE COLLISION" else 56.0,
+                    confidence=float(inc["confidence"]),  # type: ignore[arg-type]
+                    location_xy=loc_xy,  # type: ignore[arg-type]
+                    location_xy_norm=loc_norm,  # type: ignore[arg-type]
+                    location_world_m=None,
+                    method="single_vehicle_kinematic_disruption",
+                    measurement_mode="uncalibrated_pixel",
+                    movement_direction="Isolated vehicle loss-of-control / abrupt halt",
+                    interaction_tier="Possible collision" if st == "POSSIBLE COLLISION" else "Uncertain event",
+                    verification_status=st,
+                    event_subtype=sub,
+                    evidence_score=0.64 if st == "POSSIBLE COLLISION" else 0.45,
+                    duration_sec=1.5,
                     evidence=CvConflictEvidenceSchema(
-                        ttc_s=effective_ttc,
-                        pet_s=pet,
-                        min_separation_px=safe_float(sep_px, None, 1),
-                        min_separation_m=safe_float(sep_m, None, 2),
-                        relative_speed_px_per_s=safe_float(rel_speed_px, None, 1),
-                        relative_speed_m_per_s=safe_float(rel_speed_m, None, 2),
-                        closing_rate_px_per_s=safe_float(closing_px, None, 1),
-                        closing_rate_m_per_s=safe_float(closing_m, None, 2),
-                        convergence_deg=safe_float(conv_deg, None, 1),
-                        evasive_maneuver_detected=evasive,
-                        abrupt_deceleration_detected=abrupt_decel,
-                        wrong_direction_detected=wrong_way,
-                        measurement_mode=measurement_mode,  # type: ignore[arg-type]
-                        evidence_quality=evidence_quality,  # type: ignore[arg-type]
-                        explanation=explanation,
-                        assumptions=assumptions,
+                        abrupt_deceleration_detected=True,
+                        evasive_maneuver_detected=float(inc["heading_deflection_deg"]) >= 28.0,  # type: ignore[arg-type]
+                        measurement_mode="uncalibrated_pixel",
+                        evidence_quality="moderate" if st == "POSSIBLE COLLISION" else "low",
+                        explanation=str(inc["explanation"]),
+                        assumptions=[
+                            "Isolated single-vehicle kinematic anomaly checked against concurrent traffic slowdowns (traffic signal/queue guard).",
+                            "Requires human review to distinguish sharp crash stoppage from sudden emergency braking.",
+                        ],
+                        speed_drop_ratio_a=float(inc["speed_drop_ratio"]),  # type: ignore[arg-type]
+                        heading_deflection_deg=float(inc["heading_deflection_deg"]),  # type: ignore[arg-type]
+                        roi_motion_impulse=inc["roi_impulse_ratio"],  # type: ignore[arg-type]
+                        fusion_reasons=[str(inc["explanation"])],
                     ),
                 )
+            )
 
-    conflicts = sorted(pair_best.values(), key=lambda c: c.timestamp)
+    conflicts = sorted(conflicts, key=lambda c: c.timestamp)
     thresholds = {
         "proximity_px": proximity_px,
         "proximity_m": settings.proximity_m,
@@ -620,6 +763,13 @@ def analyze_conflicts(
         "encroachment_radius_px": encroachment_px,
         "encroachment_radius_m": settings.encroachment_radius_m,
         "min_convergence_deg": settings.min_convergence_deg,
+        "verification_summary": {
+            "status_counts": status_counts,
+            "suppressed_normal_interactions": sum(suppressed_counts.values()),
+            "suppressed_by_geometry": suppressed_counts,
+            "single_vehicle_incidents": len(single_incidents),
+            "stage_e_temporal_classifier": "Heuristic multi-frame kinematic + ROI optical-flow sequence verifier (no CUDA 3D-CNN trained weights on CPU host).",
+        },
         "severity": {
             "critical": "Risk >= 75 or TTC <= 1.0s involving vulnerable road user",
             "high": "Risk 52-74 or TTC <= 1.8s",

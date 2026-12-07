@@ -572,6 +572,9 @@ export function VideoAnalysisPage() {
       trafficIntervals: selectedVideo.trafficIntervals,
       coverage: selectedVideo.coverage,
       geminiAnalysis: selectedVideo.geminiAnalysis,
+      roadDamage: selectedVideo.roadDamage,
+      trafficIntelligence: selectedVideo.trafficIntelligence,
+      experimentalRisk: selectedVideo.experimentalRisk,
     });
   }, [selectedVideo, cameras, relatedJob, relatedEvents]);
 
@@ -1685,6 +1688,23 @@ export function VideoAnalysisPage() {
                 </div>
               </div>
               <RiskIndicator category={activeEvent.riskCategory} score={activeEvent.riskScore} />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeEvent.verificationStatus && (
+                  <span className="px-2 py-0.5 rounded bg-[#EDF4EC] border border-[#DCE5DC] text-[11px] font-mono font-semibold text-[#344B45]">
+                    State: {activeEvent.verificationStatus}
+                  </span>
+                )}
+                {activeEvent.eventSubtype && (
+                  <span className="px-2 py-0.5 rounded bg-[#F5F8F2] border border-[#DCE5DC] text-[11px] font-mono text-[#52645C]">
+                    Subtype: {activeEvent.eventSubtype}
+                  </span>
+                )}
+                {activeEvent.postBehavior && (
+                  <span className="px-2 py-0.5 rounded bg-[#F5F8F2] border border-[#DCE5DC] text-[11px] font-mono text-[#52645C]">
+                    Post: {activeEvent.postBehavior}
+                  </span>
+                )}
+              </div>
               <div className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC] space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[#52645C]">
                   Why Classified as Risky

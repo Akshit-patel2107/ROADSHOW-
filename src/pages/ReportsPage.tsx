@@ -9,7 +9,7 @@ import { generateSmartSafetyRecommendations } from '../engine/actionEngine';
 import { runDigitalTwinScenario } from '../engine/digitalTwinSimulator';
 import { canPerformAction } from '../engine/validation';
 import { roadshadowFetch } from '../lib/apiClient';
-import type { SafetyReport } from '../types/roadshadow';
+import type { OperationalMetricsSummary, OperationalReportRecord, SafetyReport } from '../types/roadshadow';
 
 const REPORT_TYPES: SafetyReport['reportType'][] = [
   'Location Safety Audit',
@@ -881,6 +881,143 @@ export function ReportsPage() {
           )}
         </div>
       </div>
+
+      {/* Phase 6.8 Authority Operational Performance & Maintenance Accountability */}
+      <AuthorityOperationalReportsSection
+        dateRangeStart={dateRangeStart}
+        dateRangeEnd={dateRangeEnd}
+        isDemoMode={isDemoMode}
+        canCreate={canCreate}
+        onToast={pushToast}
+      />
+    </div>
+  );
+}
+
+function AuthorityOperationalReportsSection({
+  dateRangeStart,
+  dateRangeEnd,
+  isDemoMode,
+  canCreate,
+  onToast,
+}: {
+  dateRangeStart: string;
+  dateRangeEnd: string;
+  isDemoMode: boolean;
+  canCreate: boolean;
+  onToast: (t: { type: 'success' | 'error' | 'info' | 'warning'; title: string; description?: string }) => void;
+}) {
+  const [metrics, setMetrics] = useState<OperationalMetricsSummary | null>(null);
+  const [opReports, setOpReports] = useState<OperationalReportRecord[]>([]);
+  const [opTitle, setOpTitle] = useState('');
+
+  const loadOpReports = async () => {
+    if (isDemoMode) return;
+    const q = new URLSearchParams();
+    if (dateRangeStart) q.set('dateFrom', dateRangeStart);
+    if (dateRangeEnd) q.set('dateTo', dateRangeEnd);
+    const resp = await roadshadowFetch(`/api/phase6/reports?${q.toString()}`);
+    if (resp.ok) {
+      const d = await resp.json();
+      setMetrics(d.metrics || null);
+      setOpReports(Array.isArray(d.reports) ? d.reports : []);
+    }
+  };
+
+  useEffect(() => {
+    void loadOpReports();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemoMode, dateRangeStart, dateRangeEnd]);
+
+  const handleGenerateOpReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const resp = await roadshadowFetch('/api/phase6/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reportType: 'Authority Operational Audit',
+        title: opTitle || `Authority Operational Review (${dateRangeStart} to ${dateRangeEnd})`,
+        filters: { dateFrom: dateRangeStart, dateTo: dateRangeEnd },
+      }),
+    });
+    const d = await resp.json();
+    if (!resp.ok) {
+      onToast({ type: 'error', title: 'Operational Report Failed', description: d.error || 'Error' });
+      return;
+    }
+    onToast({ type: 'success', title: 'Authority Report Generated', description: `Saved ${d.report.id}` });
+    setOpTitle('');
+    await loadOpReports();
+  };
+
+  return (
+    <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-4">
+      <div>
+        <h2 className="text-base font-bold text-[#344B45]">Authority Operational Performance &amp; Accountability</h2>
+        <p className="text-xs text-[#52645C] mt-0.5">
+          Calculated directly from verified SQLite incident &amp; inspection timestamps (unreviewed/incomplete records excluded and disclosed).
+        </p>
+      </div>
+
+      {metrics && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+            {[
+              { label: 'Avg Review (hrs)', val: metrics.avgReviewHours ?? 'N/A' },
+              { label: 'Avg Assign (hrs)', val: metrics.avgAssignmentHours ?? 'N/A' },
+              { label: 'Avg Complete (hrs)', val: metrics.avgInspectionCompletionHours ?? 'N/A' },
+              { label: 'Open Incidents', val: metrics.openIncidents },
+              { label: 'Resolved Incidents', val: metrics.resolvedIncidents },
+              { label: 'Overdue Tasks', val: metrics.overdueTasks },
+              { label: 'Repeat Defects', val: metrics.repeatedlyObservedDefects },
+            ].map((m) => (
+              <div key={m.label} className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                <p className="text-[10px] text-[#52645C]">{m.label}</p>
+                <p className="font-mono font-bold text-[#344B45] mt-0.5">{m.val}</p>
+              </div>
+            ))}
+          </div>
+          {metrics.exclusionsDisclosed.length > 0 && (
+            <div className="text-[11px] text-[#52645C] bg-[#EDF4EC] rounded-lg px-3 py-2 border border-[#DCE5DC]">
+              {metrics.exclusionsDisclosed.join(' · ')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {canCreate && (
+        <form onSubmit={handleGenerateOpReport} className="flex flex-wrap gap-2 text-xs">
+          <input
+            type="text"
+            value={opTitle}
+            onChange={(e) => setOpTitle(e.target.value)}
+            placeholder="Operational report title..."
+            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-[#DCE5DC] bg-[#F5F8F2]"
+          />
+          <button type="submit" className="px-4 py-1.5 rounded-full bg-[#344B45] text-white font-medium">
+            Snapshot Operational Report
+          </button>
+        </form>
+      )}
+
+      {opReports.length > 0 && (
+        <div className="space-y-2 text-xs">
+          {opReports.map((r) => (
+            <div key={r.id} className="p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC] space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[#344B45]">
+                  {r.title} <span className="font-mono font-normal text-[#52645C]">({r.id})</span>
+                </span>
+                <span className="text-[11px] font-mono text-[#52645C]">
+                  {new Date(r.createdAt).toLocaleString()} · {r.generatedByName}
+                </span>
+              </div>
+              <p className="text-[#52645C]">{r.summaryText}</p>
+              <p className="text-[10px] text-[#52645C] italic">{r.limitationsText}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

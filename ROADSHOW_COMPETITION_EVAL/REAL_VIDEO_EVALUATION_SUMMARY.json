@@ -1,0 +1,45 @@
+{
+  "tracker_used": "bytetrack",
+  "total_clips": 25,
+  "acceptance_suite_passed": 13,
+  "acceptance_suite_total": 13,
+  "overall_collision_metrics": {
+    "n_clips": 25,
+    "tp": 3,
+    "fp": 3,
+    "tn": 15,
+    "fn": 4,
+    "precision": 0.5,
+    "recall": 0.429,
+    "f1": 0.462,
+    "false_positive_rate": 0.167
+  },
+  "fixed_cctv_metrics": {
+    "n_clips": 19,
+    "tp": 3,
+    "fp": 0,
+    "tn": 12,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.429,
+    "f1": 0.6,
+    "false_positive_rate": 0.0
+  },
+  "moving_dashcam_metrics": {
+    "n_clips": 6,
+    "tp": 0,
+    "fp": 3,
+    "tn": 3,
+    "fn": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "false_positive_rate": 0.5
+  },
+  "prior_total_conflicts_sum": 89,
+  "new_total_events_sum": 78,
+  "total_suppressed_normal_passes": 14,
+  "dashcam_prior_conflicts_sum": 47,
+  "dashcam_new_events_sum": 35,
+  "mean_fps": 9.66
+}

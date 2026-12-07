@@ -12,12 +12,14 @@ import cv2
 import numpy as np
 
 from calibration import build_calibrator
-from config import settings
+from config import COCO_TO_ROADSHADOW, settings
 from conflict_analyzer import (
     analyze_conflicts,
     build_traffic_intervals,
     detect_unusual_activities,
 )
+from motion_analyzer import CameraMotionAnalyzer
+from road_damage_analyzer import analyze_video_road_damage
 from schemas import (
     AnalysisConfigRequest,
     CvAnalysisResultSchema,
@@ -26,7 +28,8 @@ from schemas import (
     CvDetectionsSummarySchema,
     CvVideoMetadataSchema,
 )
-from tracker import ByteTrackSession, TrackedObservation
+from tracker import ByteTrackSession, TrackedObservation, resolve_tracker_config
+from traffic_intelligence import TrafficConfigInput, analyze_traffic_intelligence
 from trajectory import build_enriched_trajectories, serialize_tracks_and_detections
 from utils import transcode_to_h264_mp4
 
@@ -185,14 +188,16 @@ def process_video_pipeline(
             raise ValueError("Video stream reports invalid frame dimensions.")
 
         calibrator = build_calibrator(config.calibration, orig_w, orig_h)
+        resolved_tracker_cfg = resolve_tracker_config(getattr(config, "tracker_type", None))
         session = ByteTrackSession(
             model_path=settings.model_path,
             conf_threshold=config.conf_threshold,
             iou_threshold=config.iou_threshold,
-            tracker_config=settings.tracker_config,
+            tracker_config=resolved_tracker_cfg,
             min_track_length=config.min_track_length,
             device_preference=config.device,
         )
+        motion_analyzer = CameraMotionAnalyzer(target_width=orig_w, target_height=orig_h)
 
         target_w = config.target_width or settings.default_max_width
         stride = max(1, int(config.sample_stride))
@@ -207,6 +212,12 @@ def process_video_pipeline(
         while True:
             if cancel_check and cancel_check():
                 raise RuntimeError("Job cancelled by user.")
+
+            if frame_idx % stride != 0:
+                if not cap.grab():
+                    break
+                frame_idx += 1
+                continue
 
             ret, frame = cap.read()
             if not ret or frame is None:
@@ -229,6 +240,12 @@ def process_video_pipeline(
                     proc_frame = cv2.resize(frame, (target_w, proc_h), interpolation=cv2.INTER_AREA)
 
                 obs_list = session.process_frame(proc_frame, frame_idx, ts_sec, orig_w, orig_h)
+                motion_analyzer.update(
+                    proc_frame,
+                    frame_idx,
+                    ts_sec,
+                    [(o.x_norm, o.y_norm, o.w_norm, o.h_norm) for o in obs_list],
+                )
                 if len(temp_frames_obs) < 4500:
                     temp_frames_obs.append((frame_idx, ts_sec, obs_list))
                 processed_frames += 1
@@ -253,7 +270,10 @@ def process_video_pipeline(
         duration_sec = round(max(last_timestamp, actual_total_frames / fps), 3)
 
         if progress_cb:
-            progress_cb(74, "Building movement trajectories & kinematic smoothing...", processed_frames, actual_total_frames)
+            progress_cb(74, "Building ego-compensated movement trajectories & kinematic smoothing...", processed_frames, actual_total_frames)
+
+        cam_samples_map = motion_analyzer.sample_by_frame()
+        cam_summary = motion_analyzer.summarize()
 
         valid_tracks = session.finalize_tracks()
         valid_track_ids = set(valid_tracks.keys())
@@ -263,19 +283,23 @@ def process_video_pipeline(
             frame_height=orig_h,
             calibrator=calibrator,
             sample_stride=stride,
+            camera_samples_by_frame=cam_samples_map,
         )
 
-        model_label = f"YOLOv8 ({Path(settings.model_path).stem}) + ByteTrack"
+        tracker_name = Path(resolved_tracker_cfg).stem.upper()
+        model_label = f"YOLOv8 ({Path(settings.model_path).stem}) + {tracker_name}"
         cv_tracks, frame_detections, trajectories = serialize_tracks_and_detections(enriched, model_label)
 
         if progress_cb:
-            progress_cb(82, "Computing TTC, PET, convergence & near-miss severity...", processed_frames, actual_total_frames)
+            progress_cb(82, "Running 4-stage collision verification, TTC/PET & motion fusion...", processed_frames, actual_total_frames)
 
         conflicts, thresholds = analyze_conflicts(
             enriched_tracks=enriched,
             frame_width=orig_w,
             frame_height=orig_h,
             calibrator=calibrator,
+            camera_samples_by_frame=cam_samples_map,
+            camera_summary=cam_summary,
         )
         unusual_activities = detect_unusual_activities(
             enriched_tracks=enriched,
@@ -290,6 +314,50 @@ def process_video_pipeline(
             unusual_activities=unusual_activities,
             duration_sec=duration_sec,
         )
+
+        # Phase 3: Advanced Traffic Intelligence & Vehicle Behaviour Analysis
+        traffic_cfg = TrafficConfigInput(
+            counting_lines=list(getattr(config, "counting_lines", []) or []),
+            counting_zones=list(getattr(config, "counting_zones", []) or []),
+            expected_direction_deg=getattr(config, "expected_direction_deg", None),
+            expected_flow_label=getattr(config, "expected_flow_label", None),
+        )
+        traffic_intel = analyze_traffic_intelligence(
+            enriched_tracks=enriched,
+            raw_track_count=len(session.raw_observations),
+            frame_width=orig_w,
+            frame_height=orig_h,
+            duration_sec=duration_sec,
+            is_calibrated=bool(calibrator.is_calibrated),
+            camera_summary=cam_summary,
+            traffic_config=traffic_cfg,
+            near_miss_events=[
+                c for c in conflicts if c.verification_status in ("NEAR MISS", "CLOSE INTERACTION")
+            ],
+        )
+
+        # Phase 2: Dedicated Road Damage & Infrastructure Defect Analysis
+        road_damage_result = None
+        if getattr(config, "enable_road_damage", True):
+            if progress_cb:
+                progress_cb(
+                    86,
+                    "Running RDD2022 road damage & surface quality inspection...",
+                    processed_frames,
+                    actual_total_frames,
+                )
+            veh_boxes_map = {
+                f_idx: [(o.x_norm, o.y_norm, o.w_norm, o.h_norm) for o in obs_l]
+                for f_idx, _t, obs_l in temp_frames_obs
+            }
+            road_damage_result = analyze_video_road_damage(
+                video_path=video_path,
+                conf_threshold=float(getattr(config, "road_damage_conf_threshold", 0.28)),
+                damage_sample_stride=max(stride, int(getattr(config, "damage_sample_stride", 5))),
+                target_width=min(960, int(target_w or 960)),
+                camera_samples_by_frame=cam_samples_map,
+                vehicle_boxes_by_frame=veh_boxes_map,
+            )
         chunks_processed = max(1, int(math.ceil(duration_sec / 300.0)))
         coverage = CvCoverageSchema(
             total_duration_sec=duration_sec,
@@ -380,12 +448,21 @@ def process_video_pipeline(
 
         elapsed_ms = int(round((time.perf_counter() - t_start) * 1000))
         annotated_ready = final_annotated_path.exists() and final_annotated_path.stat().st_size > 1024
-        snap_ts = sorted({round(c.timestamp, 2) for c in conflicts[:10]} | {round(u.timestamp, 2) for u in unusual_activities[:8]})
+        defect_snaps = (
+            {round(float(d.get("best_timestamp_sec", 0.0)), 2) for d in (road_damage_result or {}).get("defects", [])[:12]}
+            if road_damage_result
+            else set()
+        )
+        snap_ts = sorted(
+            {round(c.timestamp, 2) for c in conflicts[:10]}
+            | {round(u.timestamp, 2) for u in unusual_activities[:8]}
+            | defect_snaps
+        )
 
         return CvAnalysisResultSchema(
             job_id=job_id,
             model_version=model_label,
-            tracker=settings.tracker_config,
+            tracker=resolved_tracker_cfg,
             video_metadata=CvVideoMetadataSchema(
                 fps=round(fps, 2),
                 width=orig_w,
@@ -415,6 +492,29 @@ def process_video_pipeline(
             warnings=warnings,
             annotated_video_ready=annotated_ready,
             snapshot_timestamps_sec=snap_ts,
+            camera_motion={
+                "regime": cam_summary.regime,
+                "is_moving_camera": cam_summary.is_moving_camera,
+                "median_bg_flow_px_per_frame": cam_summary.median_bg_flow_px_per_frame,
+                "p90_bg_flow_px_per_frame": cam_summary.p90_bg_flow_px_per_frame,
+                "shake_spike_frames": cam_summary.shake_spike_frames,
+                "notes": cam_summary.notes,
+            },
+            model_coverage={
+                "detector_weights": Path(settings.model_path).name,
+                "supported_road_classes": sorted(set(COCO_TO_ROADSHADOW.values())),
+                "class_mapping_source": "COCO pretrained 80-class vocabulary filtered to 6 road-user classes",
+                "unsupported_without_custom_weights": [
+                    "auto_rickshaw",
+                    "e_rickshaw",
+                    "pothole_or_road_surface_damage",
+                    "fallen_debris_or_waterlogging",
+                ],
+                "honesty_note": "COCO YOLOv8n detects person, bicycle, car, motorcycle, bus, and truck. Three-wheelers, road surface damage, and debris are NOT assumed detectable unless custom fine-tuned weights are configured.",
+            },
+            verification_summary=thresholds.get("verification_summary") if isinstance(thresholds, dict) else None,
+            road_damage=road_damage_result,
+            traffic_intelligence=traffic_intel,
         )
     finally:
         if raw_writer is not None:

@@ -83,6 +83,14 @@ export interface ProcessingTimings {
 
 export type EngineMode = 'GEMINI_AI' | 'CV_SERVICE' | 'DEVELOPMENT_FALLBACK' | 'DEMONSTRATION';
 
+export type VerificationStatusLabel =
+  | 'NORMAL TRAFFIC'
+  | 'CLOSE INTERACTION'
+  | 'NEAR MISS'
+  | 'POSSIBLE COLLISION'
+  | 'ACCIDENT CANDIDATE'
+  | 'UNCERTAIN EVENT';
+
 export type MeasurementQuality =
   | 'calibrated'
   | 'uncalibrated_pixel'
@@ -105,6 +113,9 @@ export interface UserProfile {
   email: string;
   photoURL?: string;
   role: UserRole;
+  orgId?: string;
+  orgRole?: OrgRole;
+  orgName?: string;
   notifyCriticalEvents: boolean;
   notifyJobCompletion: boolean;
   notifyWeeklySummary: boolean;
@@ -237,6 +248,18 @@ export interface CvConflictEvidence {
   evidence_quality?: 'high' | 'moderate' | 'low';
   explanation?: string;
   assumptions?: string[];
+  max_bbox_iou?: number | null;
+  geometry_pattern?: string | null;
+  post_behavior?: string | null;
+  speed_drop_ratio_a?: number | null;
+  speed_drop_ratio_b?: number | null;
+  heading_deflection_deg?: number | null;
+  roi_motion_impulse?: number | null;
+  track_stability_score?: number | null;
+  occlusion_suspected?: boolean;
+  id_switch_suspected?: boolean;
+  fusion_reasons?: string[];
+  suppression_reasons?: string[];
 }
 
 export interface CvConflictRecord {
@@ -259,6 +282,9 @@ export interface CvConflictRecord {
   measurement_mode?: 'calibrated' | 'uncalibrated_pixel';
   movement_direction?: string;
   interaction_tier?: string;
+  verification_status?: VerificationStatusLabel | string;
+  event_subtype?: string;
+  evidence_score?: number;
   duration_sec?: number;
   evidence?: CvConflictEvidence;
 }
@@ -341,6 +367,9 @@ export interface RoadshadowAiVideoSummary {
     petSec: number | null;
     minSeparationText: string;
     verificationStatus: string;
+    verificationStateLabel?: VerificationStatusLabel;
+    eventSubtype?: string;
+    fusionReasons?: string[];
   }>;
   chronologicalTimeline: Array<{
     id: string;
@@ -383,6 +412,236 @@ export interface RoadshadowAiVideoSummary {
     isAutomatedRecommendation: true;
     requiresEngineeringReview: true;
   }>;
+  roadDamageAnalysis?: {
+    inspectionStatus: string;
+    uniqueDefects: number;
+    countsByCategory: Record<string, number>;
+    countsBySeverity: Record<string, number>;
+    limitationsNote: string;
+    topDefects: Array<{
+      defectId: string;
+      category: string;
+      severity: string;
+      confidence: number;
+      timestampSec: number;
+      observationCount: number;
+    }>;
+  };
+  trafficOverviewExtended?: {
+    overallDensityLevel: string;
+    peakConcurrentVehicles: number;
+    congestionEventsCount: number;
+    wrongWayStatus: string;
+    wrongWayCount: number;
+    suddenBrakingCount: number;
+    measurementDisclaimer: string;
+  };
+  riskInsights?: {
+    isExperimentalModel: true;
+    riskCategory: ExperimentalRiskCategory;
+    riskScore: number | null;
+    dataCompletenessPct: number;
+    suggestedNextAction: string;
+    contributingFactors: Array<{ factor: string; source: string; detail: string; points: number }>;
+  };
+  consistencyAudit?: {
+    passed: boolean;
+    warnings: string[];
+    checkedAt: string;
+  };
+}
+
+export type RoadDefectCategory =
+  | 'longitudinal_crack'
+  | 'transverse_crack'
+  | 'alligator_crack'
+  | 'pothole';
+
+export type RoadDefectSeverity = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
+
+export interface RoadDefectRecord {
+  id: string;
+  defectId: string;
+  videoId: string;
+  projectId: string;
+  locationId: string;
+  ownerId: string;
+  category: RoadDefectCategory | string;
+  rddCode: string;
+  displayLabel: string;
+  firstTimestampSec: number;
+  lastTimestampSec: number;
+  bestTimestampSec: number;
+  bestFrameNumber: number;
+  observationCount: number;
+  peakConfidence: number;
+  meanConfidence: number;
+  bbox: { x: number; y: number; w: number; h: number };
+  areaRatio: number;
+  inDrivingPath: boolean;
+  severity: RoadDefectSeverity;
+  severityReason: string;
+  verificationStatus: string;
+  qualityFlags: string[];
+  evidenceFrameNumbers: number[];
+  evidenceScreenshotUrl?: string;
+  requiresHumanInspection: boolean;
+  analystNotes?: string;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoRoadDamageSummary {
+  status: string;
+  modelName: string;
+  modelBenchmark?: string;
+  supportedCategories: string[];
+  unsupportedCategories: string[];
+  inspectionStatus: string;
+  sampledFrames: number;
+  suitableFrames: number;
+  degradedFrames: number;
+  insufficientFrames: number;
+  skippedCorruptFrames: number;
+  rawDefectObservations: number;
+  uniqueDefects: number;
+  duplicatesGrouped: number;
+  qualityFlags: string[];
+  countsByCategory: Record<string, number>;
+  countsBySeverity: Record<string, number>;
+  limitationsNote: string;
+  defects: RoadDefectRecord[];
+}
+
+export interface TrafficIntelligenceRecord {
+  videoId: string;
+  projectId?: string;
+  locationId?: string;
+  totalUniqueVehicles: number;
+  totalUniquePedestrians: number;
+  countsByClass: Record<string, number>;
+  countsByDirection: Record<string, number>;
+  identityCompleteness: {
+    complete: boolean;
+    discardedShortTracklets: number;
+    fragmentationRatio: number;
+    note: string;
+  };
+  countingLines: Array<{
+    line_id: string;
+    label: string;
+    unique_crossings: number;
+    by_direction: Record<string, number>;
+    by_class: Record<string, number>;
+  }>;
+  virtualZones: Array<{
+    zone_id: string;
+    label: string;
+    unique_entered: number;
+    unique_exited: number;
+  }>;
+  overallDensityLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'VERY HIGH';
+  peakConcurrentVehicles: number;
+  peakOccupancyRatio: number;
+  densityTimeline: Array<{
+    start_sec: number;
+    end_sec: number;
+    active_vehicles: number;
+    active_pedestrians: number;
+    occupancy_ratio: number;
+    density_level: string;
+  }>;
+  congestionEvents: Array<{
+    id: string;
+    status: string;
+    start_timestamp_sec: number;
+    end_timestamp_sec: number;
+    duration_sec: number;
+    estimated_queue_size: number;
+    confidence: number;
+    reason: string;
+  }>;
+  wrongWayStatus: 'ACTIVE' | 'REQUIRES_DIRECTION_CONFIG';
+  wrongWayNote: string;
+  wrongWayEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    expected_direction: string;
+    observed_direction: string;
+    opposition_deg: number;
+    timestamp_sec: number;
+    confidence: number;
+    explanation: string;
+  }>;
+  suddenBrakingEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    timestamp_sec: number;
+    frame_number: number;
+    label: string;
+    drop_pct: number;
+    confidence: number;
+    note: string;
+  }>;
+  abruptManeuverEvents: Array<{
+    id: string;
+    track_id: string;
+    object_class: string;
+    timestamp_sec: number;
+    frame_number: number;
+    label: string;
+    confidence: number;
+  }>;
+  nearMissCount: number;
+  measurementDisclaimer: string;
+}
+
+export type ExperimentalRiskCategory =
+  | 'LOW'
+  | 'MODERATE'
+  | 'HIGH'
+  | 'VERY HIGH'
+  | 'INSUFFICIENT DATA';
+
+export interface RoadRiskAssessmentRecord {
+  id: string;
+  scopeType: 'video' | 'location' | 'project';
+  scopeId: string;
+  scopeName: string;
+  projectId: string;
+  locationId?: string;
+  videoId?: string;
+  isExperimentalModel: true;
+  experimentalLabel: string;
+  riskCategory: ExperimentalRiskCategory;
+  riskScore: number | null;
+  dataCompletenessPct: number;
+  evidenceQuality: 'HIGH' | 'MODERATE' | 'LOW' | 'INSUFFICIENT';
+  latitude: number | null;
+  longitude: number | null;
+  locationStatusLabel: string;
+  locationAvailable: boolean;
+  contributingFactors: Array<{
+    factor: string;
+    source: string;
+    points: number;
+    detail: string;
+    verifiedStatus: string;
+  }>;
+  supportingEventIds: string[];
+  supportingDefectIds: string[];
+  timeRangeAnalyzed: string;
+  confidenceLimitations: string[];
+  inspectionPriorityRank:
+    | 'PRIORITY_HIGH'
+    | 'PRIORITY_MEDIUM'
+    | 'PRIORITY_LOW'
+    | 'INSPECTION_NEEDED_POOR_EVIDENCE';
+  suggestedNextAction: string;
+  computedAt: string;
 }
 
 export interface CalibrationPointPair {
@@ -515,6 +774,9 @@ export interface VideoAnalysisRecord {
   trafficIntervals?: TrafficIntervalStat[];
   coverage?: VideoCoverageSummary;
   aiSummary?: RoadshadowAiVideoSummary;
+  roadDamage?: VideoRoadDamageSummary;
+  trafficIntelligence?: TrafficIntelligenceRecord;
+  experimentalRisk?: RoadRiskAssessmentRecord;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
@@ -562,6 +824,9 @@ export interface VideoRecord {
   trafficIntervals?: TrafficIntervalStat[];
   coverage?: VideoCoverageSummary;
   aiSummary?: RoadshadowAiVideoSummary;
+  roadDamage?: VideoRoadDamageSummary;
+  trafficIntelligence?: TrafficIntelligenceRecord;
+  experimentalRisk?: RoadRiskAssessmentRecord;
   thresholds?: CvThresholds;
   createdAt: string;
   updatedAt: string;
@@ -626,13 +891,24 @@ export interface ConflictEvent {
   estimatedPetSec?: number | null;
   evasiveManeuverDetected?: boolean;
   interactionTier?:
+    | 'Accident candidate'
     | 'Possible collision'
     | 'Suspected accident'
     | 'Collision-like interaction'
     | 'Observed collision candidate'
     | 'Near miss'
+    | 'Close interaction'
+    | 'Uncertain event'
+    | 'Normal traffic'
     | 'Elevated trajectory conflict'
     | 'Potential conflict';
+  verificationStatus?: VerificationStatusLabel;
+  eventSubtype?: string;
+  evidenceScore?: number | null;
+  fusionReasons?: string[];
+  maxBboxIoU?: number | null;
+  postBehavior?: string | null;
+  trackStabilityScore?: number | null;
   durationSec?: number;
   estimatedMinSeparationPx: number | null;
   estimatedMinSeparationMeters?: number | null;
@@ -738,6 +1014,13 @@ export interface SafetyReport {
 export interface AppNotification {
   id: string;
   userId: string;
+  orgId?: string;
+  category?: string;
+  priority?: IncidentPriority;
+  dedupKey?: string;
+  relatedType?: string;
+  relatedId?: string;
+  escalated?: boolean;
   title: string;
   message: string;
   severity: 'info' | 'warning' | 'critical' | 'success';
@@ -748,13 +1031,15 @@ export interface AppNotification {
 
 export interface AuditLogEntry {
   id: string;
+  orgId?: string;
   actorId: string;
   actorName: string;
-  actorRole: UserRole;
+  actorRole: UserRole | OrgRole;
   action: string;
   targetType: string;
   targetId: string;
   details: string;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -1005,4 +1290,305 @@ export interface SafetyConsultantAnswer {
   citations: SafetyConsultantCitation[];
   unsupportedNotice?: string;
   generatedBy: 'deterministic_retrieval' | 'gemini_grounded_retrieval';
+}
+
+// =========================================================================
+// Phase 6 — Command Centre, Video Sources, Incidents, Inspections & Orgs
+// =========================================================================
+
+export type OrgRole =
+  | 'SUPER_ADMIN'
+  | 'ORGANISATION_ADMIN'
+  | 'INCIDENT_REVIEWER'
+  | 'FIELD_INSPECTOR'
+  | 'ANALYST'
+  | 'VIEWER';
+
+export type OrganisationType =
+  | 'Municipal authority'
+  | 'Highway operator'
+  | 'Traffic management organisation'
+  | 'Road inspection agency'
+  | 'Private infrastructure operator';
+
+export interface OrganisationRecord {
+  id: string;
+  name: string;
+  orgType: OrganisationType;
+  settings: {
+    escalationHours: number;
+    emailDeliveryConfigured: boolean;
+    smsDeliveryConfigured: boolean;
+    requireResolutionNotes: boolean;
+    notifyCategories: string[];
+    priorityFilter: IncidentPriority | 'ALL';
+    frequency: 'immediate' | 'hourly_digest' | 'daily_digest';
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrgMembershipRecord {
+  id: string;
+  orgId: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  orgRole: OrgRole;
+  department: string;
+  status: 'Active' | 'Suspended';
+  lastLogin?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VideoSourceType =
+  | 'Uploaded video'
+  | 'Uploaded image'
+  | 'Authorised CCTV stream'
+  | 'RTSP stream'
+  | 'Dashcam / mobile survey'
+  | 'Other configured source';
+
+export type VideoSourceConnectionStatus =
+  | 'CONNECTED'
+  | 'CONNECTING'
+  | 'DISCONNECTED'
+  | 'AUTHENTICATION FAILED'
+  | 'STREAM ERROR'
+  | 'PROCESSING'
+  | 'PAUSED'
+  | 'UNAVAILABLE';
+
+export interface VideoSourceRecord {
+  id: string;
+  orgId: string;
+  projectId: string;
+  locationId?: string;
+  cameraId?: string;
+  ownerId: string;
+  sourceName: string;
+  sourceType: VideoSourceType;
+  connectionStatus: VideoSourceConnectionStatus;
+  processingStatus: string;
+  permissionStatus: 'AUTHORISED' | 'PENDING_AUTHORISATION' | 'REVOKED';
+  lastConnectedAt?: string | null;
+  lastProcessedAt?: string | null;
+  lastError?: string | null;
+  config: {
+    protocol?: 'rtsp' | 'rtsps' | 'file' | 'http';
+    streamHost?: string;
+    streamPort?: number;
+    streamPath?: string;
+    hasCredentials?: boolean;
+    inferenceFps?: number;
+    maxResolutionWidth?: number;
+    retryAttempts?: number;
+    backoffSec?: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IncidentPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type IncidentStatus =
+  | 'NEW'
+  | 'UNDER REVIEW'
+  | 'VERIFIED'
+  | 'ACTION REQUIRED'
+  | 'ASSIGNED'
+  | 'IN PROGRESS'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REJECTED'
+  | 'FALSE POSITIVE';
+
+export interface IncidentRecord {
+  id: string;
+  orgId: string;
+  sourceEventId: string;
+  sourceEventTable: 'conflict_events' | 'road_defects' | 'traffic_analytics' | 'risk_assessments';
+  videoId?: string;
+  projectId: string;
+  locationId?: string;
+  ownerId: string;
+  incidentType: string;
+  title: string;
+  description: string;
+  aiConfidence: number | null;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  priority: IncidentPriority;
+  status: IncidentStatus;
+  assignedDepartment?: string;
+  assignedToUid?: string | null;
+  assignedToName?: string | null;
+  timestampSec?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAvailable: boolean;
+  evidenceUrls: string[];
+  trackIds: string[];
+  humanNotes?: string;
+  resolutionNotes?: string;
+  reviewedByUid?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  resolvedByUid?: string | null;
+  resolvedAt?: string | null;
+  createdByUid: string;
+  updatedByUid: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IncidentHistoryRecord {
+  id: string;
+  incidentId: string;
+  orgId: string;
+  actorUid: string;
+  actorName: string;
+  actorRole: string;
+  fromStatus: string | null;
+  toStatus: string;
+  action: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export type InspectionTaskStatus =
+  | 'OPEN'
+  | 'ASSIGNED'
+  | 'ACCEPTED'
+  | 'IN PROGRESS'
+  | 'INSPECTION COMPLETED'
+  | 'REPAIR REQUIRED'
+  | 'REPAIR IN PROGRESS'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type InspectionEvidenceStage = 'ai_detection' | 'field_inspection' | 'repair_completion';
+
+export interface InspectionTaskRecord {
+  id: string;
+  orgId: string;
+  defectIds: string[];
+  riskAssessmentId?: string | null;
+  incidentId?: string | null;
+  videoId?: string | null;
+  locationId?: string | null;
+  ownerId: string;
+  title: string;
+  description: string;
+  priority: IncidentPriority;
+  assignedTeam: string;
+  assignedToUid?: string | null;
+  assignedToName?: string | null;
+  status: InspectionTaskStatus;
+  dueDate?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAvailable: boolean;
+  resolutionNotes?: string | null;
+  repairVerifiedByUid?: string | null;
+  repairVerifiedByName?: string | null;
+  assignedAt?: string | null;
+  completedAt?: string | null;
+  closedAt?: string | null;
+  createdByUid: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InspectionFindingRecord {
+  id: string;
+  taskId: string;
+  orgId: string;
+  inspectorUid: string;
+  inspectorName: string;
+  notes: string;
+  observedCondition: string;
+  repairRequired: boolean;
+  evidencePhotos: Array<{
+    url: string;
+    stage: InspectionEvidenceStage;
+    caption?: string;
+    uploadedAt: string;
+  }>;
+  gpsLat?: number | null;
+  gpsLng?: number | null;
+  gpsSource?: 'browser_gps' | 'manual_entry' | 'location_record' | 'unavailable';
+  createdAt: string;
+}
+
+export interface CommandCentreOverview {
+  totalVideosAnalysed: number;
+  verifiedAccidents: number;
+  accidentCandidatesAwaitingReview: number;
+  nearMissCandidates: number;
+  roadDamageObservations: number;
+  highPriorityRoadDefects: number;
+  trafficCongestionEvents: number;
+  wrongWayCandidates: number;
+  openInspectionTasks: number;
+  resolvedInspectionTasks: number;
+  processingJobsRunning: number;
+  openIncidents: number;
+  overdueInspectionTasks: number;
+}
+
+export interface CommandCentreFeedItem {
+  id: string;
+  category:
+    | 'Accident Candidate'
+    | 'Verified Accident'
+    | 'Near-Miss Candidate'
+    | 'Pothole / Road Defect'
+    | 'Congestion Event'
+    | 'Wrong-Way Candidate'
+    | 'High-Priority Risk'
+    | 'Incident Workflow'
+    | 'Inspection Task';
+  title: string;
+  timestamp: string;
+  videoId?: string;
+  videoTitle?: string;
+  locationId?: string;
+  locationName?: string;
+  locationAvailable: boolean;
+  confidence: number | null;
+  verificationStatus: string;
+  priority: IncidentPriority;
+  thumbnailUrl?: string;
+  linkPath: string;
+  sourceRecordId: string;
+}
+
+export interface OperationalMetricsSummary {
+  avgReviewHours: number | null;
+  avgAssignmentHours: number | null;
+  avgInspectionCompletionHours: number | null;
+  openIncidents: number;
+  resolvedIncidents: number;
+  overdueTasks: number;
+  resolvedTasks: number;
+  repeatedlyObservedDefects: number;
+  incidentsByCategory: Record<string, number>;
+  exclusionsDisclosed: string[];
+}
+
+export interface OperationalReportRecord {
+  id: string;
+  orgId: string;
+  reportType: string;
+  title: string;
+  filters: Record<string, unknown>;
+  metrics: OperationalMetricsSummary;
+  summaryText: string;
+  limitationsText: string;
+  generatedByUid: string;
+  generatedByName: string;
+  createdAt: string;
 }

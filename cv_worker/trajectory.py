@@ -32,15 +32,22 @@ class KinematicPoint:
     y_norm: float
     w_norm: float
     h_norm: float
-    # Ground-contact point in pixels (bottom-center of bbox)
-    gx_px: float
-    gy_px: float
+    # Pixel bbox & ground-contact point in pixels (bottom-center of bbox)
+    x_px: float = 0.0
+    y_px: float = 0.0
+    w_px: float = 0.0
+    h_px: float = 0.0
+    gx_px: float = 0.0
+    gy_px: float = 0.0
     # Smoothed ground-contact point in pixels
-    smooth_gx_px: float
-    smooth_gy_px: float
-    # Pixel velocity & acceleration (computed only across short temporal gaps)
+    smooth_gx_px: float = 0.0
+    smooth_gy_px: float = 0.0
+    # Pixel velocity & acceleration (computed only across short temporal gaps; ego-compensated when moving camera)
     vx_px_s: float = 0.0
     vy_px_s: float = 0.0
+    raw_vx_px_s: float = 0.0
+    raw_vy_px_s: float = 0.0
+    ego_compensated: bool = False
     speed_px_s: Optional[float] = None
     accel_px_s2: Optional[float] = None
     # Calibrated ground-plane world coordinates (meters) & velocity (m/s), if valid
@@ -49,6 +56,7 @@ class KinematicPoint:
     vx_m_s: Optional[float] = None
     vy_m_s: Optional[float] = None
     speed_m_s: Optional[float] = None
+    accel_m_s2: Optional[float] = None
 
 
 @dataclass
@@ -126,13 +134,16 @@ def build_enriched_trajectories(
     frame_height: int,
     calibrator: GroundPlaneCalibrator,
     sample_stride: int = 1,
+    camera_samples_by_frame: Optional[Dict[int, object]] = None,
 ) -> Dict[str, EnrichedTrack]:
     """
-    Build smoothed trajectories with timestamp-accurate kinematics and optional calibrated world coordinates.
+    Build smoothed trajectories with timestamp-accurate kinematics, optional camera ego-motion
+    compensation, and optional calibrated world coordinates.
     Does not fabricate interpolated positions across long occlusion gaps.
     """
     enriched: Dict[str, EnrichedTrack] = {}
     max_frame_gap = max(settings.max_gap_frames_for_kinematics, sample_stride * 4)
+    cam_frames_sorted = sorted(camera_samples_by_frame.keys()) if camera_samples_by_frame else []
 
     for track_id, obs_list in valid_tracks.items():
         if not obs_list:
@@ -156,6 +167,10 @@ def build_enriched_trajectories(
                     y_norm=o.y_norm,
                     w_norm=o.w_norm,
                     h_norm=o.h_norm,
+                    x_px=round(o.x_px, 2),
+                    y_px=round(o.y_px, 2),
+                    w_px=round(o.w_px, 2),
+                    h_px=round(o.h_px, 2),
                     gx_px=round(raw_gx[idx], 2),
                     gy_px=round(raw_gy[idx], 2),
                     smooth_gx_px=round(smooth_gx[idx], 2),
@@ -176,12 +191,35 @@ def build_enriched_trajectories(
             if dt <= 1e-4 or frame_gap <= 0 or frame_gap > max_frame_gap:
                 continue
 
-            vx = (curr.smooth_gx_px - prev.smooth_gx_px) / dt
-            vy = (curr.smooth_gy_px - prev.smooth_gy_px) / dt
+            raw_vx = (curr.smooth_gx_px - prev.smooth_gx_px) / dt
+            raw_vy = (curr.smooth_gy_px - prev.smooth_gy_px) / dt
+            vx = raw_vx
+            vy = raw_vy
+            ego_comp = False
+            if camera_samples_by_frame and cam_frames_sorted:
+                # Sum background camera shifts for analyzed frames strictly in (prev.frame_number, curr.frame_number]
+                sum_cam_dx = 0.0
+                sum_cam_dy = 0.0
+                moving_hit = False
+                for f_idx in range(prev.frame_number + 1, curr.frame_number + 1):
+                    c_samp = camera_samples_by_frame.get(f_idx)
+                    if c_samp is not None:
+                        sum_cam_dx += float(getattr(c_samp, "dx_px", 0.0))
+                        sum_cam_dy += float(getattr(c_samp, "dy_px", 0.0))
+                        if bool(getattr(c_samp, "is_moving_camera", False)):
+                            moving_hit = True
+                if moving_hit:
+                    vx = raw_vx - (sum_cam_dx / dt)
+                    vy = raw_vy - (sum_cam_dy / dt)
+                    ego_comp = True
+
             spd = math.hypot(vx, vy)
             if math.isfinite(spd):
+                curr.raw_vx_px_s = round(raw_vx, 3)
+                curr.raw_vy_px_s = round(raw_vy, 3)
                 curr.vx_px_s = round(vx, 3)
                 curr.vy_px_s = round(vy, 3)
+                curr.ego_compensated = ego_comp
                 curr.speed_px_s = round(spd, 3)
                 speeds_px.append(spd)
 
@@ -203,10 +241,15 @@ def build_enriched_trajectories(
                     curr.vy_m_s = round(mvy, 4)
                     curr.speed_m_s = round(mspd, 4)
                     speeds_m.append(mspd)
+                    if prev.speed_m_s is not None:
+                        curr.accel_m_s2 = round((mspd - prev.speed_m_s) / dt, 3)
 
         if len(k_points) >= 2 and k_points[0].speed_px_s is None and k_points[1].speed_px_s is not None:
             k_points[0].vx_px_s = k_points[1].vx_px_s
             k_points[0].vy_px_s = k_points[1].vy_px_s
+            k_points[0].raw_vx_px_s = k_points[1].raw_vx_px_s
+            k_points[0].raw_vy_px_s = k_points[1].raw_vy_px_s
+            k_points[0].ego_compensated = k_points[1].ego_compensated
             k_points[0].speed_px_s = k_points[1].speed_px_s
             k_points[0].vx_m_s = k_points[1].vx_m_s
             k_points[0].vy_m_s = k_points[1].vy_m_s

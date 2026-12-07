@@ -1,0 +1,193 @@
+{
+  "images": [
+    {
+      "id": "RD-01",
+      "filename": "pothole_01.jpg",
+      "query_category": "pothole",
+      "license": "CC BY-SA 3.0",
+      "quality_status": "suitable",
+      "defects_detected": 0,
+      "categories": [],
+      "severities": [],
+      "confidences": []
+    },
+    {
+      "id": "RD-02",
+      "filename": "pothole_02.jpg",
+      "query_category": "pothole",
+      "license": "CC BY-SA 4.0",
+      "quality_status": "suitable",
+      "defects_detected": 0,
+      "categories": [],
+      "severities": [],
+      "confidences": []
+    },
+    {
+      "id": "RD-03",
+      "filename": "pothole_03.jpg",
+      "query_category": "pothole",
+      "license": "Public domain",
+      "quality_status": "suitable",
+      "defects_detected": 0,
+      "categories": [],
+      "severities": [],
+      "confidences": []
+    },
+    {
+      "id": "RD-04",
+      "filename": "crack_04.jpg",
+      "query_category": "crack",
+      "license": "CC BY 2.0",
+      "quality_status": "suitable",
+      "defects_detected": 0,
+      "categories": [],
+      "severities": [],
+      "confidences": []
+    },
+    {
+      "id": "RD-05",
+      "filename": "crack_05.jpg",
+      "query_category": "crack",
+      "license": "CC BY-SA 3.0",
+      "quality_status": "suitable",
+      "defects_detected": 2,
+      "categories": [
+        "alligator_crack",
+        "transverse_crack"
+      ],
+      "severities": [
+        "CRITICAL",
+        "MODERATE"
+      ],
+      "confidences": [
+        0.656,
+        0.284
+      ]
+    },
+    {
+      "id": "RD-06",
+      "filename": "crack_06.jpg",
+      "query_category": "crack",
+      "license": "CC BY 2.0",
+      "quality_status": "suitable",
+      "defects_detected": 0,
+      "categories": [],
+      "severities": [],
+      "confidences": []
+    }
+  ],
+  "videos": [
+    {
+      "video_id": "VID-PAN-01",
+      "description": "Controlled 30-frame panning sequence over real road crack/pothole image (duplicate grouping test)",
+      "inspection_status": "PARTIAL_QUALITY_DEGRADED",
+      "sampled_frames": 6,
+      "suitable_frames": 1,
+      "degraded_frames": 5,
+      "insufficient_frames": 0,
+      "raw_observations": 9,
+      "unique_defects": 2,
+      "duplicates_grouped": 7,
+      "counts_by_category": "{\"alligator_crack\": 1, \"pothole\": 1}",
+      "counts_by_severity": "{\"CRITICAL\": 1, \"MODERATE\": 1}",
+      "quality_flags": "[\"camera_shake\"]",
+      "elapsed_sec": 0.58
+    },
+    {
+      "video_id": "PUB-03",
+      "description": "Real public clip (traffic_sample.mp4)",
+      "inspection_status": "PARTIAL_QUALITY_DEGRADED",
+      "sampled_frames": 76,
+      "suitable_frames": 4,
+      "degraded_frames": 62,
+      "insufficient_frames": 10,
+      "raw_observations": 0,
+      "unique_defects": 0,
+      "duplicates_grouped": 0,
+      "counts_by_category": "{}",
+      "counts_by_severity": "{}",
+      "quality_flags": "[\"camera_shake\", \"motion_blur\"]",
+      "elapsed_sec": 3.89
+    },
+    {
+      "video_id": "PUB-10",
+      "description": "Real public clip (public_real/pub_13_\u09ae\u09af_\u09ae\u09a8\u09b8__\u09b9_\u09b0_\u099c_\u09af_\u09ae_\u0993_\u09ac_\u09b7_\u099f_.webm.webm)",
+      "inspection_status": "COMPLETED",
+      "sampled_frames": 136,
+      "suitable_frames": 136,
+      "degraded_frames": 0,
+      "insufficient_frames": 0,
+      "raw_observations": 0,
+      "unique_defects": 0,
+      "duplicates_grouped": 0,
+      "counts_by_category": "{}",
+      "counts_by_severity": "{}",
+      "quality_flags": "[]",
+      "elapsed_sec": 12.45
+    },
+    {
+      "video_id": "PUB-12",
+      "description": "Real public clip (public_real/pub_15_Fatal_Injury_Felony_Hit_and_Run_in_Hollenbeck_Di.webm)",
+      "inspection_status": "COMPLETED",
+      "sampled_frames": 100,
+      "suitable_frames": 97,
+      "degraded_frames": 1,
+      "insufficient_frames": 2,
+      "raw_observations": 2,
+      "unique_defects": 1,
+      "duplicates_grouped": 1,
+      "counts_by_category": "{\"transverse_crack\": 1}",
+      "counts_by_severity": "{\"HIGH\": 1}",
+      "quality_flags": "[\"camera_shake\", \"low_lighting\", \"motion_blur\"]",
+      "elapsed_sec": 6.9
+    },
+    {
+      "video_id": "PUB-19",
+      "description": "Real public clip (public_real/pub_19_Sequence_Day_11_clip1.mp4)",
+      "inspection_status": "COMPLETED",
+      "sampled_frames": 30,
+      "suitable_frames": 30,
+      "degraded_frames": 0,
+      "insufficient_frames": 0,
+      "raw_observations": 0,
+      "unique_defects": 0,
+      "duplicates_grouped": 0,
+      "counts_by_category": "{}",
+      "counts_by_severity": "{}",
+      "quality_flags": "[]",
+      "elapsed_sec": 1.91
+    },
+    {
+      "video_id": "PUB-20",
+      "description": "Real public clip (public_real/pub_20_Sequence_Day_11_clip10.mp4)",
+      "inspection_status": "COMPLETED",
+      "sampled_frames": 30,
+      "suitable_frames": 30,
+      "degraded_frames": 0,
+      "insufficient_frames": 0,
+      "raw_observations": 0,
+      "unique_defects": 0,
+      "duplicates_grouped": 0,
+      "counts_by_category": "{}",
+      "counts_by_severity": "{}",
+      "quality_flags": "[]",
+      "elapsed_sec": 1.99
+    },
+    {
+      "video_id": "PUB-23",
+      "description": "Real public clip (public_real/pub_23_Sequence_Day_11_clip14.mp4)",
+      "inspection_status": "COMPLETED",
+      "sampled_frames": 30,
+      "suitable_frames": 30,
+      "degraded_frames": 0,
+      "insufficient_frames": 0,
+      "raw_observations": 0,
+      "unique_defects": 0,
+      "duplicates_grouped": 0,
+      "counts_by_category": "{}",
+      "counts_by_severity": "{}",
+      "quality_flags": "[]",
+      "elapsed_sec": 1.96
+    }
+  ]
+}

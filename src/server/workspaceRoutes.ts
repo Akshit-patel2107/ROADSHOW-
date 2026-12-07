@@ -103,6 +103,7 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     try {
       const { user, token, expiresAt } = sqliteDb.registerLocalUser(parsed.data);
       sqliteDb.ensureStarterWorkspaceForUser(user.uid);
+      const { org, membership } = sqliteDb.phase6.ensureUserOrganisation(user.uid);
       const authCtx: RouteAuthContext = {
         authenticated: true,
         isDemoSession: false,
@@ -121,6 +122,9 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
           email: user.email,
           displayName: user.display_name,
           role: user.role,
+          orgId: org.id,
+          orgRole: membership.orgRole,
+          orgName: org.name,
           authProvider: user.auth_provider,
           notifyCriticalEvents: Boolean(user.notify_critical_events),
           notifyJobCompletion: Boolean(user.notify_job_completion),
@@ -152,6 +156,7 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
         parsed.data.password
       );
       sqliteDb.ensureStarterWorkspaceForUser(user.uid);
+      const { org, membership } = sqliteDb.phase6.ensureUserOrganisation(user.uid);
       const authCtx: RouteAuthContext = {
         authenticated: true,
         isDemoSession: false,
@@ -170,6 +175,9 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
           email: user.email,
           displayName: user.display_name,
           role: user.role,
+          orgId: org.id,
+          orgRole: membership.orgRole,
+          orgName: org.name,
           authProvider: user.auth_provider,
           notifyCriticalEvents: Boolean(user.notify_critical_events),
           notifyJobCompletion: Boolean(user.notify_job_completion),
@@ -207,6 +215,7 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     if (!ctx.isDemoSession) {
       sqliteDb.ensureStarterWorkspaceForUser(ctx.uid);
     }
+    const orgInfo = !ctx.isDemoSession ? sqliteDb.phase6.ensureUserOrganisation(ctx.uid) : null;
     res.json({
       authenticated: true,
       isDemoSession: ctx.isDemoSession,
@@ -218,6 +227,9 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
             displayName: userRow.display_name,
             photoURL: userRow.photo_url || undefined,
             role: userRow.role,
+            orgId: orgInfo?.org.id,
+            orgRole: orgInfo?.membership.orgRole,
+            orgName: orgInfo?.org.name,
             notifyCriticalEvents: Boolean(userRow.notify_critical_events),
             notifyJobCompletion: Boolean(userRow.notify_job_completion),
             notifyWeeklySummary: Boolean(userRow.notify_weekly_summary),
@@ -784,6 +796,16 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
         const dbVid = sqliteDb.getVideoById(evMatch[1]);
         if (dbVid && String(dbVid.owner_id) !== ctx.uid && !ctx.isAdmin) {
           res.status(403).json({ error: 'Access denied to this evidence frame.' });
+          return;
+        }
+      }
+      const inspMatch = safeName.match(/^insp_(.+?)_\d+\.(?:jpg|jpeg|png|webp)$/i);
+      if (inspMatch?.[1] && !ctx.isDemoSession) {
+        try {
+          const { org, membership } = sqliteDb.phase6.ensureUserOrganisation(ctx.uid);
+          sqliteDb.phase6.getInspectionTaskDetail(inspMatch[1], org.id, membership.orgRole === 'SUPER_ADMIN');
+        } catch {
+          res.status(403).json({ error: 'Access denied to this inspection photograph.' });
           return;
         }
       }

@@ -6,6 +6,7 @@ import type {
   FrameDetection,
   RiskBandConfig,
   TrackedTrajectory,
+  VerificationStatusLabel,
 } from '../types/roadshadow';
 import { calculateProvisionalRiskScore, DEFAULT_RISK_BANDS } from './riskScoring';
 
@@ -505,7 +506,7 @@ function normalizeRoadUserClass(raw: string): DetectedObjectClass {
   return 'other_vehicle';
 }
 
-function normalizeConflictTypeLabel(raw: string | undefined): ConflictType {
+function normalizeConflictTypeLabel(raw: string | undefined, verificationStatus?: string): ConflictType {
   switch (raw) {
     case 'Possible collision':
     case 'Suspected accident':
@@ -517,8 +518,51 @@ function normalizeConflictTypeLabel(raw: string | undefined): ConflictType {
     case 'Sudden braking':
     case 'Vehicle intersection conflict':
       return raw;
+    case 'Rear-end collision candidate':
+    case 'Side-impact intersection collision candidate':
+    case 'Head-on collision candidate':
+    case 'Sideswipe / lane-change collision candidate':
+    case 'VRU-vehicle collision candidate':
+    case 'Stationary obstacle impact candidate':
+      return verificationStatus === 'ACCIDENT CANDIDATE' ? 'Suspected accident' : 'Possible collision';
+    case 'Single-vehicle rollover suspected':
+    case 'Single-vehicle loss of control':
+      return 'Possible collision';
+    case 'Abrupt lane-change near-miss':
+      return 'Unsafe merging';
+    case 'Wrong-way / head-on near-miss':
+      return 'Wrong-direction movement';
+    case 'Crossing intersection near-miss':
+      return 'Crossing conflict';
+    case 'Rear-end near-miss':
+    case 'Close vehicle interaction':
+    case 'Close passing / tight clearance':
+      return 'Vehicle intersection conflict';
     default:
       return 'Other potential conflict';
+  }
+}
+
+function normalizeVerificationStatus(
+  raw: string | undefined,
+  tier: string | undefined,
+  riskScore: number
+): VerificationStatusLabel {
+  switch (raw) {
+    case 'NORMAL TRAFFIC':
+    case 'CLOSE INTERACTION':
+    case 'NEAR MISS':
+    case 'POSSIBLE COLLISION':
+    case 'ACCIDENT CANDIDATE':
+    case 'UNCERTAIN EVENT':
+      return raw;
+    default:
+      if (tier === 'Accident candidate' || tier === 'Suspected accident') return 'ACCIDENT CANDIDATE';
+      if (tier === 'Possible collision' || tier === 'Observed collision candidate') return 'POSSIBLE COLLISION';
+      if (tier === 'Near miss' || riskScore >= 65) return 'NEAR MISS';
+      if (tier === 'Uncertain event') return 'UNCERTAIN EVENT';
+      if (tier === 'Normal traffic') return 'NORMAL TRAFFIC';
+      return 'CLOSE INTERACTION';
   }
 }
 
@@ -561,7 +605,7 @@ export function mapCvConflictsToConflictEvents(params: {
         ? 'calibrated'
         : 'uncalibrated_pixel';
     const detectionConfidence = finiteOrNull(c.confidence, 2) ?? 0.5;
-    const conflictType = normalizeConflictTypeLabel(c.conflict_type);
+    const conflictType = normalizeConflictTypeLabel(c.conflict_type, c.verification_status);
 
     const scored = calculateProvisionalRiskScore({
       estimatedTtcSec: ttc,
@@ -609,6 +653,24 @@ export function mapCvConflictsToConflictEvents(params: {
 
     const assumptions = Array.isArray(ev.assumptions) ? ev.assumptions : [];
 
+    const fusionReasons = Array.isArray(ev.fusion_reasons) ? ev.fusion_reasons.filter(Boolean) : [];
+    const normalizedVerificationStatus = normalizeVerificationStatus(
+      c.verification_status,
+      c.interaction_tier,
+      scored.riskScore
+    );
+    const resolvedTier: ConflictEvent['interactionTier'] =
+      c.interaction_tier === 'Accident candidate' ||
+      c.interaction_tier === 'Possible collision' ||
+      c.interaction_tier === 'Suspected accident' ||
+      c.interaction_tier === 'Collision-like interaction' ||
+      c.interaction_tier === 'Near miss' ||
+      c.interaction_tier === 'Close interaction' ||
+      c.interaction_tier === 'Uncertain event' ||
+      c.interaction_tier === 'Normal traffic'
+        ? c.interaction_tier
+        : scored.interactionTier;
+
     return {
       id: c.id ? c.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100) : `evt_${videoId}_${idx + 1}`,
       videoId,
@@ -624,14 +686,16 @@ export function mapCvConflictsToConflictEvents(params: {
       locationXy,
       locationWorldM,
       detectionMethod: c.method || 'yolov8_bytetrack_ttc_pet',
-      riskScore: scored.riskScore,
+      riskScore: typeof c.risk_score === 'number' && Number.isFinite(c.risk_score) ? c.risk_score : scored.riskScore,
       riskCategory: scored.riskCategory,
-      interactionTier:
-        c.interaction_tier === 'Possible collision' ||
-        c.interaction_tier === 'Suspected accident' ||
-        c.interaction_tier === 'Collision-like interaction'
-          ? c.interaction_tier
-          : scored.interactionTier,
+      interactionTier: resolvedTier,
+      verificationStatus: normalizedVerificationStatus,
+      eventSubtype: c.event_subtype,
+      evidenceScore: finiteOrNull(c.evidence_score, 3),
+      fusionReasons,
+      maxBboxIoU: finiteOrNull(ev.max_bbox_iou, 3),
+      postBehavior: ev.post_behavior ?? null,
+      trackStabilityScore: finiteOrNull(ev.track_stability_score, 3),
       durationSec: finiteOrNull(c.duration_sec, 2) ?? 1.0,
       detectionConfidence: scored.detectionConfidence,
       measurementQuality,
@@ -645,8 +709,8 @@ export function mapCvConflictsToConflictEvents(params: {
       trajectoryConvergenceDeg: convDeg,
       movementDirection: c.movement_direction || 'Converging trajectories',
       roadUsers,
-      involvedTrackIds: [c.track_a, c.track_b].filter(Boolean),
-      contributingFactors: scored.contributingFactors,
+      involvedTrackIds: Array.from(new Set([c.track_a, c.track_b].filter(Boolean))),
+      contributingFactors: Array.from(new Set([...fusionReasons, ...scored.contributingFactors])),
       measurementLimitations: Array.from(new Set([...assumptions, ...scored.measurementLimitations])),
       evidenceSummary:
         ev.explanation ||

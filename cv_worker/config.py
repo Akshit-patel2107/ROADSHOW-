@@ -19,7 +19,10 @@ class CvWorkerSettings:
     host: str = os.getenv("CV_WORKER_HOST", "127.0.0.1")
     port: int = int(os.getenv("CV_WORKER_PORT", "8000"))
     api_key: str = os.getenv("CV_SERVICE_API_KEY", "").strip()
-    model_path: str = os.getenv("CV_MODEL_PATH", "yolov8n.pt")
+    model_path: str = os.getenv(
+        "CV_MODEL_PATH",
+        str(BASE_DIR / "yolov8n.pt") if (BASE_DIR / "yolov8n.pt").exists() else "yolov8n.pt",
+    )
     tracker_config: str = os.getenv("CV_TRACKER_CONFIG", "bytetrack.yaml")
     default_conf_threshold: float = float(os.getenv("CV_CONF_THRESHOLD", "0.30"))
     default_iou_threshold: float = float(os.getenv("CV_IOU_THRESHOLD", "0.45"))

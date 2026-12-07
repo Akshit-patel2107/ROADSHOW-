@@ -4,9 +4,12 @@ import type {
   ConflictFingerprint,
   DigitalTwinComparisonResult,
   RoadLocation,
+  RoadDefectRecord,
+  RoadRiskAssessmentRecord,
   RoadSafetyPriorityIndex,
   SafetyConsultantAnswer,
   SafetyConsultantCitation,
+  TrafficIntelligenceRecord,
 } from '../types/roadshadow';
 
 export interface ConsultantContextInput {
@@ -16,6 +19,9 @@ export interface ConsultantContextInput {
   priorityIndex?: RoadSafetyPriorityIndex | null;
   recommendations?: ActionEngineRecommendation[];
   digitalTwinComparison?: DigitalTwinComparisonResult | null;
+  roadDefects?: RoadDefectRecord[];
+  trafficRecords?: TrafficIntelligenceRecord[];
+  riskAssessments?: RoadRiskAssessmentRecord[];
 }
 
 function toCitation(ev: ConflictEvent): SafetyConsultantCitation {
@@ -44,11 +50,74 @@ export function answerSafetyConsultantQuestion(
   if (!question || question.length < 3) {
     return {
       question,
-      answer: 'Ask a specific question about observed conflicts, hotspots, pedestrians, TTC/PET evidence, or Digital Twin scenarios.',
+      answer: 'Ask a specific question about observed conflicts, road damage/potholes, traffic conditions, hotspots, or TTC/PET evidence.',
       groundedFacts: [],
       citations: [],
       generatedBy: 'deterministic_retrieval',
     };
+  }
+
+  // Phase 2 retrieval: Potholes / cracks / road damage defects
+  if (q.includes('pothole') || q.includes('crack') || q.includes('damage') || q.includes('defect') || q.includes('road surface')) {
+    const defs = ctx.roadDefects || [];
+    if (defs.length === 0) {
+      return {
+        question,
+        answer: 'No unique road damage defects (RDD2022 D00/D10/D20/D40) are stored in the current scope. Note: waterlogging, road debris, and lane markings are unsupported without specialized weights.',
+        groundedFacts: ['0 grouped road defect records in current filter scope.'],
+        citations: [],
+        unsupportedNotice: 'No stored RDD2022 defect records in scope.',
+        generatedBy: 'deterministic_retrieval',
+      };
+    }
+    const sorted = defs.slice().sort((a, b) => b.peakConfidence - a.peakConfidence);
+    return {
+      question,
+      answer: `Identified ${defs.length} grouped road defect(s): ${sorted.slice(0, 4).map((d) => `${d.defectId} ${d.category} (${d.rddCode}, severity ${d.severity}, conf ${Math.round(d.peakConfidence * 100)}%, t=${d.bestTimestampSec.toFixed(1)}s)`).join('; ')}. Note: monocular video cannot measure physical depth in cm.`,
+      groundedFacts: sorted.slice(0, 5).map((d) => `${d.defectId}: ${d.displayLabel} | Severity=${d.severity} | Conf=${Math.round(d.peakConfidence * 100)}% | Obs=${d.observationCount} @ ${d.bestTimestampSec.toFixed(1)}s`),
+      citations: [],
+      generatedBy: 'deterministic_retrieval',
+    };
+  }
+
+  // Phase 3 retrieval: Traffic density / congestion / wrong-way / braking
+  if (q.includes('traffic') || q.includes('congest') || q.includes('wrong-way') || q.includes('wrong way') || q.includes('density') || q.includes('braking')) {
+    const recs = ctx.trafficRecords || [];
+    if (recs.length === 0) {
+      return {
+        question,
+        answer: 'No stored traffic intelligence telemetry is available for the current video scope yet.',
+        groundedFacts: ['0 traffic_analytics records found in scope.'],
+        citations: [],
+        generatedBy: 'deterministic_retrieval',
+      };
+    }
+    const totVeh = recs.reduce((s, r) => s + r.totalUniqueVehicles, 0);
+    const totCong = recs.reduce((s, r) => s + r.congestionEvents.length, 0);
+    const totWw = recs.reduce((s, r) => s + r.wrongWayEvents.length, 0);
+    const totBrk = recs.reduce((s, r) => s + r.suddenBrakingEvents.length, 0);
+    return {
+      question,
+      answer: `Across ${recs.length} analyzed video(s): ${totVeh} unique tracked vehicles (peak density ${recs[0].overallDensityLevel}), ${totCong} congestion queue window(s), ${totWw} wrong-way candidate(s) (status: ${recs[0].wrongWayStatus}), and ${totBrk} sudden braking candidate(s).`,
+      groundedFacts: recs.slice(0, 4).map((r) => `Video ${r.videoId}: ${r.totalUniqueVehicles} vehicles, density=${r.overallDensityLevel}, congestion=${r.congestionEvents.length}, wrongWay=${r.wrongWayStatus}`),
+      citations: active.slice(0, 2).map(toCitation),
+      generatedBy: 'deterministic_retrieval',
+    };
+  }
+
+  // Phase 4 retrieval: Road risk assessment
+  if (q.includes('risk') || q.includes('priority') || q.includes('inspection')) {
+    const rks = ctx.riskAssessments || [];
+    if (rks.length > 0) {
+      const top = rks[0];
+      return {
+        question,
+        answer: `[EXPERIMENTAL] ${top.scopeName} carries Risk Category ${top.riskCategory}${top.riskScore !== null ? ` (${top.riskScore}/100)` : ''} with ${top.dataCompletenessPct}% data completeness (${top.locationStatusLabel}). Next action: ${top.suggestedNextAction}`,
+        groundedFacts: top.contributingFactors.map((f) => `${f.factor} (+${f.points} pts, ${f.verifiedStatus}): ${f.detail}`),
+        citations: active.slice(0, 2).map(toCitation),
+        generatedBy: 'deterministic_retrieval',
+      };
+    }
   }
 
   if (active.length === 0) {

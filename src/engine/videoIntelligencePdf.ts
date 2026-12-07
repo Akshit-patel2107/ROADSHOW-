@@ -106,13 +106,16 @@ export function downloadAiVideoSummaryPdf(
     summary.majorIncidents.forEach((inc, idx) => {
       ensureSpace(64);
       addBody(
-        `${idx + 1}. [${inc.severity}] ${inc.category} at ${inc.timestampLabel} (${inc.durationSec.toFixed(1)}s) — Confidence ${Math.round(inc.confidenceScore * 100)}%`,
+        `${idx + 1}. [${inc.severity}${inc.verificationStateLabel ? ` · ${inc.verificationStateLabel}` : ''}] ${inc.category} at ${inc.timestampLabel} (${inc.durationSec.toFixed(1)}s) — Confidence ${Math.round(inc.confidenceScore * 100)}%`,
         { bold: true }
       );
       addBody(
         `Involved: ${inc.objectsInvolved.join(', ')} (${inc.trackIds.join(' ↔ ') || 'N/A'}) · TTC: ${inc.ttcSec !== null ? `${inc.ttcSec.toFixed(2)}s` : 'N/A'} · PET: ${inc.petSec !== null ? `${inc.petSec.toFixed(2)}s` : 'N/A'} · Sep: ${inc.minSeparationText}`,
         { indent: 12 }
       );
+      if (inc.fusionReasons && inc.fusionReasons.length > 0) {
+        addBody(`Evidence Fusion: ${inc.fusionReasons.slice(0, 2).join('; ')}`, { indent: 12 });
+      }
       addBody(`${inc.description} [${inc.verificationStatus}]`, { indent: 12 });
       y += 4;
     });
@@ -194,6 +197,43 @@ export function downloadAiVideoSummaryPdf(
     addBody(`${idx + 1}. ${rec.title} [Automated — Requires Engineering Review]`, { bold: true });
     addBody(rec.rationale, { indent: 12 });
   });
+
+  if (summary.roadDamageAnalysis) {
+    const rd = summary.roadDamageAnalysis;
+    addSectionHeader(`9. Road Damage Analysis (${rd.uniqueDefects} unique defects)`);
+    addBody(
+      `Inspection Status: ${rd.inspectionStatus} | Categories: ${Object.entries(rd.countsByCategory).map(([k, v]) => `${k}=${v}`).join(', ') || 'None detected'}`
+    );
+    rd.topDefects.forEach((d, idx) => {
+      addBody(
+        `${idx + 1}. ${d.defectId} [${d.category}] Severity ${d.severity} (Confidence ${Math.round(d.confidence * 100)}%) @ ${formatVideoTimestamp(d.timestampSec)} (${d.observationCount} obs)`,
+        { indent: 10 }
+      );
+    });
+    addBody(`Limitations: ${rd.limitationsNote}`, { indent: 6, color: [94, 113, 133] });
+  }
+
+  if (summary.trafficOverviewExtended || summary.riskInsights) {
+    addSectionHeader('10. Traffic Intelligence & Experimental Risk Summary');
+    if (summary.trafficOverviewExtended) {
+      const tx = summary.trafficOverviewExtended;
+      addBody(
+        `Density: ${tx.overallDensityLevel} | Peak Concurrent: ${tx.peakConcurrentVehicles} | Congestion Windows: ${tx.congestionEventsCount} | Wrong-Way: ${tx.wrongWayCount} (${tx.wrongWayStatus}) | Sudden Braking: ${tx.suddenBrakingCount}`
+      );
+      addBody(tx.measurementDisclaimer, { indent: 6, color: [94, 113, 133] });
+    }
+    if (summary.riskInsights) {
+      const rk = summary.riskInsights;
+      addBody(
+        `[EXPERIMENTAL] Risk Category: ${rk.riskCategory}${rk.riskScore !== null ? ` (${rk.riskScore}/100)` : ''} | Data Completeness: ${rk.dataCompletenessPct}%`,
+        { bold: true }
+      );
+      rk.contributingFactors.forEach((f) => {
+        addBody(`• ${f.factor} (+${f.points} pts, ${f.source}): ${f.detail}`, { indent: 10 });
+      });
+      addBody(`Next Action: ${rk.suggestedNextAction}`, { indent: 6 });
+    }
+  }
 
   // Page footers
   const totalPages = doc.getNumberOfPages();

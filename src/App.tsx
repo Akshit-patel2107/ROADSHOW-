@@ -19,6 +19,13 @@ import { ConflictEventsPage } from './pages/ConflictEventsPage';
 import { ConflictFingerprintsPage } from './pages/ConflictFingerprintsPage';
 import { JunctionImprovementLabPage } from './pages/JunctionImprovementLabPage';
 import { RiskMapPage } from './pages/RiskMapPage';
+import { RoadDamagePage } from './pages/RoadDamagePage';
+import { TrafficIntelligencePage } from './pages/TrafficIntelligencePage';
+import { RiskIntelligencePage } from './pages/RiskIntelligencePage';
+import { CommandCentrePage } from './pages/CommandCentrePage';
+import { IncidentsPage } from './pages/IncidentsPage';
+import { InspectionsMaintenancePage } from './pages/InspectionsMaintenancePage';
+import { OrganisationPage } from './pages/OrganisationPage';
 import { LocationsPage } from './pages/LocationsPage';
 import { CamerasPage } from './pages/CamerasPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -152,6 +159,11 @@ function RoadshadowAppContent() {
           <Route path="/register" element={<Navigate to={safeRedirectTarget} replace />} />
           <Route path="/forgot-password" element={<Navigate to={safeRedirectTarget} replace />} />
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/command-centre" element={<CommandCentrePage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/inspections" element={<InspectionsMaintenancePage mode="inspections" />} />
+          <Route path="/maintenance" element={<InspectionsMaintenancePage mode="maintenance" />} />
+          <Route path="/organisation" element={<OrganisationPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="/upload" element={<UploadVideoPage />} />
@@ -166,6 +178,9 @@ function RoadshadowAppContent() {
           <Route path="/improvement-lab" element={<JunctionImprovementLabPage />} />
           <Route path="/digital-twin" element={<JunctionImprovementLabPage />} />
           <Route path="/risk-map" element={<RiskMapPage />} />
+          <Route path="/road-damage" element={<RoadDamagePage />} />
+          <Route path="/traffic-intelligence" element={<TrafficIntelligencePage />} />
+          <Route path="/risk-intelligence" element={<RiskIntelligencePage />} />
           <Route path="/locations" element={<LocationsPage />} />
           <Route path="/cameras" element={<CamerasPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />

@@ -222,6 +222,99 @@ test('SQLite DB enforces FKs, recovers interrupted jobs, deduplicates retries, a
     const s3Verify = await s3Off.verify('bkp_x/roadshadow.db', 'abc');
     assert.equal(s3Verify.valid, false);
 
+    // Duplicate save on vid_test_1 cleans previous rows; also verify Phase 2-4 Migration v4 persistence
+    db.saveVideoAnalysisAndConflicts({
+      videoId: 'vid_test_1',
+      jobId: 'job_retry_2',
+      projectId: proj.id,
+      ownerId: reg.user.uid,
+      modelVersion: 'YOLOv8 + RDD2022',
+      engineMode: 'CV_SERVICE',
+      tracks: [],
+      detections: [],
+      trajectories: [],
+      roadDamage: {
+        summary: {
+          enabled: true,
+          modelName: 'rdd2022_yolov8n',
+          modelLoaded: true,
+          inspectionStatus: 'COMPLETED',
+          uniqueDefects: 1,
+        },
+        defects: [
+          {
+            id: 'def_db_1',
+            defectId: 'DEF-001',
+            videoId: 'vid_test_1',
+            projectId: proj.id,
+            locationId: loc.id,
+            ownerId: reg.user.uid,
+            category: 'pothole',
+            rddCode: 'D40',
+            displayLabel: 'Pothole',
+            firstTimestampSec: 1.0,
+            lastTimestampSec: 2.0,
+            bestTimestampSec: 1.5,
+            bestFrameNumber: 37,
+            observationCount: 3,
+            peakConfidence: 0.79,
+            meanConfidence: 0.72,
+            bbox: { x: 0.4, y: 0.6, w: 0.12, h: 0.08 },
+            areaRatio: 0.015,
+            inDrivingPath: true,
+            severity: 'HIGH',
+            severityReason: 'Located in central driving path',
+            verificationStatus: 'DETECTED',
+            qualityFlags: [],
+            evidenceFrameNumbers: [37],
+            requiresHumanInspection: true,
+          },
+        ],
+      },
+      trafficIntelligence: {
+        videoId: 'vid_test_1',
+        totalUniqueVehicles: 7,
+        totalUniquePedestrians: 2,
+        overallDensityLevel: 'MODERATE',
+        wrongWayStatus: 'DIRECTION_NOT_CONFIGURED',
+      },
+      experimentalRisk: {
+        id: 'risk_video_vid_test_1',
+        scopeType: 'video',
+        scopeId: 'vid_test_1',
+        scopeName: 'Junction Clip',
+        projectId: proj.id,
+        locationId: loc.id,
+        videoId: 'vid_test_1',
+        isExperimentalModel: true,
+        riskCategory: 'MODERATE',
+        riskScore: 42,
+      },
+      events: [sampleEv],
+    });
+
+    const defects = db.listRoadDefectsForUser(reg.user.uid, true, 'vid_test_1');
+    assert.equal(defects.length, 1);
+    assert.equal(defects[0].defectId, 'DEF-001');
+    const updatedOk = db.inspectRoadDefect('def_db_1', reg.user.uid, true, {
+      verificationStatus: 'VERIFIED',
+      severity: 'CRITICAL',
+      analystNotes: 'Confirmed field repair needed',
+      reviewedBy: 'Test Engineer',
+    });
+    assert.equal(updatedOk, true);
+    const updatedDefects = db.listRoadDefectsForUser(reg.user.uid, true, 'vid_test_1');
+    assert.equal(updatedDefects[0].verificationStatus, 'VERIFIED');
+    assert.equal(updatedDefects[0].severity, 'CRITICAL');
+
+    const trList = db.listTrafficAnalyticsForUser(reg.user.uid, true, 'vid_test_1');
+    assert.equal(trList.length, 1);
+    assert.equal(trList[0].totalUniqueVehicles, 7);
+
+    const rkList = db.listRiskAssessmentsForUser(reg.user.uid, true);
+    assert.equal(rkList.length, 1);
+    assert.equal(rkList[0].riskCategory, 'MODERATE');
+
     // Users table records last_login cleanly after local login
     const loggedIn = db.loginLocalUser('eng@roadshadow.local', 'StrongPassword123');
     assert.ok(Boolean(loggedIn.user.last_login));

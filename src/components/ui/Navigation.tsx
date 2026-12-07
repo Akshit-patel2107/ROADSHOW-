@@ -1,16 +1,20 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
   Bell,
+  Building2,
   Camera,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   FileText,
   Film,
   Fingerprint,
   FolderKanban,
+  Hammer,
   HardDrive,
   HelpCircle,
   LayoutDashboard,
@@ -21,7 +25,10 @@ import {
   Radio,
   Settings,
   Shield,
+  ShieldAlert,
+  ShieldCheck,
   Video,
+  Wrench,
   X,
 } from 'lucide-react';
 
@@ -38,18 +45,22 @@ export interface SidebarNavGroup {
 
 export const SIDEBAR_NAV_GROUPS: SidebarNavGroup[] = [
   {
-    label: 'OVERVIEW',
+    label: 'COMMAND',
     items: [
+      { to: '/command-centre', label: 'Command Centre', icon: ShieldCheck },
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/projects', label: 'Projects', icon: FolderKanban },
     ],
   },
   {
-    label: 'MONITORING',
+    label: 'OPERATIONS',
     items: [
-      { to: '/cameras', label: 'Cameras', icon: Camera },
+      { to: '/incidents', label: 'Incidents', icon: AlertTriangle },
+      { to: '/inspections', label: 'Inspections', icon: ClipboardCheck },
+      { to: '/maintenance', label: 'Maintenance', icon: Hammer },
+      { to: '/cameras', label: 'Video Sources', icon: Camera },
+      { to: '/live-analysis', label: 'Live Monitoring', icon: Radio },
       { to: '/locations', label: 'Locations', icon: MapPin },
-      { to: '/live-analysis', label: 'Live Analysis', icon: Radio },
     ],
   },
   {
@@ -57,7 +68,10 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroup[] = [
     items: [
       { to: '/videos', label: 'Video Library', icon: Film },
       { to: '/video-analysis', label: 'Video Analysis', icon: Video },
-      { to: '/events', label: 'Conflict Events', icon: AlertTriangle },
+      { to: '/events', label: 'Accident Intelligence', icon: AlertTriangle },
+      { to: '/road-damage', label: 'Road Damage', icon: Wrench },
+      { to: '/traffic-intelligence', label: 'Traffic Intelligence', icon: Activity },
+      { to: '/risk-intelligence', label: 'Risk Intelligence', icon: ShieldAlert },
       { to: '/fingerprints', label: 'Conflict Fingerprints', icon: Fingerprint },
       { to: '/risk-map', label: 'Risk Map', icon: MapIcon },
     ],
@@ -71,9 +85,10 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroup[] = [
     ],
   },
   {
-    label: 'SYSTEM',
+    label: 'GOVERNANCE & SYSTEM',
     items: [
       { to: '/notifications', label: 'Notifications', icon: Bell },
+      { to: '/organisation', label: 'Organisation & Roles', icon: Building2 },
       { to: '/system-health', label: 'System Health', icon: HardDrive },
       { to: '/settings', label: 'Settings', icon: Settings },
       { to: '/help', label: 'Help', icon: HelpCircle },
