@@ -73,8 +73,9 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const MAX_UPLOAD_MB = Math.max(10, Math.min(1024, Number(process.env.MAX_UPLOAD_MB || 250)));
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
-const GEMINI_FAST_SCAN_MODEL = 'gemini-3.1-flash-lite';
-const GEMINI_DETAILED_MODEL = 'gemini-4-hydrogen';
+const GEMINI_FAST_SCAN_MODEL = process.env.GEMINI_FAST_SCAN_MODEL?.trim() || 'gemini-3.5-flash-lite';
+const GEMINI_DETAILED_MODEL = process.env.GEMINI_DETAILED_MODEL?.trim() || 'gemini-3.6-flash';
+const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
 const GEMINI_VIDEO_MODEL = `${GEMINI_FAST_SCAN_MODEL} (Fast Scan) + ${GEMINI_DETAILED_MODEL} (Detailed)`;
 const GEMINI_SEGMENT_TIMEOUT_MS = Math.max(
   15000,
@@ -1575,6 +1576,65 @@ async function callGeminiWithBackoff<T>(
   throw lastErr;
 }
 
+function resolveLiveGeminiModels(preferredModel: string, isDetailed = false): string[] {
+  const mappedPreferred =
+    preferredModel === 'gemini-3.1-flash-lite'
+      ? GEMINI_FAST_SCAN_MODEL
+      : preferredModel === 'gemini-4-hydrogen'
+        ? GEMINI_DETAILED_MODEL
+        : preferredModel;
+  const primary = mappedPreferred || (isDetailed ? GEMINI_DETAILED_MODEL : GEMINI_FAST_SCAN_MODEL);
+  return Array.from(new Set([primary, ...GEMINI_FALLBACK_MODELS]));
+}
+
+async function generateContentWithModelFallback(
+  ai: GoogleGenAI,
+  preferredModel: string,
+  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
+  options?: { isDetailed?: boolean; retryLabel?: string; timeoutMs?: number; maxRetries?: number }
+) {
+  const candidates = resolveLiveGeminiModels(preferredModel, options?.isDetailed);
+  let lastErr: unknown;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    const attemptTimeoutMs = options?.timeoutMs ?? 20000;
+    const callFn = () =>
+      ai.models.generateContent({
+        ...params,
+        model,
+        config: {
+          ...params.config,
+          abortSignal: params.config?.abortSignal ?? AbortSignal.timeout(attemptTimeoutMs),
+        },
+      });
+    try {
+      if (options?.retryLabel && options?.timeoutMs) {
+        return await callGeminiWithBackoff(
+          `${options.retryLabel} [${model}]`,
+          options.timeoutMs,
+          callFn,
+          i === candidates.length - 1 ? (options.maxRetries ?? 1) : 0
+        );
+      }
+      return await callFn();
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isFallbackEligible =
+        /(404|429|503|high demand|quota|not_found|unavailable|overloaded|timeout|aborted|abort)/i.test(msg);
+      if (!isFallbackEligible || i === candidates.length - 1) {
+        throw err;
+      }
+      structuredLog('WARN', 'gemini_model_fallback', {
+        failedModel: model,
+        nextModel: candidates[i + 1],
+        reason: msg.slice(0, 140),
+      });
+    }
+  }
+  throw lastErr;
+}
+
 function buildFrameParts(frames: SampledFramePayload[], prompt: string) {
   const parts: Array<
     { text: string } | { inlineData: { mimeType: string; data: string } }
@@ -1644,19 +1704,22 @@ async function generateGroundedGeminiSummaryFromCv(params: {
     JSON.stringify(compactPayload, null, 2),
   ].join('\n');
 
-  const response = await callGeminiWithBackoff(
-    'Gemini CV Explanation Summary',
-    30000,
-    async () =>
-      ai.models.generateContent({
-        model: GEMINI_DETAILED_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: GEMINI_VIDEO_RESPONSE_SCHEMA,
-        },
-      }),
-    1
+  const response = await generateContentWithModelFallback(
+    ai,
+    GEMINI_DETAILED_MODEL,
+    {
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: GEMINI_VIDEO_RESPONSE_SCHEMA,
+      },
+    },
+    {
+      isDetailed: true,
+      retryLabel: 'Gemini CV Explanation Summary',
+      timeoutMs: 30000,
+      maxRetries: 1,
+    }
   );
 
   return validateAndNormalizeGeminiAnalysis(response.text, {
@@ -2696,21 +2759,23 @@ async function executeJobAsync(jobId: string): Promise<void> {
           });
 
           const segModelT0 = Date.now();
-          const response = await callGeminiWithBackoff(
-            `Gemini Fast Scan segment ${seg.segmentIndex + 1}`,
-            GEMINI_SEGMENT_TIMEOUT_MS,
-            async () =>
-              ai.models.generateContent({
-                model: cfg.fastScanModel,
-                contents: buildFrameParts(frames, segPrompt),
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: GEMINI_VIDEO_RESPONSE_SCHEMA,
-                  thinkingConfig: {
-                    thinkingLevel: toThinkingLevel(cfg.fastScanThinkingLevel),
-                  },
+          const response = await generateContentWithModelFallback(
+            ai,
+            cfg.fastScanModel,
+            {
+              contents: buildFrameParts(frames, segPrompt),
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: GEMINI_VIDEO_RESPONSE_SCHEMA,
+                thinkingConfig: {
+                  thinkingLevel: toThinkingLevel(cfg.fastScanThinkingLevel),
                 },
-              })
+              },
+            },
+            {
+              retryLabel: `Gemini Fast Scan segment ${seg.segmentIndex + 1}`,
+              timeoutMs: GEMINI_SEGMENT_TIMEOUT_MS,
+            }
           );
           const segModelMs = Date.now() - segModelT0;
 
@@ -2911,22 +2976,25 @@ async function executeJobAsync(jobId: string): Promise<void> {
               frameLabels: closerFrames.map((f) => f.timestampLabel),
             });
 
-            const detailRes = await callGeminiWithBackoff(
-              `Gemini Detailed Analysis moment ${idx + 1}`,
-              GEMINI_SEGMENT_TIMEOUT_MS,
-              async () =>
-                ai.models.generateContent({
-                  model: cfg.detailedModel,
-                  contents: buildFrameParts(closerFrames, detailPrompt),
-                  config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: GEMINI_DETAILED_MOMENT_SCHEMA,
-                    thinkingConfig: {
-                      thinkingLevel: toThinkingLevel(cfg.detailedThinkingLevel),
-                    },
+            const detailRes = await generateContentWithModelFallback(
+              ai,
+              cfg.detailedModel,
+              {
+                contents: buildFrameParts(closerFrames, detailPrompt),
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: GEMINI_DETAILED_MOMENT_SCHEMA,
+                  thinkingConfig: {
+                    thinkingLevel: toThinkingLevel(cfg.detailedThinkingLevel),
                   },
-                }),
-              1
+                },
+              },
+              {
+                isDetailed: true,
+                retryLabel: `Gemini Detailed Analysis moment ${idx + 1}`,
+                timeoutMs: GEMINI_SEGMENT_TIMEOUT_MS,
+                maxRetries: 1,
+              }
             );
 
             const parsedDetail = JSON.parse((detailRes.text || '{}').trim()) as {
@@ -4295,8 +4363,7 @@ async function startServer() {
     }
 
     try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+      const response = await generateContentWithModelFallback(ai, GEMINI_FAST_SCAN_MODEL, {
         contents: `Interpret this structured Indian urban road safety near-miss conflict event for traffic safety authorities:\n${JSON.stringify(parsed.data, null, 2)}`,
         config: {
           systemInstruction:
@@ -4372,8 +4439,7 @@ async function startServer() {
       }
 
       try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+        const response = await generateContentWithModelFallback(ai, GEMINI_FAST_SCAN_MODEL, {
           contents: `Generate 2 to 3 practical, evidence-based Indian urban road safety interventions for the following recurring conflict patterns:\n${JSON.stringify(parsed.data, null, 2)}`,
           config: {
             systemInstruction:
@@ -4464,8 +4530,7 @@ async function startServer() {
       }
 
       try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+        const response = await generateContentWithModelFallback(ai, GEMINI_FAST_SCAN_MODEL, {
           contents: `Write a concise executive summary for municipal and traffic police decision-makers based strictly on these ROADSHADOW records:\n${JSON.stringify(parsed.data, null, 2)}`,
           config: {
             systemInstruction:
@@ -4518,8 +4583,7 @@ async function startServer() {
     }
 
     try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+      const response = await generateContentWithModelFallback(ai, GEMINI_FAST_SCAN_MODEL, {
         contents: `Question: ${parsed.data.question}\n\nStructured Project Analytics Snapshot:\n${JSON.stringify(parsed.data.contextSummary, null, 2)}`,
         config: {
           systemInstruction:
@@ -4582,8 +4646,7 @@ async function startServer() {
       return;
     }
     try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+      const response = await generateContentWithModelFallback(ai, GEMINI_FAST_SCAN_MODEL, {
         contents: `Question: ${question}\nDeterministic Evidence Summary: ${base.answer}\nGrounded Facts: ${JSON.stringify(base.groundedFacts || [])}\nEvidence Snapshot: ${JSON.stringify(body.evidenceSnapshot || {}).slice(0, 6000)}`,
         config: {
           systemInstruction:
