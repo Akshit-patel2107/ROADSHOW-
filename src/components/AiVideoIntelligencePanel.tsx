@@ -353,6 +353,11 @@ export function AiVideoIntelligencePanel({
                       >
                         {inc.severity}
                       </span>
+                      {inc.verificationStateLabel && (
+                        <span className="px-2 py-0.5 rounded bg-[#EDF4EC] border border-[#DCE5DC] text-[10px] font-mono font-semibold text-[#344B45]">
+                          {inc.verificationStateLabel}
+                        </span>
+                      )}
                       <span className="text-xs font-bold text-[#344B45]">{inc.category}</span>
                     </div>
                     <p className="text-[11px] text-[#52645C] font-mono">

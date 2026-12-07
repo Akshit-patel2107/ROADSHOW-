@@ -1,0 +1,10 @@
+video_id,camera_group,tracker,processed_frames,elapsed_sec,fps,unique_tracks,mean_track_len_frames,total_detections,conflicts_total,collision_or_candidate,near_miss,uncertain,suppressed_normal,camera_regime,statuses,notes
+PUB-07,moving_dashcam,bytetrack,252,38.8,6.49,26,34.81,905,11,2,5,2,4,camera_shake,"{""NORMAL TRAFFIC"": 4, ""ACCIDENT CANDIDATE"": 2, ""NEAR MISS"": 5, ""UNCERTAIN EVENT"": 2, ""CLOSE INTERACTION"": 2}",Dashcam opposite-lane bypass / near-miss
+PUB-07,moving_dashcam,botsort,252,37.99,6.63,28,33.29,932,12,4,2,2,3,camera_shake,"{""NORMAL TRAFFIC"": 3, ""POSSIBLE COLLISION"": 1, ""NEAR MISS"": 2, ""ACCIDENT CANDIDATE"": 3, ""CLOSE INTERACTION"": 4, ""UNCERTAIN EVENT"": 2}",Dashcam opposite-lane bypass / near-miss
+PUB-07,moving_dashcam,ocsort,252,35.44,7.11,29,32.62,946,13,2,4,2,3,camera_shake,"{""CLOSE INTERACTION"": 5, ""NEAR MISS"": 4, ""ACCIDENT CANDIDATE"": 2, ""UNCERTAIN EVENT"": 2, ""NORMAL TRAFFIC"": 3}",Dashcam opposite-lane bypass / near-miss
+PUB-12,fixed_cctv,bytetrack,166,25.93,6.4,20,37.5,750,1,0,1,0,0,fixed_static,"{""NEAR MISS"": 1}",Night CCTV street crash + parked cars
+PUB-12,fixed_cctv,botsort,166,204.86,0.81,22,33.91,746,2,0,2,0,0,fixed_static,"{""NEAR MISS"": 2}",Night CCTV street crash + parked cars
+PUB-12,fixed_cctv,ocsort,166,22.63,7.33,20,37.5,750,0,0,0,0,1,fixed_static,"{""NORMAL TRAFFIC"": 1}",Night CCTV street crash + parked cars
+PUB-17,fixed_cctv,bytetrack,83,8.02,10.35,5,19.2,96,1,0,1,0,0,moving_dashcam,"{""NEAR MISS"": 1}",Mixed traffic motorcycle-car cut-in
+PUB-17,fixed_cctv,botsort,83,8.69,9.55,4,24.5,98,1,0,1,0,0,moving_dashcam,"{""NEAR MISS"": 1}",Mixed traffic motorcycle-car cut-in
+PUB-17,fixed_cctv,ocsort,83,7.58,10.95,4,24.5,98,1,0,1,0,0,moving_dashcam,"{""NEAR MISS"": 1}",Mixed traffic motorcycle-car cut-in

@@ -42,6 +42,7 @@ class AnalysisConfigRequest(BaseModel):
     sample_stride: int = Field(default=1, ge=1, le=10)
     target_width: Optional[int] = Field(default=1280, ge=320, le=3840)
     draw_trajectories: bool = True
+    tracker_type: Literal["bytetrack", "botsort", "ocsort"] = "bytetrack"
     device: Literal["auto", "cpu", "cuda"] = "auto"
     restricted_zones: List[List[Tuple[float, float]]] = Field(default_factory=list)
     calibration: Optional[CalibrationConfig] = None
@@ -138,6 +139,18 @@ class CvConflictEvidenceSchema(BaseModel):
     evidence_quality: Literal["high", "moderate", "low"] = "moderate"
     explanation: str
     assumptions: List[str] = Field(default_factory=list)
+    max_bbox_iou: Optional[float] = None
+    geometry_pattern: Optional[str] = None
+    post_behavior: Optional[str] = None
+    speed_drop_ratio_a: Optional[float] = None
+    speed_drop_ratio_b: Optional[float] = None
+    heading_deflection_deg: Optional[float] = None
+    roi_motion_impulse: Optional[float] = None
+    track_stability_score: Optional[float] = None
+    occlusion_suspected: bool = False
+    id_switch_suspected: bool = False
+    fusion_reasons: List[str] = Field(default_factory=list)
+    suppression_reasons: List[str] = Field(default_factory=list)
 
 
 class CvConflictRecordSchema(BaseModel):
@@ -160,6 +173,9 @@ class CvConflictRecordSchema(BaseModel):
     measurement_mode: Literal["calibrated", "uncalibrated_pixel"] = "uncalibrated_pixel"
     movement_direction: str
     interaction_tier: Optional[str] = None
+    verification_status: Optional[str] = None
+    event_subtype: Optional[str] = None
+    evidence_score: Optional[float] = None
     duration_sec: float = 1.0
     evidence: CvConflictEvidenceSchema
 
@@ -260,4 +276,6 @@ class CvAnalysisResultSchema(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     annotated_video_ready: bool = False
     snapshot_timestamps_sec: List[float] = Field(default_factory=list)
-    snapshot_timestamps_sec: List[float] = Field(default_factory=list)
+    camera_motion: Optional[Dict[str, Any]] = None
+    model_coverage: Optional[Dict[str, Any]] = None
+    verification_summary: Optional[Dict[str, Any]] = None

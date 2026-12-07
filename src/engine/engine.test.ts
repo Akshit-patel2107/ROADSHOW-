@@ -355,3 +355,87 @@ test('mapCvConflictsToConflictEvents maps Python CV conflicts cleanly without Na
   assert.ok(Number.isFinite(mapped[0].riskScore));
 });
 
+test('mapCvConflictsToConflictEvents propagates multi-stage verification_status, event_subtype, fusion_reasons, and deduplicated single-track IDs', () => {
+  const mapped = mapCvConflictsToConflictEvents({
+    conflicts: [
+      {
+        id: 'cnf_acc_1',
+        track_a: 'TRK-0010',
+        track_b: 'TRK-0011',
+        types: ['car', 'car'],
+        conflict_type: 'Rear-end collision candidate',
+        verification_status: 'ACCIDENT CANDIDATE',
+        event_subtype: 'rear_end_collision',
+        evidence_score: 0.84,
+        timestamp: 8.5,
+        frame_number: 212,
+        ttc: 0.4,
+        pet: 0.3,
+        severity: 'critical',
+        risk_score: 92,
+        location_xy: [700, 440],
+        method: 'multi_stage_image_space_flow',
+        measurement_mode: 'uncalibrated_pixel',
+        interaction_tier: 'Accident candidate',
+        confidence: 0.91,
+        evidence: {
+          ttc_s: 0.4,
+          pet_s: 0.3,
+          max_bbox_iou: 0.31,
+          post_behavior: 'abrupt_disruption',
+          track_stability_score: 0.95,
+          fusion_reasons: [
+            'Intersecting corridor geometry (rear_end_approach).',
+            'Post-interaction speed dropped sharply (Track A drop 62%).',
+          ],
+          explanation: '[ACCIDENT CANDIDATE · rear_end_collision] Close contact with post-impact speed collapse.',
+        },
+      },
+      {
+        id: 'cnf_single_1',
+        track_a: 'TRK-0022',
+        track_b: 'TRK-0022',
+        types: ['car'],
+        conflict_type: 'Single-vehicle rollover suspected',
+        verification_status: 'POSSIBLE COLLISION',
+        event_subtype: 'rollover_suspected',
+        evidence_score: 0.64,
+        timestamp: 12.1,
+        frame_number: 302,
+        ttc: null,
+        pet: null,
+        severity: 'high',
+        risk_score: 74,
+        location_xy: [510, 390],
+        method: 'single_vehicle_kinematic_disruption',
+        measurement_mode: 'uncalibrated_pixel',
+        interaction_tier: 'Possible collision',
+        confidence: 0.78,
+        evidence: {
+          abrupt_deceleration_detected: true,
+          explanation: 'Isolated speed collapse with bounding-box aspect distortion.',
+        },
+      },
+    ],
+    videoId: 'vid_cv_2',
+    projectId: 'proj_1',
+    locationId: 'loc_1',
+    ownerId: 'u1',
+    fps: 25,
+    occurredAtIso: '2026-12-01T08:30:00.000Z',
+  });
+
+  assert.equal(mapped.length, 2);
+  assert.equal(mapped[0].verificationStatus, 'ACCIDENT CANDIDATE');
+  assert.equal(mapped[0].eventSubtype, 'rear_end_collision');
+  assert.equal(mapped[0].conflictType, 'Suspected accident');
+  assert.equal(mapped[0].riskScore, 92);
+  assert.equal(mapped[0].maxBboxIoU, 0.31);
+  assert.equal(mapped[0].postBehavior, 'abrupt_disruption');
+  assert.ok(mapped[0].fusionReasons && mapped[0].fusionReasons.length === 2);
+
+  assert.equal(mapped[1].verificationStatus, 'POSSIBLE COLLISION');
+  assert.equal(mapped[1].eventSubtype, 'rollover_suspected');
+  assert.deepEqual(mapped[1].involvedTrackIds, ['TRK-0022']);
+});
+

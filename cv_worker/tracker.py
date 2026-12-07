@@ -33,9 +33,21 @@ class TrackedObservation:
     h_px: float
 
 
+def resolve_tracker_config(tracker_type_or_cfg: Optional[str]) -> str:
+    val = (tracker_type_or_cfg or settings.tracker_config).strip().lower()
+    mapping = {
+        "bytetrack": "bytetrack.yaml",
+        "botsort": "botsort.yaml",
+        "ocsort": "ocsort.yaml",
+    }
+    if val in mapping:
+        return mapping[val]
+    return tracker_type_or_cfg or settings.tracker_config
+
+
 class ByteTrackSession:
     """
-    Incremental frame-by-frame YOLOv8 + ByteTrack tracker for a single video.
+    Incremental frame-by-frame YOLOv8 + multi-object tracker (ByteTrack / BoT-SORT / OC-SORT).
     Maintains persistent IDs, class voting, and minimum track length pruning.
     """
 
@@ -51,7 +63,7 @@ class ByteTrackSession:
         self.model = get_yolo_model(model_path)
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
-        self.tracker_config = tracker_config
+        self.tracker_config = resolve_tracker_config(tracker_config)
         self.min_track_length = max(2, int(min_track_length))
         if device_preference == "cuda" and torch.cuda.is_available():
             self.device = "0"

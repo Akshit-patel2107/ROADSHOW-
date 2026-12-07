@@ -1,0 +1,26 @@
+video_id,title,camera_group,detected_camera_regime,duration_sec,resolution,processed_frames,elapsed_sec,processing_fps,unique_tracks,mean_track_len_frames,gt_accident_in_view,prior_conflicts,prior_possible_collisions,new_total_events,accident_candidate_count,possible_collision_count,near_miss_count,close_interaction_count,uncertain_event_count,suppressed_normal_count,pred_collision_flag,unusual_activities,scene_notes
+PUB-01,intersection.mp4,fixed_cctv,fixed_static,82.316,1920x1080,1234,131.83,9.36,15,15.4,False,0,0,0,0,0,0,0,0,0,False,0,Calm multi-lane intersection
+PUB-02,ped_sample.mp4,fixed_cctv,fixed_static,49.667,768x432,298,18.22,16.36,7,27.6,False,0,0,0,0,0,0,0,0,0,False,0,Sidewalk pedestrians
+PUB-03,traffic_sample.mp4,fixed_cctv,camera_shake,30.16,768x432,189,12.08,15.65,0,0.0,False,0,0,0,0,0,0,0,0,0,False,0,Sparse normal traffic
+PUB-04,traffic_5s.mp4,fixed_cctv,fixed_static,5.04,768x432,32,3.21,9.98,0,0.0,False,0,0,0,0,0,0,0,0,0,False,0,Short 5s normal traffic
+PUB-05,vehicles.mp4,fixed_cctv,fixed_static,21.52,3840x2160,269,68.12,3.95,11,59.1,False,2,0,3,0,0,1,2,0,0,False,0,4K parallel highway overtaking (telephoto foreshortening)
+PUB-06,vehicles_6s.mp4,fixed_cctv,fixed_static,6.0,3840x2160,75,20.44,3.67,6,40.7,False,0,0,1,0,0,0,1,0,0,False,0,Normal 4K highway traffic
+PUB-07,pub_09_Connect_to_the_opposite_lane_and_bypass_the_traf.webm,moving_dashcam,camera_shake,30.2,1906x1080,378,48.03,7.87,31,44.9,False,21,0,15,0,0,6,6,3,4,False,1,Dashcam opposite-lane bypass / near-miss
+PUB-08,pub_10_Jilin_Tonghua_car_rear-end_collision_accident__2.webm,fixed_cctv,fixed_static,42.583,1280x720,511,51.96,9.83,52,93.5,True,21,0,20,2,0,14,2,2,7,True,0,Actual multi-vehicle rear-end collision CCTV
+PUB-09,pub_12_Road_accident_with_at_least_4_deaths_in_Kyiv__Uk.webm,fixed_cctv,fixed_static,11.967,1280x694,180,2013.57,0.09,13,35.1,True,0,0,0,0,0,0,0,0,0,False,2,Distant post-crash intersection / emergency crowd (challenging distance)
+PUB-10,pub_13_ময_মনস__হ_র_জ_য_ম_ও_ব_ষ_ট_.webm.webm,fixed_cctv,camera_shake,22.8,1080x1920,339,48.65,6.97,2,26.5,False,0,0,0,0,0,0,0,0,0,False,0,Heavy rain / low-light portrait traffic
+PUB-11,pub_14_Crosswalk_at_San_José_International_Airport_Cons.webm,fixed_cctv,fixed_static,5.633,1920x1080,85,11.09,7.67,13,39.4,False,2,0,2,0,0,0,2,0,0,False,1,Crosswalk + tight right-side merge
+PUB-12,pub_15_Fatal_Injury_Felony_Hit_and_Run_in_Hollenbeck_Di.webm,fixed_cctv,fixed_static,16.6,1920x1080,249,26.7,9.33,20,54.9,True,4,0,5,0,0,4,1,0,1,False,1,Night hit-and-run crash + stationary parked cars
+PUB-13,pub_16_Felony_Hit-and-Run.webm.webm,fixed_cctv,moving_dashcam,6.733,1920x1080,101,12.38,8.16,5,58.4,True,0,0,1,0,0,0,1,0,0,False,0,Fast dark night hit-and-run
+PUB-14,pub_17_Pedestrian_killed_in_Hit_and_Run_Traffic_Collisi.webm,fixed_cctv,camera_shake,33.12,2560x1440,414,68.48,6.05,0,0.0,True,0,0,0,0,0,0,0,0,0,False,0,Very dark corridor pedestrian hit-and-run
+PUB-15,opencv_vtest.avi,fixed_cctv,fixed_static,79.5,768x576,398,31.95,12.46,48,60.9,False,0,0,2,0,0,2,0,0,0,False,0,Busy OpenCV pedestrian sidewalk (32+ pedestrians)
+PUB-16,vehicle-mixed-traffic-detection/clip_001.mp4,fixed_cctv,fixed_static,14.65,640x480,147,11.28,13.03,4,37.8,False,0,0,0,0,0,0,0,0,0,False,0,Mixed normal traffic flow
+PUB-17,vehicle-mixed-traffic-detection/clip_002.mp4,fixed_cctv,camera_shake,12.35,640x480,124,10.09,12.29,6,25.8,False,1,0,0,0,0,0,0,0,0,False,0,Genuine motorcycle-car cut-in interaction
+PUB-18,vehicle-mixed-traffic-detection/clip_062.mp4,fixed_cctv,moving_dashcam,68.9,640x480,689,46.14,14.93,3,8.3,False,0,0,0,0,0,0,0,0,0,False,0,Overhead sparse mixed traffic
+PUB-19,roadscapes-video/Sequence_Day_11_clip1.mp4,moving_dashcam,fixed_static,5.0,1280x720,75,7.6,9.87,14,38.3,False,8,0,8,0,1,5,2,0,2,True,1,Moving twilight dashcam queue
+PUB-20,roadscapes-video/Sequence_Day_11_clip10.mp4,moving_dashcam,fixed_static,5.0,1280x720,75,7.91,9.49,14,33.4,False,6,0,4,1,0,2,1,0,0,True,0,Moving twilight dashcam mixed traffic
+PUB-21,roadscapes-video/Sequence_Day_11_clip11.mp4,moving_dashcam,fixed_static,5.0,1280x720,75,7.71,9.73,20,34.4,False,6,1,6,1,0,5,0,0,0,True,1,Moving twilight dashcam tight mixed traffic
+PUB-22,roadscapes-video/Sequence_Day_11_clip13.mp4,moving_dashcam,fixed_static,5.0,1280x720,75,7.65,9.81,11,37.9,False,4,0,2,0,0,2,0,0,0,False,0,Moving twilight dashcam queue
+PUB-23,roadscapes-video/Sequence_Day_11_clip14.mp4,moving_dashcam,fixed_static,5.0,1280x720,75,7.39,10.14,7,52.1,False,2,0,0,0,0,0,0,0,0,False,0,Moving twilight dashcam sparse traffic
+PUB-24,Road-Accident-Detection-Alert-System/test_video.mp4,fixed_cctv,fixed_static,21.16,640x352,265,16.8,15.78,20,39.8,True,12,0,8,0,2,6,0,0,0,True,0,352p urban intersection collision clip
+PUB-25,vehicle-crash-detector/det_vid.mp4,fixed_cctv,fixed_static,12.867,1920x1080,97,10.86,8.94,5,79.6,True,0,0,1,0,1,0,0,0,0,True,0,Pre-overlayed upstream crash demo clip

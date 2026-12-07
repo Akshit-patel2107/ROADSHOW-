@@ -560,6 +560,18 @@ export function ConflictEventsPage() {
                     category={selectedEvent.riskCategory}
                     score={selectedEvent.riskScore}
                   />
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {selectedEvent.verificationStatus && (
+                      <span className="px-2 py-0.5 rounded bg-[#EDF4EC] border border-[#DCE5DC] text-[11px] font-mono font-semibold text-[#344B45]">
+                        {selectedEvent.verificationStatus}
+                      </span>
+                    )}
+                    {selectedEvent.eventSubtype && (
+                      <span className="px-2 py-0.5 rounded bg-[#F5F8F2] border border-[#DCE5DC] text-[11px] font-mono text-[#52645C]">
+                        {selectedEvent.eventSubtype}
+                      </span>
+                    )}
+                  </div>
                   <h2 className="text-lg font-medium text-[#344B45] pt-1">
                     {selectedEvent.conflictType}
                   </h2>

@@ -1,0 +1,80 @@
+[
+  {
+    "case": "A",
+    "name": "Normal traffic steady headway",
+    "passed": true,
+    "detail": "conflicts=0"
+  },
+  {
+    "case": "B",
+    "name": "Parallel overtaking bbox overlap suppressed as non-accident",
+    "passed": true,
+    "detail": "collisions=0, suppressed=1"
+  },
+  {
+    "case": "C",
+    "name": "Intersection crossing smooth passage (0 false collisions)",
+    "passed": true,
+    "detail": "total_events=1, collisions=0"
+  },
+  {
+    "case": "D",
+    "name": "Adjacent opposite-lane traffic suppressed",
+    "passed": true,
+    "detail": "conflicts=0"
+  },
+  {
+    "case": "E",
+    "name": "Rear-end collision verified",
+    "passed": true,
+    "detail": "status=ACCIDENT CANDIDATE, subtype=rear_end_collision"
+  },
+  {
+    "case": "F",
+    "name": "Side-impact rolling deflection collision without full halt",
+    "passed": true,
+    "detail": "status=ACCIDENT CANDIDATE, subtype=side_impact_t_bone"
+  },
+  {
+    "case": "G",
+    "name": "Head-on collision verified",
+    "passed": true,
+    "detail": "status=ACCIDENT CANDIDATE, subtype=head_on_collision"
+  },
+  {
+    "case": "H",
+    "name": "Sideswipe lane-change impact",
+    "passed": true,
+    "detail": "status=ACCIDENT CANDIDATE, subtype=sideswipe_lane_change"
+  },
+  {
+    "case": "I",
+    "name": "Pedestrian-vehicle crossing near miss",
+    "passed": true,
+    "detail": "status=NEAR MISS, type=Pedestrian versus vehicle"
+  },
+  {
+    "case": "J",
+    "name": "Motorcycle vs turning vehicle conflict",
+    "passed": true,
+    "detail": "status=NEAR MISS, subtype=vru_vehicle_conflict"
+  },
+  {
+    "case": "K",
+    "name": "Single-vehicle rollover/loss-of-control detected cleanly",
+    "passed": true,
+    "detail": "status=POSSIBLE COLLISION, subtype=rollover_suspected"
+  },
+  {
+    "case": "L",
+    "name": "Dashcam ego-motion pan compensation eliminates drift conflicts",
+    "passed": true,
+    "detail": "conflicts=0"
+  },
+  {
+    "case": "M",
+    "name": "Tracker ID-switch ambiguity never escalated to ACCIDENT CANDIDATE",
+    "passed": true,
+    "detail": "statuses=['UNCERTAIN EVENT', 'NEAR MISS']"
+  }
+]

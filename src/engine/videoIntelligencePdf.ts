@@ -106,13 +106,16 @@ export function downloadAiVideoSummaryPdf(
     summary.majorIncidents.forEach((inc, idx) => {
       ensureSpace(64);
       addBody(
-        `${idx + 1}. [${inc.severity}] ${inc.category} at ${inc.timestampLabel} (${inc.durationSec.toFixed(1)}s) — Confidence ${Math.round(inc.confidenceScore * 100)}%`,
+        `${idx + 1}. [${inc.severity}${inc.verificationStateLabel ? ` · ${inc.verificationStateLabel}` : ''}] ${inc.category} at ${inc.timestampLabel} (${inc.durationSec.toFixed(1)}s) — Confidence ${Math.round(inc.confidenceScore * 100)}%`,
         { bold: true }
       );
       addBody(
         `Involved: ${inc.objectsInvolved.join(', ')} (${inc.trackIds.join(' ↔ ') || 'N/A'}) · TTC: ${inc.ttcSec !== null ? `${inc.ttcSec.toFixed(2)}s` : 'N/A'} · PET: ${inc.petSec !== null ? `${inc.petSec.toFixed(2)}s` : 'N/A'} · Sep: ${inc.minSeparationText}`,
         { indent: 12 }
       );
+      if (inc.fusionReasons && inc.fusionReasons.length > 0) {
+        addBody(`Evidence Fusion: ${inc.fusionReasons.slice(0, 2).join('; ')}`, { indent: 12 });
+      }
       addBody(`${inc.description} [${inc.verificationStatus}]`, { indent: 12 });
       y += 4;
     });

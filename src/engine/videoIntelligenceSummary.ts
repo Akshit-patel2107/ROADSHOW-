@@ -26,17 +26,25 @@ function mapRiskToClassification(
   ev: ConflictEvent
 ): 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' {
   if (
+    ev.verificationStatus === 'ACCIDENT CANDIDATE' ||
+    ev.verificationStatus === 'POSSIBLE COLLISION' ||
     ev.riskCategory === 'Critical' ||
     ev.severity === 'critical' ||
     ev.interactionTier === 'Suspected accident' ||
-    ev.interactionTier === 'Possible collision'
+    ev.interactionTier === 'Possible collision' ||
+    ev.interactionTier === 'Accident candidate'
   ) {
     return 'CRITICAL';
   }
-  if (ev.riskCategory === 'High' || ev.severity === 'high') {
+  if (ev.verificationStatus === 'NEAR MISS' || ev.riskCategory === 'High' || ev.severity === 'high') {
     return 'HIGH';
   }
-  if (ev.riskCategory === 'Medium' || ev.severity === 'moderate' || ev.severity === 'medium') {
+  if (
+    ev.verificationStatus === 'UNCERTAIN EVENT' ||
+    ev.riskCategory === 'Medium' ||
+    ev.severity === 'moderate' ||
+    ev.severity === 'medium'
+  ) {
     return 'MEDIUM';
   }
   return 'LOW';
@@ -152,10 +160,13 @@ export function buildRoadshadowAiVideoSummary(
 
   const possibleCollisions = dedupedEvents.filter(
     (e) =>
+      e.verificationStatus === 'ACCIDENT CANDIDATE' ||
+      e.verificationStatus === 'POSSIBLE COLLISION' ||
       e.conflictType === 'Possible collision' ||
       e.conflictType === 'Suspected accident' ||
       e.interactionTier === 'Possible collision' ||
-      e.interactionTier === 'Suspected accident'
+      e.interactionTier === 'Suspected accident' ||
+      e.interactionTier === 'Accident candidate'
   );
 
   // 1. Executive Summary (grounded in real observed metrics)
@@ -230,13 +241,20 @@ export function buildRoadshadowAiVideoSummary(
         ttcSec: ev.estimatedTtcSec,
         petSec: ev.estimatedPetSec ?? null,
         minSeparationText: minSepText,
+        verificationStateLabel: ev.verificationStatus,
+        eventSubtype: ev.eventSubtype,
+        fusionReasons: ev.fusionReasons,
         verificationStatus:
+          ev.verificationStatus === 'ACCIDENT CANDIDATE' ||
+          ev.verificationStatus === 'POSSIBLE COLLISION' ||
           ev.interactionTier === 'Possible collision' ||
           ev.interactionTier === 'Suspected accident' ||
           ev.conflictType === 'Possible collision' ||
           ev.conflictType === 'Suspected accident'
-            ? `Possible collision / Requires human verification (${ev.validationStatus || 'Pending review'})`
-            : ev.validationStatus || 'Pending review',
+            ? `${ev.verificationStatus || 'Possible collision'} / Requires human verification (${ev.validationStatus || 'Pending review'})`
+            : ev.verificationStatus
+              ? `${ev.verificationStatus} (${ev.validationStatus || 'Pending review'})`
+              : ev.validationStatus || 'Pending review',
       };
     })
     .sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || a.timestampSec - b.timestampSec);

@@ -83,6 +83,14 @@ export interface ProcessingTimings {
 
 export type EngineMode = 'GEMINI_AI' | 'CV_SERVICE' | 'DEVELOPMENT_FALLBACK' | 'DEMONSTRATION';
 
+export type VerificationStatusLabel =
+  | 'NORMAL TRAFFIC'
+  | 'CLOSE INTERACTION'
+  | 'NEAR MISS'
+  | 'POSSIBLE COLLISION'
+  | 'ACCIDENT CANDIDATE'
+  | 'UNCERTAIN EVENT';
+
 export type MeasurementQuality =
   | 'calibrated'
   | 'uncalibrated_pixel'
@@ -237,6 +245,18 @@ export interface CvConflictEvidence {
   evidence_quality?: 'high' | 'moderate' | 'low';
   explanation?: string;
   assumptions?: string[];
+  max_bbox_iou?: number | null;
+  geometry_pattern?: string | null;
+  post_behavior?: string | null;
+  speed_drop_ratio_a?: number | null;
+  speed_drop_ratio_b?: number | null;
+  heading_deflection_deg?: number | null;
+  roi_motion_impulse?: number | null;
+  track_stability_score?: number | null;
+  occlusion_suspected?: boolean;
+  id_switch_suspected?: boolean;
+  fusion_reasons?: string[];
+  suppression_reasons?: string[];
 }
 
 export interface CvConflictRecord {
@@ -259,6 +279,9 @@ export interface CvConflictRecord {
   measurement_mode?: 'calibrated' | 'uncalibrated_pixel';
   movement_direction?: string;
   interaction_tier?: string;
+  verification_status?: VerificationStatusLabel | string;
+  event_subtype?: string;
+  evidence_score?: number;
   duration_sec?: number;
   evidence?: CvConflictEvidence;
 }
@@ -341,6 +364,9 @@ export interface RoadshadowAiVideoSummary {
     petSec: number | null;
     minSeparationText: string;
     verificationStatus: string;
+    verificationStateLabel?: VerificationStatusLabel;
+    eventSubtype?: string;
+    fusionReasons?: string[];
   }>;
   chronologicalTimeline: Array<{
     id: string;
@@ -626,13 +652,24 @@ export interface ConflictEvent {
   estimatedPetSec?: number | null;
   evasiveManeuverDetected?: boolean;
   interactionTier?:
+    | 'Accident candidate'
     | 'Possible collision'
     | 'Suspected accident'
     | 'Collision-like interaction'
     | 'Observed collision candidate'
     | 'Near miss'
+    | 'Close interaction'
+    | 'Uncertain event'
+    | 'Normal traffic'
     | 'Elevated trajectory conflict'
     | 'Potential conflict';
+  verificationStatus?: VerificationStatusLabel;
+  eventSubtype?: string;
+  evidenceScore?: number | null;
+  fusionReasons?: string[];
+  maxBboxIoU?: number | null;
+  postBehavior?: string | null;
+  trackStabilityScore?: number | null;
   durationSec?: number;
   estimatedMinSeparationPx: number | null;
   estimatedMinSeparationMeters?: number | null;
