@@ -1,0 +1,28 @@
+{
+  "remote.portsAttributes": {
+    "3000": {
+      "label": "ROADSHOW Live Site (Frontend + Backend + Gemini AI)",
+      "onAutoForward": "openBrowserOnce",
+      "elevateIfNeeded": true
+    },
+    "8000": {
+      "label": "ROADSHOW CV Worker (Internal Only - Do Not Expose)",
+      "onAutoForward": "ignore"
+    }
+  },
+  "files.watcherExclude": {
+    "**/ROADSHADOW_DATA/**": true,
+    "**/cv_worker/.venv/**": true,
+    "**/cv_worker/jobs_data/**": true,
+    "**/cv_worker/.ultralytics/**": true,
+    "**/uploads/**": true,
+    "**/.git/objects/**": true,
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "**/ROADSHADOW_DATA/**": true,
+    "**/cv_worker/.venv/**": true,
+    "**/cv_worker/jobs_data/**": true,
+    "**/dist/**": true
+  }
+}

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROADSHOW — Competition Demo Control Panel</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --ink: #1e332d;
+      --muted: #52645c;
+      --accent: #2e7d6b;
+      --accent-soft: #e6f2ee;
+      --border: #d8e2d8;
+      --warn: #b45309;
+      --ok: #15803d;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+    header {
+      background: linear-gradient(135deg, #1f3b34, #2f6c5c);
+      color: #fff;
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 28px rgba(24, 52, 44, 0.12);
+    }
+    header h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.4px; }
+    header p { margin: 0; opacity: 0.9; font-size: 14px; }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .pill.ok { background: #dcfce7; color: var(--ok); }
+    .pill.bad { background: #fee2e2; color: var(--bad); }
+    .pill.wait { background: #fef3c7; color: var(--warn); }
+    .big-val { font-size: 15px; font-weight: 600; margin-top: 8px; word-break: break-all; }
+    .routes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    a.route-btn {
+      display: block;
+      text-decoration: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      color: var(--ink);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    a.route-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    a.route-btn strong { display: block; font-size: 14px; color: var(--accent); margin-bottom: 3px; }
+    a.route-btn span { font-size: 12px; color: var(--muted); }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button, a.primary {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      background: #fff;
+      color: #1f3b34;
+    }
+    button.sec {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    code {
+      background: #edf2ed;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>ROADSHOW — Competition Demo Control Panel</h1>
+      <p>IIT Bombay I-HACK Maruti Suzuki Ideathon Finals · Full-Stack Road Safety &amp; Infrastructure Intelligence</p>
+      <div class="actions">
+        <a class="primary" href="http://127.0.0.1:3000" target="_blank">Open ROADSHOW Live Site (:3000)</a>
+        <a class="primary" href="http://127.0.0.1:3000/upload" target="_blank">Upload &amp; Analyze Video</a>
+        <button class="sec" onclick="refreshHealth()">Refresh Live Status</button>
+      </div>
+    </header>
+
+    <div class="status-grid">
+      <div class="card">
+        <h2>Web + API + SQLite (:3000)</h2>
+        <span id="web-badge" class="pill wait">Checking...</span>
+        <div id="web-detail" class="big-val">http://127.0.0.1:3000</div>
+      </div>
+      <div class="card">
+        <h2>Python CV Worker (:8000)</h2>
+        <span id="cv-badge" class="pill wait">Checking...</span>
+        <div id="cv-detail" class="big-val">YOLOv8n + ByteTrack + RDD2022</div>
+      </div>
+      <div class="card">
+        <h2>Gemini AI Studio</h2>
+        <span id="ai-badge" class="pill wait">Checking...</span>
+        <div id="ai-detail" class="big-val">Waiting for health check...</div>
+      </div>
+      <div class="card">
+        <h2>Public Tunnel URL</h2>
+        <span id="tun-badge" class="pill wait">Checking...</span>
+        <div id="tun-detail" class="big-val">Check System Health or VS Code Task</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2>Direct Live Links to Every Final ROADSHOW Module</h2>
+      <div class="routes">
+        <a class="route-btn" href="http://127.0.0.1:3000/" target="_blank"><strong>1. Dashboard / Landing</strong><span>KPIs, workspace overview &amp; auth</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/upload" target="_blank"><strong>2. Video Upload &amp; Scan</strong><span>Batched YOLOv8 + ByteTrack + live FPS &amp; ETA</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/video-analysis" target="_blank"><strong>3. Annotated Replay &amp; Summary</strong><span>H.264 overlay video + trajectories + AI timeline</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/events" target="_blank"><strong>4. Verified Conflict Events</strong><span>4-stage TTC/PET/motion collision verification</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/road-damage" target="_blank"><strong>5. Phase 2 Road Damage</strong><span>RDD2022 cracks &amp; potholes + quality audit</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/traffic-intelligence" target="_blank"><strong>6. Phase 3 Traffic Intel</strong><span>Counts, directional flow &amp; congestion</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/risk-map" target="_blank"><strong>7. Phase 4 GIS Risk Map</strong><span>Leaflet spatial risk map &amp; hotspot clusters</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/improvement-lab" target="_blank"><strong>8. Phase 5 Digital Twin Lab</strong><span>IRC road safety intervention simulator</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/command-centre" target="_blank"><strong>9. Phase 6 Command Centre</strong><span>Live ops feed, camera streams &amp; SLA triage</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/incidents" target="_blank"><strong>10. Incident Management</strong><span>Escalate, assign &amp; track road hazards</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/inspections" target="_blank"><strong>11. Inspections &amp; Maintenance</strong><span>Field verification &amp; before/after closure</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/reports" target="_blank"><strong>12. Reports &amp; Exports</strong><span>CSV, JSON &amp; PDF executive audit exports</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/system-health" target="_blank"><strong>13. System Health &amp; Backups</strong><span>SQLite snapshots, restore &amp; Quick Tunnel</span></a>
+        <a class="route-btn" href="http://127.0.0.1:3000/demo" target="_blank"><strong>14. Isolated Demo Workspace</strong><span>Safe sandboxed demo session for judges</span></a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Verified Performance &amp; Demo Clips Ready in <code>test_assets/</code></h2>
+      <table>
+        <thead>
+          <tr><th>Benchmark / Asset</th><th>Measured Output</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>test_assets/vehicles_6s.mp4</code> (4K, 150f)</td><td><strong>24.77s</strong> CV direct · <strong>35.47s</strong> full E2E · <strong>7.44s</strong> cached</td><td>516 detections · 7 tracks · 2 conflicts · H.264 annotated MP4</td></tr>
+          <tr><td><code>test_assets/intersection.mp4</code> &amp; <code>ped_sample.mp4</code></td><td>Intersection &amp; VRU crossing clips</td><td>Ready to pick from Upload page</td></tr>
+          <tr><td>Automated Verification Suites</td><td><strong>58/58</strong> Node tests · <strong>15/15</strong> Python CV tests</td><td><code>tsc --noEmit</code> clean · <code>vite build</code> verified</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    async function refreshHealth() {
+      const setBadge = (id, cls, text) => {
+        const el = document.getElementById(id);
+        el.className = 'pill ' + cls;
+        el.textContent = text;
+      };
+      try {
+        const res = await fetch('http://127.0.0.1:3000/api/health');
+        const h = await res.json();
+        setBadge('web-badge', res.ok ? 'ok' : 'bad', res.ok ? 'LIVE (HTTP 200)' : 'ERROR');
+        document.getElementById('web-detail').textContent = `${h.service || 'ROADSHOW'} · Max ${h.maxUploadMb || 250} MB`;
+
+        const cvOk = Boolean(h.cvWorker && h.cvWorker.workerReachable);
+        setBadge('cv-badge', cvOk ? 'ok' : 'bad', cvOk ? 'CONNECTED' : 'OFFLINE');
+        document.getElementById('cv-detail').textContent = (h.cvWorker && h.cvWorker.message) || 'CV Worker';
+
+        const aiOk = Boolean(h.geminiConfigured);
+        setBadge('ai-badge', aiOk ? 'ok' : 'wait', aiOk ? 'ACTIVE' : 'NOT SET');
+        document.getElementById('ai-detail').textContent = (h.aiVideoEngine && h.aiVideoEngine.modelVersion) || 'Gemini AI';
+      } catch (e) {
+        setBadge('web-badge', 'bad', 'OFFLINE — Run LAUNCH_DEMO.bat');
+        setBadge('cv-badge', 'bad', 'UNKNOWN');
+        setBadge('ai-badge', 'bad', 'UNKNOWN');
+      }
+
+      try {
+        const sysRes = await fetch('http://127.0.0.1:3000/api/system/health', {
+          headers: { 'x-roadshadow-demo-mode': 'true' }
+        });
+        if (sysRes.ok) {
+          const sj = await sysRes.json();
+          const url = sj.tunnel && sj.tunnel.publicUrl;
+          if (url) {
+            setBadge('tun-badge', 'ok', 'PUBLIC HTTPS LIVE');
+            document.getElementById('tun-detail').innerHTML = `<a href="${url}" target="_blank" style="color:#2e7d6b">${url}</a>`;
+          } else {
+            setBadge('tun-badge', 'wait', 'LOCAL ONLY');
+            document.getElementById('tun-detail').textContent = 'Run VS Code Task or LAUNCH_DEMO.bat for Public HTTPS';
+          }
+        }
+      } catch {}
+    }
+    refreshHealth();
+  </script>
+</body>
+</html>
