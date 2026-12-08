@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ROADSHOW: Launch & Open Live Demo Site (Recommended)",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\vs_code_launch.ps1\"",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ROADSHOW: Launch & Open in Demo Workspace Mode (/demo)",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\vs_code_launch.ps1\" -DemoRoute",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ROADSHOW: Stop All Demo Servers",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\vs_code_stop.ps1\"",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ROADSHOW: Open Competition Demo Panel",
+      "type": "shell",
+      "command": "Start-Process \"${workspaceFolder}\\LIVE_DEMO_PANEL.html\"",
+      "presentation": {
+        "reveal": "silent",
+        "close": true
+      }
+    },
+    {
+      "label": "ROADSHOW: Open Live Site in Browser",
+      "type": "shell",
+      "command": "Start-Process 'http://127.0.0.1:3000'",
+      "presentation": {
+        "reveal": "silent",
+        "close": true
+      }
+    }
+  ]
+}

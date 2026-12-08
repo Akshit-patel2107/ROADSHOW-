@@ -1,5 +1,4 @@
 @echo off
 setlocal
-call "%~dp0..\stop-roadshow.bat"
-echo [DONE] ROADSHOW demo servers stopped.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0vs_code_stop.ps1"
 pause

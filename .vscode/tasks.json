@@ -2,94 +2,38 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "ROADSHOW: Start CV Worker (:8000)",
+      "label": "ROADSHOW: Launch & Open Live Demo Site (Recommended)",
       "type": "shell",
-      "isBackground": true,
-      "options": {
-        "cwd": "${workspaceFolder}\\cv_worker",
-        "env": {
-          "YOLO_CONFIG_DIR": "${workspaceFolder}\\cv_worker\\.ultralytics"
-        }
-      },
-      "command": "& \"${workspaceFolder}\\cv_worker\\.venv\\Scripts\\python.exe\" -m uvicorn main:app --host 127.0.0.1 --port 8000",
-      "problemMatcher": {
-        "owner": "python",
-        "pattern": {
-          "regexp": "^(.*)$",
-          "file": 1
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "Started server process",
-          "endsPattern": "Application startup complete"
-        }
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\COMPETITION_DEMO\\vs_code_launch.ps1\"",
+      "group": {
+        "kind": "build",
+        "isDefault": true
       },
       "presentation": {
-        "group": "roadshow",
         "reveal": "always",
-        "panel": "dedicated"
-      }
+        "panel": "shared"
+      },
+      "problemMatcher": []
     },
     {
-      "label": "ROADSHOW: Start Web + Backend Server (:3000)",
+      "label": "ROADSHOW: Launch & Open in Demo Workspace Mode (/demo)",
       "type": "shell",
-      "isBackground": true,
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "env": {
-          "NODE_ENV": "production"
-        }
-      },
-      "command": "npm.cmd start",
-      "problemMatcher": {
-        "owner": "node",
-        "pattern": {
-          "regexp": "^(.*)$",
-          "file": 1
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "tsx server\\.ts",
-          "endsPattern": "server_started"
-        }
-      },
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\COMPETITION_DEMO\\vs_code_launch.ps1\" -DemoRoute",
       "presentation": {
-        "group": "roadshow",
         "reveal": "always",
-        "panel": "dedicated"
-      }
+        "panel": "shared"
+      },
+      "problemMatcher": []
     },
     {
-      "label": "ROADSHOW: Start Fast Public Tunnel (Cloudflare)",
+      "label": "ROADSHOW: Stop All Demo Servers",
       "type": "shell",
-      "isBackground": true,
-      "command": "& 'C:\\Program Files (x86)\\cloudflared\\cloudflared.exe' tunnel --no-autoupdate --url http://127.0.0.1:3000",
-      "problemMatcher": {
-        "owner": "custom",
-        "pattern": {
-          "regexp": "^(.*)$",
-          "file": 1
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "Requesting new quick Tunnel",
-          "endsPattern": "trycloudflare\\.com"
-        }
-      },
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}\\COMPETITION_DEMO\\vs_code_stop.ps1\"",
       "presentation": {
-        "group": "roadshow",
         "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
-      "label": "ROADSHOW: Open Live Site in VS Code / Browser",
-      "type": "shell",
-      "command": "Start-Process 'http://127.0.0.1:3000'",
-      "presentation": {
-        "reveal": "silent",
-        "close": true
-      }
+        "panel": "shared"
+      },
+      "problemMatcher": []
     },
     {
       "label": "ROADSHOW: Open Competition Demo Panel",
@@ -101,18 +45,13 @@
       }
     },
     {
-      "label": "ROADSHOW: Host Full Stack (CV Worker + Web Server + Fast Public URL)",
-      "dependsOn": [
-        "ROADSHOW: Start CV Worker (:8000)",
-        "ROADSHOW: Start Web + Backend Server (:3000)",
-        "ROADSHOW: Start Fast Public Tunnel (Cloudflare)"
-      ],
-      "dependsOrder": "parallel",
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
-      "problemMatcher": []
+      "label": "ROADSHOW: Open Live Site in Browser",
+      "type": "shell",
+      "command": "Start-Process 'http://127.0.0.1:3000'",
+      "presentation": {
+        "reveal": "silent",
+        "close": true
+      }
     }
   ]
 }

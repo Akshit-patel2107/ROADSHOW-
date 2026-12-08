@@ -8,15 +8,13 @@
 
 ## 1. 1-Click Launch on Competition Day (Inside VS Code)
 
-### Method A — Directly From VS Code (Recommended)
-1. Open `ROADSHOW--main` in **VS Code**.
-2. Press **`Ctrl + Shift + P`** -> type **`Tasks: Run Task`** -> select:
-   **`ROADSHOW: Host Full Stack (CV Worker + Web Server + Fast Public URL)`**
-3. Three dedicated VS Code terminal tabs launch automatically:
-   - **CV Worker (`:8000`):** `YOLOv8n + ByteTrack + RDD2022 + 4-stage Collision Verifier`
-   - **Web + API + SQLite Server (`:3000`):** Pre-built React frontend, Auth/RBAC, SQLite WAL, & Gemini AI Studio
-   - **Cloudflare Fast Public Tunnel:** Prints a fast HTTPS public URL (`https://*.trycloudflare.com`) right in the terminal (uploads in ~19s vs 6–7 min on Dev Tunnels!)
-4. Open **`http://127.0.0.1:3000`** on your presentation laptop *(7.2s uploads!)* or share the printed `https://*.trycloudflare.com` link with judges.
+### Method A — Directly From VS Code (Works Whether You Open `ROADSHOW--main` OR `COMPETITION_DEMO`!)
+1. Open either **`ROADSHOW--main`** or **`ROADSHOW--main\COMPETITION_DEMO`** in **VS Code**.
+2. **Fastest Shortcut:** Press **`Ctrl + Shift + B`** *(Default Build Task)* — **or** press **`Ctrl + Shift + P`** -> **`Tasks: Run Task`** -> pick:
+   - **`ROADSHOW: Launch & Open Live Demo Site (Recommended)`** *(opens live site + judge panel automatically)*, **or**
+   - **`ROADSHOW: Launch & Open in Demo Workspace Mode (/demo)`** *(opens straight into isolated Demo Workspace `/demo`)*
+3. It automatically clears old ports, launches `:8000` (CV Worker) + `:3000` (Web + Backend + SQLite + Gemini), starts a fast Cloudflare HTTPS link (`https://*.trycloudflare.com`), and opens the site in your browser in ~10 seconds.
+4. To stop servers cleanly later from VS Code, run task **`ROADSHOW: Stop All Demo Servers`**.
 
 ### Method B — 1-Click Windows Script (Inside This Folder)
 - **Start Full Demo + Public Tunnel:** Double-click [`LAUNCH_DEMO.bat`](LAUNCH_DEMO.bat) (or run `.\COMPETITION_DEMO\LAUNCH_DEMO.bat` in VS Code Terminal).
