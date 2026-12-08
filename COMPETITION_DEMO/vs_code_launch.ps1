@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch]$NoTunnel,
   [switch]$NoBrowser,
   [switch]$DemoRoute
@@ -37,8 +37,14 @@ Write-Host "=====================================================" -ForegroundCo
 Stop-PortListeners -Ports @(3000, 8000)
 Start-Sleep -Milliseconds 600
 
-# 2. Verify Python venv & frontend dist build
+# 2. First-time ZIP / fresh laptop auto-setup if node_modules, venv, or base weights are missing
+$NodeMods = Join-Path $RepoRoot "node_modules"
 $PyExe = Join-Path $RepoRoot "cv_worker\.venv\Scripts\python.exe"
+$YoloWt = Join-Path $RepoRoot "cv_worker\yolov8n.pt"
+if ((-not (Test-Path $NodeMods)) -or (-not (Test-Path $PyExe)) -or (-not (Test-Path $YoloWt))) {
+  Write-Host "[FIRST RUN] Fresh download detected — running automatic laptop setup..." -ForegroundColor Yellow
+  & (Join-Path $DemoDir "SETUP_NEW_LAPTOP.ps1") -SkipTests
+}
 if (-not (Test-Path $PyExe)) {
   Write-Error "Python CV virtual environment not found at $PyExe"
 }
