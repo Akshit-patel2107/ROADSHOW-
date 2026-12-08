@@ -3,7 +3,7 @@
 **AI Road Safety Intelligence, Local-First Hybrid Storage & Automatic Video Summary Platform**  
 *See the Risk Before the Accident.*
 
-Developed by **TEAM ADIT** (**Akshit Patel** & **Shah Darshil**) for the **i-Hack Ideathon | IIT Bombay**.
+Developed by **TEAM ADIT** (**Akshit Patel**) for the **i-Hack Ideathon | IIT Bombay**.
 
 ---
 
