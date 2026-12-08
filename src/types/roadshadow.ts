@@ -858,6 +858,15 @@ export interface ProcessingJob {
   modelVersion: string;
   analyzedFrames: number;
   processingTimeMs: number;
+  processingFps?: number;
+  etaSeconds?: number;
+  deviceUsed?: string;
+  stageTimings?: {
+    prep_ms?: number;
+    fast_scan_ms?: number;
+    detailed_ms?: number;
+    saving_ms?: number;
+  };
   detectedObjectCount: number;
   trackingCount: number;
   conflictCount: number;

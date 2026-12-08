@@ -1568,14 +1568,30 @@ export function UploadVideoPage() {
                 </div>
 
                 {isPipelineActive(workflowStatus) && (
-                  <div className="flex items-center gap-2 text-xs text-[#52645C]">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#398B78] shrink-0" />
-                    <span>
-                      {workflowStatus === 'Uploading'
-                        ? `Uploading footage to server (${uploadProgress}%)...`
-                        : activeJob?.stageMessage ||
-                          `Stage: ${workflowStatus}...`}
-                    </span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#52645C]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#398B78] shrink-0" />
+                        <span className="truncate">
+                          {workflowStatus === 'Uploading'
+                            ? `Uploading footage to server (${uploadProgress}%)...`
+                            : activeJob?.stageMessage ||
+                              `Stage: ${workflowStatus}...`}
+                        </span>
+                      </div>
+                      {workflowStatus !== 'Uploading' && (activeJob?.processingFps || activeJob?.etaSeconds !== undefined) && (
+                        <span className="shrink-0 font-mono text-[11px] text-[#344B45] tabular-nums">
+                          {activeJob?.processingFps ? `${activeJob.processingFps.toFixed(1)} FPS` : ''}
+                          {activeJob?.processingFps && activeJob?.etaSeconds !== undefined ? ' · ' : ''}
+                          {activeJob?.etaSeconds !== undefined
+                            ? activeJob.etaSeconds >= 60
+                              ? `ETA ~${Math.floor(activeJob.etaSeconds / 60)}m ${Math.round(activeJob.etaSeconds % 60)}s`
+                              : `ETA ~${Math.max(0, Math.round(activeJob.etaSeconds))}s`
+                            : ''}
+                          {activeJob?.deviceUsed ? ` · ${activeJob.deviceUsed.toUpperCase()}` : ''}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
 

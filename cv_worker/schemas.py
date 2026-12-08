@@ -258,6 +258,10 @@ class CvJobStatusResponse(BaseModel):
     processed_frames: int = 0
     total_frames: int = 0
     processing_time_ms: int = 0
+    processing_fps: Optional[float] = None
+    eta_seconds: Optional[float] = None
+    device_used: Optional[str] = None
+    stage_timings: Optional[Dict[str, int]] = None
     error: Optional[str] = None
     warnings: List[str] = Field(default_factory=list)
     created_at: str
@@ -280,6 +284,9 @@ class CvAnalysisResultSchema(BaseModel):
     coverage: Optional[CvCoverageSchema] = None
     thresholds: Dict[str, Any]
     processing_time_ms: int
+    processing_fps: Optional[float] = None
+    device_used: Optional[str] = None
+    stage_timings: Optional[Dict[str, int]] = None
     warnings: List[str] = Field(default_factory=list)
     annotated_video_ready: bool = False
     snapshot_timestamps_sec: List[float] = Field(default_factory=list)

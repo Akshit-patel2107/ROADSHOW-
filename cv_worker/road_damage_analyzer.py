@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
+import torch
 from ultralytics import YOLO
 
 import config  # noqa: E402,F401 - ensures YOLO_CONFIG_DIR is configured
@@ -509,25 +510,55 @@ def analyze_image_road_damage(
     }
 
 
-def analyze_video_road_damage(
-    video_path: Path,
-    conf_threshold: float = 0.28,
-    damage_sample_stride: int = 5,
-    target_width: int = 960,
-    camera_samples_by_frame: Optional[Dict[int, CameraMotionSample]] = None,
-    vehicle_boxes_by_frame: Optional[Dict[int, List[Tuple[float, float, float, float]]]] = None,
-    model_path: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Dedicated Phase 2 road-damage pipeline streaming over video frames safely."""
-    model, resolved_path = get_road_damage_model(model_path)
-    if model is None:
+class RoadDamageSession:
+    """Reusable batched RDD2022 road-damage analyzer so video passes can share decoded frames."""
+
+    def __init__(
+        self,
+        orig_w: int,
+        orig_h: int,
+        conf_threshold: float = 0.28,
+        target_width: int = 960,
+        device: str = "auto",
+        model_path: Optional[str] = None,
+    ) -> None:
+        self.model, self.resolved_path = get_road_damage_model(model_path)
+        self.orig_w = int(orig_w)
+        self.orig_h = int(orig_h)
+        self.conf_threshold = float(conf_threshold)
+        self.target_width = int(target_width)
+        mps_avail = hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        if device == "cuda" and torch.cuda.is_available():
+            self.device = "0"
+        elif device == "mps" and mps_avail:
+            self.device = "mps"
+        elif device == "cpu":
+            self.device = "cpu"
+        elif torch.cuda.is_available():
+            self.device = "0"
+        elif mps_avail:
+            self.device = "mps"
+        else:
+            self.device = "cpu"
+        self.use_half = self.device == "0"
+        self.associator = RoadDefectAssociator(self.orig_w, self.orig_h)
+        self.quality_records: List[FrameQualityAssessment] = []
+        self.raw_observations_count = 0
+        self.sampled_frames = 0
+        self.errored_frames = 0
+
+    @property
+    def available(self) -> bool:
+        return self.model is not None
+
+    def unavailable_result(self) -> Dict[str, Any]:
         return {
             "status": "unavailable",
             "model_name": "rdd2022_yolov8n (not installed)",
             "supported_categories": list(RDD2022_CATEGORY_CODES.keys()),
             "unsupported_categories": UNSUPPORTED_DEFECT_CATEGORIES,
             "inspection_status": "UNAVAILABLE",
-            "reason": f"Road damage weights missing at {resolved_path}",
+            "reason": f"Road damage weights missing at {self.resolved_path}",
             "sampled_frames": 0,
             "suitable_frames": 0,
             "degraded_frames": 0,
@@ -537,6 +568,179 @@ def analyze_video_road_damage(
             "counts_by_category": {},
             "counts_by_severity": {},
         }
+
+    def process_batch(
+        self,
+        samples: Sequence[
+            Tuple[
+                int,
+                float,
+                np.ndarray,
+                Optional[CameraMotionSample],
+                Optional[List[Tuple[float, float, float, float]]],
+            ]
+        ],
+    ) -> None:
+        if self.model is None or not samples:
+            return
+
+        predict_frames: List[np.ndarray] = []
+        predict_meta: List[Tuple[int, float, FrameQualityAssessment, Optional[List[Tuple[float, float, float, float]]]]] = []
+
+        for frame_idx, ts_sec, frame, cam_samp, veh_boxes in samples:
+            if self.sampled_frames >= 1200:
+                break
+            try:
+                fh, fw = frame.shape[:2]
+                if self.target_width and fw > self.target_width:
+                    scale = self.target_width / float(fw)
+                    proc_h = max(2, int(round(fh * scale) // 2 * 2))
+                    proc_frame = cv2.resize(frame, (self.target_width, proc_h), interpolation=cv2.INTER_AREA)
+                else:
+                    proc_frame = frame
+
+                self.associator.step_camera(cam_samp)
+                qual = assess_frame_quality(
+                    proc_frame,
+                    frame_number=frame_idx,
+                    timestamp_sec=ts_sec,
+                    cam_sample=cam_samp,
+                    vehicle_boxes_norm=veh_boxes,
+                )
+                self.quality_records.append(qual)
+                self.sampled_frames += 1
+
+                if qual.brightness_mean >= 18.0:
+                    predict_frames.append(proc_frame)
+                    predict_meta.append((frame_idx, ts_sec, qual, veh_boxes))
+            except Exception:
+                self.errored_frames += 1
+
+        if not predict_frames:
+            return
+
+        try:
+            rd_kwargs: Dict[str, Any] = {
+                "source": predict_frames,
+                "batch": len(predict_frames),
+                "conf": self.conf_threshold,
+                "imgsz": 640,
+                "device": self.device,
+                "verbose": False,
+            }
+            if self.use_half:
+                rd_kwargs["half"] = True
+            res_list = self.model.predict(**rd_kwargs)
+            names = self.model.names
+            for res, proc_frame, (frame_idx, ts_sec, qual, veh_boxes) in zip(res_list, predict_frames, predict_meta):
+                if res.boxes is None or len(res.boxes) == 0:
+                    continue
+                ph, pw = proc_frame.shape[:2]
+                boxes = res.boxes
+                xyxy = boxes.xyxy.cpu().numpy()
+                confs = boxes.conf.cpu().numpy()
+                clss = boxes.cls.cpu().numpy()
+                for b_i in range(len(xyxy)):
+                    cls_name = str(names.get(int(clss[b_i]), "")).strip().lower()
+                    if cls_name not in RDD2022_CATEGORY_CODES:
+                        continue
+                    x1, y1, x2, y2 = [float(v) for v in xyxy[b_i]]
+                    xn = max(0.0, min(1.0, x1 / max(1, pw)))
+                    yn = max(0.0, min(1.0, y1 / max(1, ph)))
+                    wn = max(0.0, min(1.0 - xn, (x2 - x1) / max(1, pw)))
+                    hn = max(0.0, min(1.0 - yn, (y2 - y1) / max(1, ph)))
+                    cy_n = yn + hn * 0.5
+                    if cy_n < 0.28:
+                        continue
+                    if _is_inside_vehicle_box(xn, yn, wn, hn, veh_boxes):
+                        continue
+                    conf = float(confs[b_i])
+                    self.raw_observations_count += 1
+                    self.associator.add_observation(
+                        DefectObservation(
+                            frame_number=frame_idx,
+                            timestamp_sec=ts_sec,
+                            category=cls_name,
+                            rdd_code=RDD2022_CATEGORY_CODES[cls_name],
+                            confidence=round(conf, 4),
+                            x_norm=xn,
+                            y_norm=yn,
+                            w_norm=wn,
+                            h_norm=hn,
+                            quality_status=qual.quality_status,
+                            quality_flags=qual.flags,
+                        )
+                    )
+        except Exception:
+            self.errored_frames += len(predict_frames)
+
+    def finalize(self) -> Dict[str, Any]:
+        if self.model is None:
+            return self.unavailable_result()
+
+        grouped_defects = self.associator.finalize(is_single_image=False)
+        suitable_cnt = sum(1 for q in self.quality_records if q.quality_status == "suitable")
+        degraded_cnt = sum(1 for q in self.quality_records if q.quality_status == "degraded")
+        insuff_cnt = sum(1 for q in self.quality_records if q.quality_status == "insufficient")
+        all_flags = sorted({f for q in self.quality_records for f in q.flags})
+
+        suitable_frac = suitable_cnt / max(1, len(self.quality_records))
+        if len(self.quality_records) == 0:
+            inspection_status = "INSUFFICIENT_EVIDENCE"
+        elif suitable_frac < 0.25 and insuff_cnt >= max(1, int(0.45 * len(self.quality_records))):
+            inspection_status = "LOW_VISIBILITY_INSUFFICIENT_EVIDENCE"
+        elif degraded_cnt + insuff_cnt > int(0.5 * len(self.quality_records)):
+            inspection_status = "PARTIAL_QUALITY_DEGRADED"
+        else:
+            inspection_status = "COMPLETED"
+
+        by_cat: Dict[str, int] = {}
+        by_sev: Dict[str, int] = {}
+        for d in grouped_defects:
+            by_cat[d.category] = by_cat.get(d.category, 0) + 1
+            by_sev[d.severity] = by_sev.get(d.severity, 0) + 1
+
+        dup_suppressed = max(0, self.raw_observations_count - len(grouped_defects))
+        return {
+            "status": "ok",
+            "model_name": Path(self.resolved_path).name,
+            "model_benchmark": "RDD2022 YOLOv8n (D00, D10, D20, D40; AGPL-3.0)",
+            "supported_categories": list(RDD2022_CATEGORY_CODES.keys()),
+            "unsupported_categories": UNSUPPORTED_DEFECT_CATEGORIES,
+            "inspection_status": inspection_status,
+            "sampled_frames": self.sampled_frames,
+            "suitable_frames": suitable_cnt,
+            "degraded_frames": degraded_cnt,
+            "insufficient_frames": insuff_cnt,
+            "skipped_corrupt_frames": self.errored_frames,
+            "raw_defect_observations": self.raw_observations_count,
+            "unique_defects": len(grouped_defects),
+            "duplicates_grouped": dup_suppressed,
+            "quality_flags": all_flags,
+            "counts_by_category": by_cat,
+            "counts_by_severity": by_sev,
+            "defects": [d.__dict__ for d in grouped_defects],
+            "limitations_note": (
+                "Supports RDD2022 D00/D10/D20/D40 (longitudinal, transverse, alligator cracks, potholes). "
+                "Waterlogging, loose debris, broken edges, and faded markings are not covered without dedicated weights. "
+                "Monocular bounding boxes cannot measure exact physical depth in centimeters."
+            ),
+        }
+
+
+def analyze_video_road_damage(
+    video_path: Path,
+    conf_threshold: float = 0.28,
+    damage_sample_stride: int = 5,
+    target_width: int = 960,
+    camera_samples_by_frame: Optional[Dict[int, CameraMotionSample]] = None,
+    vehicle_boxes_by_frame: Optional[Dict[int, List[Tuple[float, float, float, float]]]] = None,
+    model_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Dedicated Phase 2 road-damage pipeline streaming over video frames in batches."""
+    model, resolved_path = get_road_damage_model(model_path)
+    if model is None:
+        return RoadDamageSession(1, 1, conf_threshold=conf_threshold, model_path=model_path).unavailable_result()
 
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -565,16 +769,19 @@ def analyze_video_road_damage(
         if orig_w <= 0 or orig_h <= 0:
             raise ValueError("Invalid video frame geometry.")
 
-        associator = RoadDefectAssociator(orig_w, orig_h)
+        session = RoadDamageSession(
+            orig_w=orig_w,
+            orig_h=orig_h,
+            conf_threshold=conf_threshold,
+            target_width=target_width,
+            model_path=model_path,
+        )
         stride = max(1, int(damage_sample_stride))
-        quality_records: List[FrameQualityAssessment] = []
-        raw_observations_count = 0
         frame_idx = 0
         last_ts = 0.0
-        sampled_frames = 0
-        errored_frames = 0
+        batch: List[Tuple[int, float, np.ndarray, Optional[CameraMotionSample], Optional[List[Tuple[float, float, float, float]]]]] = []
 
-        while sampled_frames < 1200:
+        while session.sampled_frames + len(batch) < 1200:
             if frame_idx % stride != 0:
                 if not cap.grab():
                     break
@@ -594,121 +801,17 @@ def analyze_video_road_damage(
             )
             last_ts = max(last_ts, ts_sec)
 
-            try:
-                proc_frame = frame
-                if target_width and orig_w > target_width:
-                    scale = target_width / float(orig_w)
-                    proc_h = max(2, int(round(orig_h * scale) // 2 * 2))
-                    proc_frame = cv2.resize(frame, (target_width, proc_h), interpolation=cv2.INTER_AREA)
-
-                cam_samp = camera_samples_by_frame.get(frame_idx) if camera_samples_by_frame else None
-                veh_boxes = vehicle_boxes_by_frame.get(frame_idx) if vehicle_boxes_by_frame else None
-                associator.step_camera(cam_samp)
-
-                qual = assess_frame_quality(
-                    proc_frame,
-                    frame_number=frame_idx,
-                    timestamp_sec=ts_sec,
-                    cam_sample=cam_samp,
-                    vehicle_boxes_norm=veh_boxes,
-                )
-                quality_records.append(qual)
-                sampled_frames += 1
-
-                # Skip inference only if pitch-black unreadable frame (<18 brightness); still run degraded frames cautiously
-                if qual.brightness_mean >= 18.0:
-                    res_list = model.predict(source=proc_frame, conf=conf_threshold, imgsz=640, verbose=False)
-                    if res_list and res_list[0].boxes is not None and len(res_list[0].boxes) > 0:
-                        ph, pw = proc_frame.shape[:2]
-                        boxes = res_list[0].boxes
-                        xyxy = boxes.xyxy.cpu().numpy()
-                        confs = boxes.conf.cpu().numpy()
-                        clss = boxes.cls.cpu().numpy()
-                        names = model.names
-                        for b_i in range(len(xyxy)):
-                            cls_name = str(names.get(int(clss[b_i]), "")).strip().lower()
-                            if cls_name not in RDD2022_CATEGORY_CODES:
-                                continue
-                            x1, y1, x2, y2 = [float(v) for v in xyxy[b_i]]
-                            xn = max(0.0, min(1.0, x1 / max(1, pw)))
-                            yn = max(0.0, min(1.0, y1 / max(1, ph)))
-                            wn = max(0.0, min(1.0 - xn, (x2 - x1) / max(1, pw)))
-                            hn = max(0.0, min(1.0 - yn, (y2 - y1) / max(1, ph)))
-                            cy_n = yn + hn * 0.5
-                            # Road-region filter: suppress sky/treetop false positives and detections inside moving cars
-                            if cy_n < 0.28:
-                                continue
-                            if _is_inside_vehicle_box(xn, yn, wn, hn, veh_boxes):
-                                continue
-                            conf = float(confs[b_i])
-                            raw_observations_count += 1
-                            associator.add_observation(
-                                DefectObservation(
-                                    frame_number=frame_idx,
-                                    timestamp_sec=ts_sec,
-                                    category=cls_name,
-                                    rdd_code=RDD2022_CATEGORY_CODES[cls_name],
-                                    confidence=round(conf, 4),
-                                    x_norm=xn,
-                                    y_norm=yn,
-                                    w_norm=wn,
-                                    h_norm=hn,
-                                    quality_status=qual.quality_status,
-                                    quality_flags=qual.flags,
-                                )
-                            )
-            except Exception:
-                errored_frames += 1
+            cam_samp = camera_samples_by_frame.get(frame_idx) if camera_samples_by_frame else None
+            veh_boxes = vehicle_boxes_by_frame.get(frame_idx) if vehicle_boxes_by_frame else None
+            batch.append((frame_idx, ts_sec, frame, cam_samp, veh_boxes))
+            if len(batch) >= 8:
+                session.process_batch(batch)
+                batch.clear()
 
             frame_idx += 1
 
-        grouped_defects = associator.finalize(is_single_image=False)
-        suitable_cnt = sum(1 for q in quality_records if q.quality_status == "suitable")
-        degraded_cnt = sum(1 for q in quality_records if q.quality_status == "degraded")
-        insuff_cnt = sum(1 for q in quality_records if q.quality_status == "insufficient")
-        all_flags = sorted({f for q in quality_records for f in q.flags})
-
-        suitable_frac = suitable_cnt / max(1, len(quality_records))
-        if len(quality_records) == 0:
-            inspection_status = "INSUFFICIENT_EVIDENCE"
-        elif suitable_frac < 0.25 and insuff_cnt >= max(1, int(0.45 * len(quality_records))):
-            inspection_status = "LOW_VISIBILITY_INSUFFICIENT_EVIDENCE"
-        elif degraded_cnt + insuff_cnt > int(0.5 * len(quality_records)):
-            inspection_status = "PARTIAL_QUALITY_DEGRADED"
-        else:
-            inspection_status = "COMPLETED"
-
-        by_cat: Dict[str, int] = {}
-        by_sev: Dict[str, int] = {}
-        for d in grouped_defects:
-            by_cat[d.category] = by_cat.get(d.category, 0) + 1
-            by_sev[d.severity] = by_sev.get(d.severity, 0) + 1
-
-        dup_suppressed = max(0, raw_observations_count - len(grouped_defects))
-        return {
-            "status": "ok",
-            "model_name": Path(resolved_path).name,
-            "model_benchmark": "RDD2022 YOLOv8n (D00, D10, D20, D40; AGPL-3.0)",
-            "supported_categories": list(RDD2022_CATEGORY_CODES.keys()),
-            "unsupported_categories": UNSUPPORTED_DEFECT_CATEGORIES,
-            "inspection_status": inspection_status,
-            "sampled_frames": sampled_frames,
-            "suitable_frames": suitable_cnt,
-            "degraded_frames": degraded_cnt,
-            "insufficient_frames": insuff_cnt,
-            "skipped_corrupt_frames": errored_frames,
-            "raw_defect_observations": raw_observations_count,
-            "unique_defects": len(grouped_defects),
-            "duplicates_grouped": dup_suppressed,
-            "quality_flags": all_flags,
-            "counts_by_category": by_cat,
-            "counts_by_severity": by_sev,
-            "defects": [d.__dict__ for d in grouped_defects],
-            "limitations_note": (
-                "Supports RDD2022 D00/D10/D20/D40 (longitudinal, transverse, alligator cracks, potholes). "
-                "Waterlogging, loose debris, broken edges, and faded markings are not covered without dedicated weights. "
-                "Monocular bounding boxes cannot measure exact physical depth in centimeters."
-            ),
-        }
+        if batch:
+            session.process_batch(batch)
+        return session.finalize()
     finally:
         cap.release()

@@ -29,6 +29,8 @@ class CvWorkerSettings:
     default_min_track_length: int = int(os.getenv("CV_MIN_TRACK_LENGTH", "10"))
     default_sample_stride: int = int(os.getenv("CV_SAMPLE_STRIDE", "1"))
     default_max_width: int = int(os.getenv("CV_MAX_WIDTH", "1280"))
+    default_batch_size: int = int(os.getenv("CV_BATCH_SIZE", "8"))
+    allow_local_paths: bool = os.getenv("CV_ALLOW_LOCAL_PATHS", "true").strip().lower() in ("1", "true", "yes")
     max_gap_frames_for_kinematics: int = int(os.getenv("CV_MAX_GAP_FRAMES", "5"))
     jobs_dir: Path = Path(os.getenv("CV_JOBS_DIR", str(BASE_DIR / "jobs_data")))
     max_upload_bytes: int = int(os.getenv("CV_MAX_UPLOAD_MB", "512")) * 1024 * 1024

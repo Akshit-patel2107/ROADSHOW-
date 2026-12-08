@@ -78,6 +78,15 @@ def _run_job_worker(job_id: str, video_path: Path, job_dir: Path, config: Analys
             processing_time_ms=int((time.perf_counter() - t0) * 1000),
         )
 
+    def on_metrics(metrics: Dict[str, Any]) -> None:
+        updates: Dict[str, Any] = {
+            "processing_time_ms": int((time.perf_counter() - t0) * 1000),
+        }
+        for key in ("processing_fps", "eta_seconds", "device_used", "stage_timings"):
+            if key in metrics:
+                updates[key] = metrics[key]
+        _update_job(job_id, **updates)
+
     try:
         result = process_video_pipeline(
             job_id=job_id,
@@ -86,6 +95,7 @@ def _run_job_worker(job_id: str, video_path: Path, job_dir: Path, config: Analys
             config=config,
             progress_cb=on_progress,
             cancel_check=lambda: _is_cancelled(job_id),
+            metrics_cb=on_metrics,
         )
         if _is_cancelled(job_id):
             return
@@ -93,14 +103,26 @@ def _run_job_worker(job_id: str, video_path: Path, job_dir: Path, config: Analys
         result_path = job_dir / "result.json"
         result_path.write_text(result.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
 
+        fps_label = f"{result.processing_fps:.1f} FPS · " if result.processing_fps else ""
+        print(
+            f"[CV_WORKER] job={job_id} device={result.device_used or 'cpu'} "
+            f"fps={result.processing_fps or 0:.2f} total_ms={result.processing_time_ms} "
+            f"timings={result.stage_timings}",
+            flush=True,
+        )
+
         _update_job(
             job_id,
             status="completed",
             progress=100,
-            stage_message=f"Completed ({result.detections_summary.unique_tracks} tracks, {len(result.conflicts)} conflicts).",
+            stage_message=f"Completed ({fps_label}{result.detections_summary.unique_tracks} tracks, {len(result.conflicts)} conflicts).",
             processed_frames=result.video_metadata.processed_frames,
             total_frames=result.video_metadata.total_frames,
             processing_time_ms=result.processing_time_ms,
+            processing_fps=result.processing_fps,
+            eta_seconds=0.0,
+            device_used=result.device_used,
+            stage_timings=result.stage_timings,
             warnings=result.warnings,
             result_path=str(result_path),
         )
@@ -215,6 +237,61 @@ async def analyze_video(
         }
 
     EXECUTOR.submit(_run_job_worker, job_id, input_path, job_dir, config)
+    return {"job_id": job_id, "status": "queued"}
+
+
+@app.post("/analyze-local", status_code=202, dependencies=[Depends(verify_api_key)])
+async def analyze_local_video(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Zero-copy local filesystem handoff when Express and CV worker run on the same host."""
+    if not settings.allow_local_paths:
+        raise HTTPException(status_code=403, detail="Local path handoff is disabled on this CV worker.")
+    raw_path = str(payload.get("file_path") or "").strip()
+    if not raw_path:
+        raise HTTPException(status_code=400, detail="Missing file_path.")
+    video_path = Path(raw_path).resolve()
+    ext = video_path.suffix.lower()
+    if ext not in {".mp4", ".mov", ".avi", ".webm"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported video extension '{ext}'.")
+    if not video_path.exists() or not video_path.is_file():
+        raise HTTPException(status_code=404, detail="Local video file not found.")
+    size_bytes = video_path.stat().st_size
+    if size_bytes <= 0:
+        raise HTTPException(status_code=400, detail="Local video file is empty.")
+    if size_bytes > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail="Video exceeds CV worker max upload size.")
+
+    raw_cfg = payload.get("config")
+    try:
+        config = AnalysisConfigRequest.model_validate(raw_cfg) if isinstance(raw_cfg, dict) else AnalysisConfigRequest()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid config: {exc}") from exc
+
+    job_id = f"cvjob_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
+    job_dir = settings.jobs_dir / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    now = _now_iso()
+    with JOBS_LOCK:
+        JOB_STORE[job_id] = {
+            "job_id": job_id,
+            "status": "queued",
+            "progress": 2,
+            "stage_message": "Queued (zero-copy local handoff) for YOLOv8 + ByteTrack...",
+            "processed_frames": 0,
+            "total_frames": 0,
+            "processing_time_ms": 0,
+            "processing_fps": None,
+            "eta_seconds": None,
+            "device_used": None,
+            "stage_timings": None,
+            "error": None,
+            "warnings": [],
+            "created_at": now,
+            "updated_at": now,
+            "job_dir": str(job_dir),
+            "result_path": None,
+        }
+
+    EXECUTOR.submit(_run_job_worker, job_id, video_path, job_dir, config)
     return {"job_id": job_id, "status": "queued"}
 
 

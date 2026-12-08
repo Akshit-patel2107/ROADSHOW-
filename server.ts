@@ -523,6 +523,35 @@ function getCvWorkerHeaders(): Record<string, string> {
   return apiKey ? { 'X-API-Key': apiKey } : {};
 }
 
+function isLoopbackServiceUrl(rawUrl: string): boolean {
+  try {
+    const h = new URL(rawUrl).hostname.toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1';
+  } catch {
+    return false;
+  }
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, idx: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const runWorker = async () => {
+    while (cursor < items.length) {
+      const idx = cursor;
+      cursor += 1;
+      results[idx] = await worker(items[idx], idx);
+    }
+  };
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, () => runWorker());
+  await Promise.all(workers);
+  return results;
+}
+
 let cachedFfmpegBin: string | null | undefined;
 function resolveFfmpegExecutable(): string | null {
   if (cachedFfmpegBin !== undefined) return cachedFfmpegBin;
@@ -1038,6 +1067,15 @@ interface ServerJob {
   modelVersion: string;
   analyzedFrames: number;
   processingTimeMs: number;
+  processingFps?: number;
+  etaSeconds?: number;
+  deviceUsed?: string;
+  stageTimings?: {
+    prep_ms?: number;
+    fast_scan_ms?: number;
+    detailed_ms?: number;
+    saving_ms?: number;
+  };
   detectedObjectCount: number;
   trackingCount: number;
   conflictCount: number;
@@ -1771,7 +1809,22 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       }
 
       const prepStart = Date.now();
-      const probe = await probeAndThumbnailVideo(localFile.fullPath, localFile.fileName);
+      const existingVideoRow = sqliteDb.getVideoById(current.videoId);
+      const cachedWidth = Number(existingVideoRow?.width || 0);
+      const cachedHeight = Number(existingVideoRow?.height || 0);
+      const cachedDur = Number(existingVideoRow?.duration_sec || 0);
+      const cachedFps = Number(existingVideoRow?.fps || 0);
+      const probe: ProbedVideoMeta =
+        cachedWidth > 0 && cachedHeight > 0 && cachedDur > 0
+          ? {
+              valid: true,
+              width: cachedWidth,
+              height: cachedHeight,
+              fps: cachedFps > 0 ? cachedFps : 25,
+              durationSec: cachedDur,
+              posterUrl: existingVideoRow?.poster_url ? String(existingVideoRow.poster_url) : null,
+            }
+          : await probeAndThumbnailVideo(localFile.fullPath, localFile.fileName);
       if (!probe.valid) {
         throw new Error(probe.error || 'Stored video file could not be decoded.');
       }
@@ -1803,140 +1856,18 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         expected_flow_label: (cfg as unknown as { expectedFlowLabel?: string }).expectedFlowLabel ?? undefined,
       };
 
-      const fileBytes = await fs.promises.readFile(localFile.fullPath);
-      const ext = path.extname(localFile.fileName).toLowerCase();
-      const mime =
-        ext === '.mov'
-          ? 'video/quicktime'
-          : ext === '.webm'
-            ? 'video/webm'
-            : ext === '.avi'
-              ? 'video/x-msvideo'
-              : 'video/mp4';
+      const videoSha256 =
+        existingVideoRow?.sha256 && typeof existingVideoRow.sha256 === 'string'
+          ? String(existingVideoRow.sha256)
+          : await computeFileSha256(localFile.fullPath);
+      const cacheKey = crypto
+        .createHash('sha256')
+        .update(JSON.stringify({ v: 'v2_batched_pipe', ownerId: current.ownerId, videoSha256, workerConfig }))
+        .digest('hex');
+      const cvCacheDir = path.join(ANALYSES_DIR, 'cv_cache');
+      const cvCacheFile = path.join(cvCacheDir, `${cacheKey}.json`);
 
-      const form = new FormData();
-      form.append('video', new Blob([fileBytes], { type: mime }), localFile.fileName);
-      form.append('config_json', JSON.stringify(workerConfig));
-
-      current.status = 'Processing';
-      current.progress = 12;
-      current.stageMessage = 'Submitting video to Python YOLOv8 + ByteTrack CV worker...';
-      current.updatedAt = new Date().toISOString();
-      persistJobsSnapshot();
-
-      const submitResp = await fetch(`${cvUrl}/analyze`, {
-        method: 'POST',
-        headers: getCvWorkerHeaders(),
-        body: form,
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!submitResp.ok) {
-        const errText = await submitResp.text().catch(() => '');
-        throw new Error(
-          `CV worker rejected analysis request (HTTP ${submitResp.status}): ${errText.slice(0, 200)}`
-        );
-      }
-
-      const submitted = (await submitResp.json()) as { job_id: string };
-      current.pyJobId = submitted.job_id;
-      current.stageMessage = 'CV worker processing frames with YOLOv8 + ByteTrack...';
-      current.updatedAt = new Date().toISOString();
-      persistJobsSnapshot();
-
-      const deadline = Date.now() + CV_SERVICE_TIMEOUT_MS;
-      let lastProgressAt = Date.now();
-      let lastProgressKey = '';
-      let timedOutReason: string | null = null;
-      while (Date.now() < deadline) {
-        const live = jobStore.get(jobId);
-        if (!live || live.status === 'Cancelled') {
-          await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
-            method: 'POST',
-            headers: getCvWorkerHeaders(),
-            signal: AbortSignal.timeout(5000),
-          }).catch(() => {});
-          return;
-        }
-
-        await new Promise((r) => setTimeout(r, 750));
-
-        const statusResp = await fetch(
-          `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}`,
-          {
-            headers: getCvWorkerHeaders(),
-            signal: AbortSignal.timeout(10000),
-          }
-        );
-        if (!statusResp.ok) {
-          throw new Error(`Lost connection to CV worker job status (HTTP ${statusResp.status}).`);
-        }
-        const pyJob = (await statusResp.json()) as {
-          status: string;
-          progress: number;
-          stage_message: string;
-          processed_frames: number;
-          error?: string;
-        };
-
-        const progressKey = `${pyJob.status}|${pyJob.progress}|${pyJob.processed_frames}|${pyJob.stage_message}`;
-        if (progressKey !== lastProgressKey) {
-          lastProgressKey = progressKey;
-          lastProgressAt = Date.now();
-        } else if (Date.now() - lastProgressAt >= CV_SERVICE_STALL_TIMEOUT_MS) {
-          timedOutReason = `CV worker stalled with no progress for ${Math.round(CV_SERVICE_STALL_TIMEOUT_MS / 1000)}s.`;
-          break;
-        }
-
-        live.progress = Math.min(88, Math.max(12, Math.round(pyJob.progress * 0.85)));
-        live.stageMessage = pyJob.stage_message || 'Running YOLOv8 + ByteTrack inference...';
-        live.analyzedFrames = pyJob.processed_frames || live.analyzedFrames;
-        live.updatedAt = new Date().toISOString();
-        persistJobsSnapshot();
-
-        if (pyJob.status === 'completed') break;
-        if (pyJob.status === 'failed') {
-          throw new Error(pyJob.error || 'Python CV worker failed while processing video.');
-        }
-        if (pyJob.status === 'cancelled') {
-          live.status = 'Cancelled';
-          live.stageMessage = 'Cancelled in CV worker.';
-          live.updatedAt = new Date().toISOString();
-          persistJobsSnapshot();
-          return;
-        }
-      }
-
-      const afterPoll = jobStore.get(jobId);
-      if (!afterPoll || afterPoll.status === 'Cancelled') return;
-      if (timedOutReason || Date.now() >= deadline) {
-        await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
-          method: 'POST',
-          headers: getCvWorkerHeaders(),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
-        throw new Error(
-          timedOutReason || `CV worker timed out after ${Math.round(CV_SERVICE_TIMEOUT_MS / 1000)}s.`
-        );
-      }
-
-      afterPoll.status = 'Saving Results';
-      afterPoll.progress = 90;
-      afterPoll.stageMessage = 'Fetching tracks, conflicts, and annotated video from CV worker...';
-      afterPoll.updatedAt = new Date().toISOString();
-      persistJobsSnapshot();
-
-      const resResp = await fetch(
-        `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/result`,
-        {
-          headers: getCvWorkerHeaders(),
-          signal: AbortSignal.timeout(30000),
-        }
-      );
-      if (!resResp.ok) {
-        throw new Error(`Unable to fetch CV analysis result (HTTP ${resResp.status}).`);
-      }
-
-      const cvResult = (await resResp.json()) as {
+      type CvResultPayload = {
         model_version: string;
         tracker: string;
         video_metadata: CvVideoMetadata;
@@ -1952,45 +1883,263 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         snapshot_timestamps_sec?: number[];
         thresholds: CvThresholds;
         processing_time_ms: number;
+        processing_fps?: number;
+        device_used?: string;
+        stage_timings?: { prep_ms?: number; fast_scan_ms?: number; detailed_ms?: number; saving_ms?: number };
         warnings: string[];
         annotated_video_ready: boolean;
         road_damage?: Record<string, unknown>;
         traffic_intelligence?: Record<string, unknown>;
       };
 
+      let cvResult: CvResultPayload | null = null;
       let annotatedVideoUrl: string | undefined;
       let annotatedVideoPath: string | undefined;
-      if (cvResult.annotated_video_ready) {
+      let cacheHit = false;
+      let pyJobIdUsed = 'cached';
+
+      if (!current.forceRefresh && fs.existsSync(cvCacheFile)) {
         try {
-          const vidResp = await fetch(
-            `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/annotated-video`,
-            {
-              headers: getCvWorkerHeaders(),
-              signal: AbortSignal.timeout(60000),
-            }
-          );
-          if (vidResp.ok) {
-            const buf = Buffer.from(await vidResp.arrayBuffer());
-            if (buf.length > 1024) {
-              const savedProc = await storageProvider.saveProcessedVideo(afterPoll.videoId, buf);
+          const cachedObj = JSON.parse(await fs.promises.readFile(cvCacheFile, 'utf8')) as {
+            cvResult: CvResultPayload;
+            cachedAnnotatedVideoPath?: string;
+          };
+          const annOk =
+            !cachedObj.cvResult?.annotated_video_ready ||
+            (cachedObj.cachedAnnotatedVideoPath && fs.existsSync(cachedObj.cachedAnnotatedVideoPath));
+          if (cachedObj.cvResult && annOk) {
+            cvResult = cachedObj.cvResult;
+            if (cachedObj.cachedAnnotatedVideoPath && fs.existsSync(cachedObj.cachedAnnotatedVideoPath)) {
+              const annBytes = await fs.promises.readFile(cachedObj.cachedAnnotatedVideoPath);
+              const savedProc = await storageProvider.saveProcessedVideo(current.videoId, annBytes);
               annotatedVideoPath = savedProc.fullPath;
               annotatedVideoUrl = `/api/uploads/annotated/${encodeURIComponent(savedProc.fileName)}`;
             }
+            cacheHit = true;
+            current.status = 'Saving Results';
+            current.progress = 92;
+            current.stageMessage = 'Matched SHA-256 + CV config cache; restoring verified detections & tracks...';
+            current.updatedAt = new Date().toISOString();
+            persistJobsSnapshot(jobId);
           }
-        } catch (annErr) {
-          structuredLog('WARN', 'cv_annotated_video_fetch_failed', {
-            jobId,
-            error: annErr instanceof Error ? annErr.message : String(annErr),
-          });
+        } catch {
+          cvResult = null;
         }
       }
 
-      // Clean up temporary Python CV worker job artifacts after saving permanent annotated MP4
-      await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/files`, {
-        method: 'DELETE',
-        headers: getCvWorkerHeaders(),
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => {});
+      if (!cvResult) {
+        current.status = 'Processing';
+        current.progress = 12;
+        current.stageMessage = 'Submitting video to Python YOLOv8 + ByteTrack CV worker...';
+        current.updatedAt = new Date().toISOString();
+        persistJobsSnapshot();
+
+        let submitResp: globalThis.Response | null = null;
+        if (isLoopbackServiceUrl(cvUrl)) {
+          try {
+            const localResp = await fetch(`${cvUrl}/analyze-local`, {
+              method: 'POST',
+              headers: {
+                ...getCvWorkerHeaders(),
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ file_path: localFile.fullPath, config: workerConfig }),
+              signal: AbortSignal.timeout(15000),
+            });
+            if (localResp.ok || (localResp.status !== 403 && localResp.status !== 404)) {
+              submitResp = localResp;
+            }
+          } catch {
+            submitResp = null;
+          }
+        }
+
+        if (!submitResp) {
+          const fileBytes = await fs.promises.readFile(localFile.fullPath);
+          const ext = path.extname(localFile.fileName).toLowerCase();
+          const mime =
+            ext === '.mov'
+              ? 'video/quicktime'
+              : ext === '.webm'
+                ? 'video/webm'
+                : ext === '.avi'
+                  ? 'video/x-msvideo'
+                  : 'video/mp4';
+
+          const form = new FormData();
+          form.append('video', new Blob([fileBytes], { type: mime }), localFile.fileName);
+          form.append('config_json', JSON.stringify(workerConfig));
+
+          submitResp = await fetch(`${cvUrl}/analyze`, {
+            method: 'POST',
+            headers: getCvWorkerHeaders(),
+            body: form,
+            signal: AbortSignal.timeout(30000),
+          });
+        }
+
+        if (!submitResp.ok) {
+          const errText = await submitResp.text().catch(() => '');
+          throw new Error(
+            `CV worker rejected analysis request (HTTP ${submitResp.status}): ${errText.slice(0, 200)}`
+          );
+        }
+
+        const submitted = (await submitResp.json()) as { job_id: string };
+        pyJobIdUsed = submitted.job_id;
+        current.pyJobId = submitted.job_id;
+        current.stageMessage = 'CV worker processing frames with YOLOv8 + ByteTrack...';
+        current.updatedAt = new Date().toISOString();
+        persistJobsSnapshot();
+
+        const deadline = Date.now() + CV_SERVICE_TIMEOUT_MS;
+        let lastProgressAt = Date.now();
+        let lastProgressKey = '';
+        let timedOutReason: string | null = null;
+        while (Date.now() < deadline) {
+          const live = jobStore.get(jobId);
+          if (!live || live.status === 'Cancelled') {
+            await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
+              method: 'POST',
+              headers: getCvWorkerHeaders(),
+              signal: AbortSignal.timeout(5000),
+            }).catch(() => {});
+            return;
+          }
+
+          await new Promise((r) => setTimeout(r, 750));
+
+          const statusResp = await fetch(
+            `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}`,
+            {
+              headers: getCvWorkerHeaders(),
+              signal: AbortSignal.timeout(10000),
+            }
+          );
+          if (!statusResp.ok) {
+            throw new Error(`Lost connection to CV worker job status (HTTP ${statusResp.status}).`);
+          }
+          const pyJob = (await statusResp.json()) as {
+            status: string;
+            progress: number;
+            stage_message: string;
+            processed_frames: number;
+            processing_fps?: number;
+            eta_seconds?: number;
+            device_used?: string;
+            stage_timings?: { prep_ms?: number; fast_scan_ms?: number; detailed_ms?: number; saving_ms?: number };
+            error?: string;
+          };
+
+          const progressKey = `${pyJob.status}|${pyJob.progress}|${pyJob.processed_frames}|${pyJob.stage_message}`;
+          if (progressKey !== lastProgressKey) {
+            lastProgressKey = progressKey;
+            lastProgressAt = Date.now();
+          } else if (Date.now() - lastProgressAt >= CV_SERVICE_STALL_TIMEOUT_MS) {
+            timedOutReason = `CV worker stalled with no progress for ${Math.round(CV_SERVICE_STALL_TIMEOUT_MS / 1000)}s.`;
+            break;
+          }
+
+          live.progress = Math.min(88, Math.max(12, Math.round(pyJob.progress * 0.85)));
+          live.stageMessage = pyJob.stage_message || 'Running YOLOv8 + ByteTrack inference...';
+          live.analyzedFrames = pyJob.processed_frames || live.analyzedFrames;
+          if (typeof pyJob.processing_fps === 'number') live.processingFps = pyJob.processing_fps;
+          if (typeof pyJob.eta_seconds === 'number') live.etaSeconds = pyJob.eta_seconds;
+          if (pyJob.device_used) live.deviceUsed = pyJob.device_used;
+          if (pyJob.stage_timings) live.stageTimings = pyJob.stage_timings;
+          live.updatedAt = new Date().toISOString();
+          persistJobsSnapshot();
+
+          if (pyJob.status === 'completed') break;
+          if (pyJob.status === 'failed') {
+            throw new Error(pyJob.error || 'Python CV worker failed while processing video.');
+          }
+          if (pyJob.status === 'cancelled') {
+            live.status = 'Cancelled';
+            live.stageMessage = 'Cancelled in CV worker.';
+            live.updatedAt = new Date().toISOString();
+            persistJobsSnapshot();
+            return;
+          }
+        }
+
+        const afterPollCheck = jobStore.get(jobId);
+        if (!afterPollCheck || afterPollCheck.status === 'Cancelled') return;
+        if (timedOutReason || Date.now() >= deadline) {
+          await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/cancel`, {
+            method: 'POST',
+            headers: getCvWorkerHeaders(),
+            signal: AbortSignal.timeout(5000),
+          }).catch(() => {});
+          throw new Error(
+            timedOutReason || `CV worker timed out after ${Math.round(CV_SERVICE_TIMEOUT_MS / 1000)}s.`
+          );
+        }
+
+        afterPollCheck.status = 'Saving Results';
+        afterPollCheck.progress = 90;
+        afterPollCheck.stageMessage = 'Fetching tracks, conflicts, and annotated video from CV worker...';
+        afterPollCheck.updatedAt = new Date().toISOString();
+        persistJobsSnapshot();
+
+        const resResp = await fetch(
+          `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/result`,
+          {
+            headers: getCvWorkerHeaders(),
+            signal: AbortSignal.timeout(30000),
+          }
+        );
+        if (!resResp.ok) {
+          throw new Error(`Unable to fetch CV analysis result (HTTP ${resResp.status}).`);
+        }
+
+        cvResult = (await resResp.json()) as CvResultPayload;
+
+        if (cvResult.annotated_video_ready) {
+          try {
+            const vidResp = await fetch(
+              `${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/annotated-video`,
+              {
+                headers: getCvWorkerHeaders(),
+                signal: AbortSignal.timeout(60000),
+              }
+            );
+            if (vidResp.ok) {
+              const buf = Buffer.from(await vidResp.arrayBuffer());
+              if (buf.length > 1024) {
+                const savedProc = await storageProvider.saveProcessedVideo(afterPollCheck.videoId, buf);
+                annotatedVideoPath = savedProc.fullPath;
+                annotatedVideoUrl = `/api/uploads/annotated/${encodeURIComponent(savedProc.fileName)}`;
+              }
+            }
+          } catch (annErr) {
+            structuredLog('WARN', 'cv_annotated_video_fetch_failed', {
+              jobId,
+              error: annErr instanceof Error ? annErr.message : String(annErr),
+            });
+          }
+        }
+
+        await fetch(`${cvUrl}/jobs/${encodeURIComponent(submitted.job_id)}/files`, {
+          method: 'DELETE',
+          headers: getCvWorkerHeaders(),
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => {});
+
+        try {
+          await fs.promises.mkdir(cvCacheDir, { recursive: true });
+          await fs.promises.writeFile(
+            cvCacheFile,
+            JSON.stringify({ cvResult, cachedAnnotatedVideoPath: annotatedVideoPath, cachedAt: new Date().toISOString() }),
+            'utf8'
+          );
+        } catch {
+          // Cache write failure is non-fatal
+        }
+      }
+
+      const afterPoll = jobStore.get(jobId);
+      if (!afterPoll || afterPoll.status === 'Cancelled') return;
 
       const effectiveFps = cvResult.video_metadata?.fps || probe.fps || 25;
       const effectiveDuration = cvResult.video_metadata?.duration || probe.durationSec || 0;
@@ -2006,40 +2155,13 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         occurredAtIso: afterPoll.occurredAtIso,
       });
 
-      // Extract real incident & unusual-activity screenshots into ROADSHADOW_DATA/evidence/screenshots/
       const screenshotTargetPath =
         annotatedVideoPath && fs.existsSync(annotatedVideoPath)
           ? annotatedVideoPath
           : localFile.fullPath;
-      for (let idx = 0; idx < Math.min(12, conflictEvents.length); idx += 1) {
-        const ev = conflictEvents[idx];
-        const shot = await extractIncidentScreenshot(
-          screenshotTargetPath,
-          ev.timestampSec,
-          `ev_${afterPoll.videoId}_${idx + 1}.jpg`
-        );
-        if (shot) {
-          const mutableEv = ev as unknown as Record<string, unknown>;
-          mutableEv.evidenceScreenshotPath = shot.fullPath;
-          mutableEv.evidenceScreenshotUrl = shot.url;
-        }
-      }
-
       const unusualActivities: UnusualActivityRecord[] = Array.isArray(cvResult.unusual_activities)
         ? cvResult.unusual_activities.map((ua) => ({ ...ua }))
         : [];
-      for (let idx = 0; idx < Math.min(12, unusualActivities.length); idx += 1) {
-        const ua = unusualActivities[idx];
-        const shot = await extractIncidentScreenshot(
-          screenshotTargetPath,
-          ua.timestamp,
-          `ua_${afterPoll.videoId}_${idx + 1}.jpg`
-        );
-        if (shot) {
-          ua.evidence_screenshot_url = shot.url;
-        }
-      }
-
       const trafficIntervals: TrafficIntervalStat[] = Array.isArray(cvResult.traffic_intervals)
         ? cvResult.traffic_intervals
         : [];
@@ -2054,52 +2176,97 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       };
 
       const warnings = [...(cvResult.warnings || [])];
-      let geminiSummary: GeminiVideoAnalysis | undefined;
-      if (afterPoll.includeGeminiSummary !== false && getGeminiClient()) {
-        try {
-          geminiSummary = await generateGroundedGeminiSummaryFromCv({
-            videoMetadata: cvResult.video_metadata,
-            detectionsSummary: cvResult.detections_summary,
-            tracks: cvResult.tracks || [],
-            conflicts: cvResult.conflicts || [],
-            calibration: cvResult.calibration,
-          });
-        } catch (gemErr) {
-          warnings.push(
-            `Gemini post-CV summary skipped (${gemErr instanceof Error ? gemErr.message.slice(0, 120) : 'unavailable'}); all CV tracks and TTC/PET metrics are preserved.`
-          );
-        }
+      if (cacheHit) {
+        warnings.push('Verified SHA-256 + CV config cache hit; reused identical prior analysis without recomputation.');
       }
+
+      const rawRd = cvResult.road_damage;
+      const rawDefs =
+        rawRd && typeof rawRd === 'object' && Array.isArray((rawRd as { defects?: unknown[] }).defects)
+          ? ((rawRd as { defects: Array<Record<string, unknown>> }).defects)
+          : [];
+
+      const geminiPromise =
+        afterPoll.includeGeminiSummary !== false && getGeminiClient()
+          ? generateGroundedGeminiSummaryFromCv({
+              videoMetadata: cvResult.video_metadata,
+              detectionsSummary: cvResult.detections_summary,
+              tracks: cvResult.tracks || [],
+              conflicts: cvResult.conflicts || [],
+              calibration: cvResult.calibration,
+            }).catch((gemErr) => {
+              warnings.push(
+                `Gemini post-CV summary skipped (${gemErr instanceof Error ? gemErr.message.slice(0, 120) : 'unavailable'}); all CV tracks and TTC/PET metrics are preserved.`
+              );
+              return undefined;
+            })
+          : Promise.resolve(undefined);
+
+      const evShotsPromise = mapWithConcurrency(
+        conflictEvents.slice(0, 12),
+        4,
+        (ev, idx) =>
+          extractIncidentScreenshot(
+            screenshotTargetPath,
+            ev.timestampSec,
+            `ev_${afterPoll.videoId}_${idx + 1}.jpg`
+          ).then((shot) => {
+            if (shot) {
+              const mutableEv = ev as unknown as Record<string, unknown>;
+              mutableEv.evidenceScreenshotPath = shot.fullPath;
+              mutableEv.evidenceScreenshotUrl = shot.url;
+            }
+          })
+      );
+
+      const uaShotsPromise = mapWithConcurrency(
+        unusualActivities.slice(0, 12),
+        4,
+        (ua, idx) =>
+          extractIncidentScreenshot(
+            screenshotTargetPath,
+            ua.timestamp,
+            `ua_${afterPoll.videoId}_${idx + 1}.jpg`
+          ).then((shot) => {
+            if (shot) {
+              ua.evidence_screenshot_url = shot.url;
+            }
+          })
+      );
+
+      const defShotsPromise = mapWithConcurrency(
+        rawDefs.slice(0, 16),
+        4,
+        (d, dIdx) =>
+          extractIncidentScreenshot(
+            localFile.fullPath,
+            Number(d.best_timestamp_sec ?? d.first_timestamp_sec ?? 0),
+            `def_${afterPoll.videoId}_${dIdx + 1}.jpg`
+          )
+      );
+
+      const [geminiSummary, , , defShots] = await Promise.all([
+        geminiPromise,
+        evShotsPromise,
+        uaShotsPromise,
+        defShotsPromise,
+      ]);
 
       const dbVideoRow = sqliteDb.getVideoById(afterPoll.videoId);
       const nowIso = new Date().toISOString();
 
-      // Phase 2: Map Road Damage defects + extract defect evidence frames
+      // Phase 2: Map Road Damage defects + attach parallel defect evidence frames
       let roadDamageSummary: VideoRoadDamageSummary | undefined;
       let roadDefectRows: Array<Record<string, unknown>> = [];
-      const rawRd = cvResult.road_damage;
       if (rawRd && typeof rawRd === 'object') {
-        const rawDefs = Array.isArray((rawRd as { defects?: unknown[] }).defects)
-          ? ((rawRd as { defects: Array<Record<string, unknown>> }).defects)
-          : [];
         const mappedDefects: RoadDefectRecord[] = [];
         for (let dIdx = 0; dIdx < rawDefs.length; dIdx += 1) {
           const d = rawDefs[dIdx];
           const defectCode = String(d.defect_id || `DEF-${String(dIdx + 1).padStart(4, '0')}`);
           const tsSec = Number(d.best_timestamp_sec ?? d.first_timestamp_sec ?? 0);
-          let shotUrl: string | undefined;
-          let shotPath: string | undefined;
-          if (dIdx < 16) {
-            const shot = await extractIncidentScreenshot(
-              localFile.fullPath,
-              tsSec,
-              `def_${afterPoll.videoId}_${dIdx + 1}.jpg`
-            );
-            if (shot) {
-              shotPath = shot.fullPath;
-              shotUrl = shot.url;
-            }
-          }
+          const shot = dIdx < defShots.length ? defShots[dIdx] : null;
+          const shotUrl = shot?.url;
+          const shotPath = shot?.fullPath;
           const rec: RoadDefectRecord & { evidenceScreenshotPath?: string } = {
             id: `def_${afterPoll.videoId}_${defectCode}`,
             defectId: defectCode,
@@ -2341,14 +2508,18 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       afterPoll.trackingCount = (cvResult.tracks || []).length;
       afterPoll.conflictCount = conflictEvents.length;
       afterPoll.processingTimeMs = totalMs;
+      afterPoll.processingFps = cvResult.processing_fps;
+      afterPoll.etaSeconds = 0;
+      afterPoll.deviceUsed = cvResult.device_used;
+      afterPoll.stageTimings = cvResult.stage_timings;
       afterPoll.warnings = warnings;
       afterPoll.timings = {
-        preparationMs: Date.now() - prepStart,
-        fastScanMs: cvResult.processing_time_ms || totalMs,
-        detailedAnalysisMs: 0,
-        mergeMs: 0,
+        preparationMs: cvResult.stage_timings?.prep_ms ?? Date.now() - prepStart,
+        fastScanMs: cvResult.stage_timings?.fast_scan_ms ?? (cvResult.processing_time_ms || totalMs),
+        detailedAnalysisMs: cvResult.stage_timings?.detailed_ms ?? 0,
+        mergeMs: cvResult.stage_timings?.saving_ms ?? 0,
         totalMs,
-        cacheHit: false,
+        cacheHit,
         framesAnalyzed: afterPoll.analyzedFrames,
         segmentsTotal: 1,
         segmentsCompleted: 1,
@@ -2356,7 +2527,7 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         detailedMomentsRefined: 0,
       };
       afterPoll.resultPayload = fullPayload;
-      afterPoll.stageMessage = `Completed (${afterPoll.trackingCount} tracked road users · ${conflictEvents.length} conflict(s) · ${(totalMs / 1000).toFixed(1)}s).`;
+      afterPoll.stageMessage = `${cacheHit ? 'Cached · ' : ''}Completed (${afterPoll.processingFps ? `${afterPoll.processingFps.toFixed(1)} FPS · ` : ''}${afterPoll.trackingCount} tracked road users · ${conflictEvents.length} conflict(s) · ${(totalMs / 1000).toFixed(1)}s).`;
       afterPoll.updatedAt = new Date().toISOString();
       persistJobsSnapshot(jobId);
 
@@ -2409,7 +2580,8 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
       structuredLog('INFO', 'cv_service_job_completed', {
         jobId,
         videoId: afterPoll.videoId,
-        pyJobId: submitted.job_id,
+        pyJobId: pyJobIdUsed,
+        cacheHit,
         tracks: afterPoll.trackingCount,
         detections: afterPoll.detectedObjectCount,
         conflicts: afterPoll.conflictCount,
