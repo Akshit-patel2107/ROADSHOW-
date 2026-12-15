@@ -870,6 +870,21 @@ export interface ProcessingJob {
   detectedObjectCount: number;
   trackingCount: number;
   conflictCount: number;
+  moduleStatuses?: Array<{
+    key: string;
+    label: string;
+    status:
+      | 'Waiting'
+      | 'Processing'
+      | 'Completed'
+      | 'Completed with limitations'
+      | 'Partially completed'
+      | 'Failed'
+      | 'Not available';
+    note?: string;
+  }>;
+  autoSceneId?: string;
+  autoReportId?: string;
   warnings: string[];
   errorMessage?: string;
   createdAt: string;

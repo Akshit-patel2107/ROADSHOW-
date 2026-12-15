@@ -8,6 +8,10 @@
 
 ## Core Intelligence & Safety Workflows
 
+### 0. One-Click Automated Video Analysis (`/upload` -> `/video-analysis/:videoId`)
+- Clicking **`ANALYSE VIDEO`** on `/upload` displays a live **12-Module Processing Pipeline Ledger** (`Video upload & validation`, `Frame extraction`, `AI object detection`, `Multi-object tracking`, `Trajectory extraction`, `Conflict detection`, `Conflict fingerprints`, `3D road scene generation`, `VRU intelligence`, `Risk insights & interventions`, `Annotated video`, `Automatic report generation`) with honest module statuses (`Waiting`, `Processing`, `Completed`, `Completed with limitations`, `Failed`, `Not available`).
+- On completion, the UI automatically transitions into the unified **Video Investigation Workspace** (`/video-analysis/:videoId`) with linked tabs: **Unified Video & Overview**, **3D Conflict Map** (`Road3DViewport`), **Conflict Fingerprints (`#CF-xxx` click-to-sync video + 3D)**, **VRU, Risk & Interventions**, and **Validation & Auto-Report**.
+
 ### 1. 3D Conflict Fingerprint Visualisation (`/3d-conflicts`)
 - **Inputs Supported:** Traffic Video (`A`), Single Road Photo (`B`), Multi-Photo Reference (`C`), Existing Trajectory Output (`D`), Assisted Manual Road Layout (`E`).
 - **Interactive Three.js Viewport (`Road3DViewport.tsx`):** Rotate, zoom, pan, Perspective vs Top-Down toggle, camera reset, layer visibility toggles (Trajectories, Road Users, Heatmap, `#CF` Labels), and **Low-GPU Mode** simplified geometry option (plus automatic 2D SVG fallback if WebGL is unavailable).

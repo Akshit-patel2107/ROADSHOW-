@@ -58,3 +58,16 @@ ROADSHOW 3.0 preserves all v1–v5 operational tables (`users`, `projects`, `loc
    - Scrubbing or playing the `<video>` fires `interpolateRoadUsersAtTime()` to update animated 3D road-user positions and highlights active `#CF-xxx` points within `±0.75s`.
 3. **Photo-to-3D Road Reconstruction (`analyzeRoadPhotoPixels`)**:
    - Extracts lower-ROI asphalt luminance/chroma coverage and horizontal vs vertical Sobel-like edge density to infer road corridor orientation and intersection topology, while preserving side-by-side original photo comparison and assisted boundary/lane/crosswalk editing.
+
+---
+
+## 4. Unified One-Click Orchestration Pipeline (`pipelineOrchestrator.ts` & `server.ts`)
+
+Clicking **`ANALYSE VIDEO`** on `/upload` triggers an automated dependency-ordered backend pipeline (`finalizeUnifiedPipelineArtifacts` on job completion):
+1. Video upload validation & FFmpeg metadata probe -> SHA-256 deduplication.
+2. AI Object Detection & Multi-Object Tracking (`YOLOv8n + ByteTrack` or Multimodal Gemini fallback).
+3. Trajectory extraction & 4-stage collision verification (`TTC`, `PET`, closing speed, motion compensation).
+4. Recurring Conflict Fingerprint clustering + auto-generated `road_3d_scenes` spatial model (`buildAutoVideoSceneSpec`).
+5. Vulnerable Road User (VRU) analytics (`analyzeVruIntelligence`), Risk Insights (`computeRoadRiskAssessment`), and Intervention recommendations (`generateSmartSafetyRecommendations`).
+6. Automatic Safety Report generation (`buildAutoSafetyReportPayload`) saved directly to SQLite `reports` + JSON artifact storage, plus live 12-module status reporting (`derivePipelineModuleStatuses`) and unified lookup via `GET /api/workspace/pipeline-summary/:videoId`.
+

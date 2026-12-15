@@ -41,6 +41,12 @@ import {
   type SampledFramePayload,
   type SegmentAnalysisResult,
 } from './src/engine/videoPipelinePlanner';
+import {
+  buildAutoSafetyReportPayload,
+  buildAutoVideoSceneSpec,
+  derivePipelineModuleStatuses,
+  type PipelineModuleStep,
+} from './src/engine/pipelineOrchestrator';
 import type {
   AnalysisQualityMode,
   CalibrationValidationResult,
@@ -55,6 +61,7 @@ import type {
   FrameDetection,
   ProcessingTimings,
   RoadDefectRecord,
+  RoadLocation,
   RoadRiskAssessmentRecord,
   RoadshadowAiVideoSummary,
   SegmentProgressSummary,
@@ -63,6 +70,7 @@ import type {
   TrafficIntervalStat,
   UnusualActivityRecord,
   VideoCoverageSummary,
+  VideoRecord,
   VideoRoadDamageSummary,
 } from './src/types/roadshadow';
 
@@ -1079,6 +1087,9 @@ interface ServerJob {
   detectedObjectCount: number;
   trackingCount: number;
   conflictCount: number;
+  moduleStatuses?: PipelineModuleStep[];
+  autoSceneId?: string;
+  autoReportId?: string;
   warnings: string[];
   errorMessage?: string;
   resultPayload?: {
@@ -1094,6 +1105,9 @@ interface ServerJob {
     trafficIntervals?: TrafficIntervalStat[];
     coverage?: VideoCoverageSummary;
     aiSummary?: RoadshadowAiVideoSummary;
+    roadDamage?: VideoRoadDamageSummary;
+    trafficIntelligence?: TrafficIntelligenceRecord;
+    experimentalRisk?: RoadRiskAssessmentRecord;
     snapshotTimestampsSec?: number[];
     thresholds?: CvThresholds;
     detections: FrameDetection[];
@@ -1245,6 +1259,142 @@ function syncJobToSqlite(job: ServerJob) {
   } catch {
     // Non-fatal if SQLite row constraints defer until video record creation
   }
+}
+
+async function finalizeUnifiedPipelineArtifacts(job: ServerJob): Promise<void> {
+  const rp = job.resultPayload;
+  if (!rp) return;
+
+  const dbVideoRow = sqliteDb.getVideoById(job.videoId);
+  const canPersistSqlite = Boolean(dbVideoRow);
+  let autoSceneId: string | undefined;
+  let autoReportId: string | undefined;
+  let builtScene = null;
+
+  const videoForOrchestrator: VideoRecord = {
+    id: job.videoId,
+    projectId: job.projectId,
+    locationId: job.locationId,
+    cameraId: dbVideoRow?.camera_id ? String(dbVideoRow.camera_id) : 'camera',
+    ownerId: job.ownerId,
+    title: dbVideoRow?.title ? String(dbVideoRow.title) : `Video ${job.videoId}`,
+    fileName: dbVideoRow?.file_name ? String(dbVideoRow.file_name) : `video_${job.videoId}.mp4`,
+    mimeType: 'video/mp4',
+    fileSizeBytes: Number(dbVideoRow?.file_size_bytes || 0),
+    fileUrl: job.fileUrl,
+    recordingDate: dbVideoRow?.recording_date ? String(dbVideoRow.recording_date) : '',
+    recordingTime: dbVideoRow?.recording_time ? String(dbVideoRow.recording_time) : '',
+    roadType: dbVideoRow?.road_type ? String(dbVideoRow.road_type) : 'Intersection',
+    description: dbVideoRow?.description ? String(dbVideoRow.description) : '',
+    durationSec: rp.videoMetadata?.duration ?? job.durationSec ?? 0,
+    width: rp.videoMetadata?.width,
+    height: rp.videoMetadata?.height,
+    fps: rp.videoMetadata?.fps,
+    status: 'Completed',
+    isDemonstration: false,
+    calibration: rp.calibration,
+    createdAt: job.createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    builtScene = buildAutoVideoSceneSpec({
+      projectId: job.projectId,
+      ownerId: job.ownerId,
+      locationId: job.locationId,
+      video: videoForOrchestrator,
+    });
+    if (canPersistSqlite) {
+      sqliteDb.upsertRoad3DScene(
+        builtScene as unknown as {
+          id: string;
+          projectId: string;
+          locationId?: string;
+          videoId?: string;
+          ownerId: string;
+          title: string;
+          inputType: string;
+          reliability: string;
+          topology: string;
+          createdAt?: string;
+          updatedAt?: string;
+          [key: string]: unknown;
+        }
+      );
+    }
+    autoSceneId = builtScene.id;
+  } catch (err) {
+    job.warnings = [
+      ...job.warnings,
+      `3D scene generation skipped cleanly: ${err instanceof Error ? err.message : 'unexpected error'}`,
+    ];
+  }
+
+  try {
+    const locations = canPersistSqlite
+      ? (sqliteDb.getWorkspaceSnapshot(job.ownerId, true).locations as unknown as RoadLocation[])
+      : [];
+    const reportId = `rep_auto_${job.videoId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const { reportRecord, artifactJson } = buildAutoSafetyReportPayload({
+      reportId,
+      projectId: job.projectId,
+      ownerId: job.ownerId,
+      video: videoForOrchestrator,
+      job: job as unknown as import('./src/types/roadshadow').ProcessingJob,
+      events: rp.events || [],
+      locations,
+      tracks: rp.tracks || [],
+      detectionsSummary: rp.detectionsSummary,
+      calibration: rp.calibration,
+      roadDamage: rp.roadDamage,
+      trafficIntelligence: rp.trafficIntelligence,
+      experimentalRisk: rp.experimentalRisk,
+      aiSummary: rp.aiSummary,
+      sceneSpec: builtScene,
+    });
+    const savedArtifact = await storageProvider.saveReportArtifact(
+      reportId,
+      'json',
+      JSON.stringify(artifactJson, null, 2)
+    );
+    if (canPersistSqlite) {
+      sqliteDb.upsertReport({
+        id: reportRecord.id,
+        projectId: reportRecord.projectId,
+        ownerId: reportRecord.ownerId,
+        videoId: job.videoId,
+        title: reportRecord.title,
+        reportType: reportRecord.reportType,
+        dateRangeStart: reportRecord.dateRangeStart,
+        dateRangeEnd: reportRecord.dateRangeEnd,
+        summary: reportRecord.summary,
+        aiExecutiveSummary: reportRecord.aiExecutiveSummary,
+        metricsSnapshot: reportRecord.metricsSnapshot,
+        includedLocationIds: reportRecord.includedLocationIds,
+        jsonPath: savedArtifact.fullPath,
+        createdByName: 'ROADSHOW 3.0 Orchestrator',
+        createdAt: reportRecord.createdAt,
+      });
+    }
+    autoReportId = reportRecord.id;
+  } catch (err) {
+    job.warnings = [
+      ...job.warnings,
+      `Automatic report generation encountered an issue: ${err instanceof Error ? err.message : 'unexpected error'}`,
+    ];
+  }
+
+  job.autoSceneId = autoSceneId;
+  job.autoReportId = autoReportId;
+  job.moduleStatuses = derivePipelineModuleStatuses({
+    workflowStatus: 'Completed',
+    job: job as unknown as import('./src/types/roadshadow').ProcessingJob,
+    calibrated: Boolean(rp.calibration?.valid && rp.calibration?.mode === 'calibrated'),
+    hasAnnotatedVideo: Boolean(rp.annotatedVideoUrl),
+    has3DScene: Boolean(autoSceneId),
+    hasAutoReport: Boolean(autoReportId),
+    partialCoverage: rp.coverage ? !rp.coverage.complete_coverage : false,
+  });
 }
 
 function persistFileOwners() {
@@ -2526,12 +2676,7 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
         segmentsFailed: 0,
         detailedMomentsRefined: 0,
       };
-      afterPoll.resultPayload = fullPayload;
-      afterPoll.stageMessage = `${cacheHit ? 'Cached · ' : ''}Completed (${afterPoll.processingFps ? `${afterPoll.processingFps.toFixed(1)} FPS · ` : ''}${afterPoll.trackingCount} tracked road users · ${conflictEvents.length} conflict(s) · ${(totalMs / 1000).toFixed(1)}s).`;
-      afterPoll.updatedAt = new Date().toISOString();
-      persistJobsSnapshot(jobId);
-
-      // Persist directly to SQLite when video row exists (supports offline/headless queue completion & crash recovery)
+      // Persist directly to SQLite FIRST so unified 3D scene & auto-report see full saved records
       if (
         sqliteDb.getVideoById(afterPoll.videoId) &&
         !hasNewerActiveOrCompletedJobForVideo(afterPoll.videoId, jobId, afterPoll.createdAt)
@@ -2551,7 +2696,7 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           jobId,
           projectId: afterPoll.projectId,
           ownerId: afterPoll.ownerId,
-          modelVersion: afterPoll.modelVersion,
+          modelVersion: cvResult.model_version || 'YOLOv8 + ByteTrack',
           engineMode: 'CV_SERVICE',
           calibration: cvResult.calibration,
           cvConfig: cfg,
@@ -2576,6 +2721,17 @@ async function executeCvServiceJobAsync(jobId: string): Promise<void> {
           events: conflictEvents as unknown as Array<Record<string, unknown>>,
         });
       }
+
+      afterPoll.resultPayload = fullPayload;
+      afterPoll.updatedAt = new Date().toISOString();
+      await finalizeUnifiedPipelineArtifacts(afterPoll);
+
+      const totalMs2 = Date.now() - startedAt;
+      afterPoll.status = 'Completed';
+      afterPoll.progress = 100;
+      afterPoll.stageMessage = `${cacheHit ? 'Cached · ' : ''}Completed (${afterPoll.processingFps ? `${afterPoll.processingFps.toFixed(1)} FPS · ` : ''}${afterPoll.trackingCount} tracked road users · ${conflictEvents.length} conflict(s) · ${(totalMs2 / 1000).toFixed(1)}s).`;
+      afterPoll.updatedAt = new Date().toISOString();
+      persistJobsSnapshot(jobId);
 
       structuredLog('INFO', 'cv_service_job_completed', {
         jobId,
@@ -3286,9 +3442,8 @@ async function executeJobAsync(jobId: string): Promise<void> {
       });
       persistAnalysisCache();
 
-      finalCheck.status = 'Completed';
-      finalCheck.progress = 100;
-      finalCheck.stageMessage = `Completed (${cfg.label} mode · ${(totalMs / 1000).toFixed(1)}s · ${totalFramesAnalyzed} keyframes).`;
+      finalCheck.progress = 96;
+      finalCheck.stageMessage = `Finalizing unified 3D scene and automatic report (${cfg.label} mode)...`;
       finalCheck.engineMode = 'GEMINI_AI';
       finalCheck.modelVersion = effectiveModelLabel;
       finalCheck.analyzedFrames = totalFramesAnalyzed;
@@ -3354,9 +3509,6 @@ async function executeJobAsync(jobId: string): Promise<void> {
         trajectories: [],
         events: conflictEvents,
       };
-      finalCheck.updatedAt = new Date().toISOString();
-      persistJobsSnapshot(jobId);
-
       if (
         sqliteDb.getVideoById(finalCheck.videoId) &&
         !hasNewerActiveOrCompletedJobForVideo(finalCheck.videoId, jobId, finalCheck.createdAt)
@@ -3388,6 +3540,13 @@ async function executeJobAsync(jobId: string): Promise<void> {
           events: conflictEvents as unknown as Array<Record<string, unknown>>,
         });
       }
+      finalCheck.updatedAt = new Date().toISOString();
+      await finalizeUnifiedPipelineArtifacts(finalCheck);
+      finalCheck.status = 'Completed';
+      finalCheck.progress = 100;
+      finalCheck.stageMessage = `Completed (${cfg.label} mode · ${(totalMs / 1000).toFixed(1)}s · ${totalFramesAnalyzed} keyframes).`;
+      finalCheck.updatedAt = new Date().toISOString();
+      persistJobsSnapshot(jobId);
 
       structuredLog('INFO', 'processing_job_completed', {
         jobId,
@@ -4224,7 +4383,21 @@ async function startServer() {
       return;
     }
     const { segmentResultsCache: _omitSegs, ...publicJob } = job;
-    res.json({ job: publicJob });
+    const liveModuleStatuses =
+      publicJob.moduleStatuses && publicJob.moduleStatuses.length > 0 && publicJob.status === 'Completed'
+        ? publicJob.moduleStatuses
+        : derivePipelineModuleStatuses({
+            workflowStatus: publicJob.status,
+            job: publicJob as unknown as import('./src/types/roadshadow').ProcessingJob,
+            calibrated: Boolean(
+              publicJob.resultPayload?.calibration?.valid &&
+                publicJob.resultPayload?.calibration?.mode === 'calibrated'
+            ),
+            hasAnnotatedVideo: Boolean(publicJob.resultPayload?.annotatedVideoUrl),
+            has3DScene: Boolean(publicJob.autoSceneId),
+            hasAutoReport: Boolean(publicJob.autoReportId),
+          });
+    res.json({ job: { ...publicJob, moduleStatuses: liveModuleStatuses } });
   });
 
   app.post(

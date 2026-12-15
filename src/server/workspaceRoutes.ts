@@ -708,6 +708,55 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     }
   );
 
+  // --- ROADSHOW 3.0: Unified Pipeline Summary by Video ID ---
+  router.get(
+    '/api/workspace/pipeline-summary/:videoId',
+    requireAuth(),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      const vidId = req.params.videoId;
+      if (ctx.isDemoSession) {
+        res.json({ mode: 'demo', videoId: vidId });
+        return;
+      }
+      const videoRow = sqliteDb.getVideoById(vidId);
+      if (!videoRow) {
+        res.status(404).json({ error: 'Video record not found.' });
+        return;
+      }
+      if (!ctx.isAdmin && String(videoRow.owner_id) !== ctx.uid) {
+        res.status(403).json({ error: 'Access denied to this video.' });
+        return;
+      }
+      const snapshot = sqliteDb.getWorkspaceSnapshot(ctx.uid, ctx.isAdmin);
+      const events = (snapshot.conflictEvents as Array<{ videoId?: string }>).filter(
+        (e) => e.videoId === vidId
+      );
+      const scenes = sqliteDb
+        .listRoad3DScenesForUser(ctx.uid, ctx.isAdmin)
+        .filter((s) => s.videoId === vidId);
+      const roadDefects = sqliteDb.listRoadDefectsForUser(ctx.uid, ctx.isAdmin, vidId);
+      const trafficAnalytics = sqliteDb.listTrafficAnalyticsForUser(ctx.uid, ctx.isAdmin, vidId);
+      const riskAssessments = sqliteDb
+        .listRiskAssessmentsForUser(ctx.uid, ctx.isAdmin)
+        .filter((r) => r.videoId === vidId);
+      const reports = (snapshot.reports as Array<{ videoId?: string; id?: string }>).filter(
+        (r) => r.videoId === vidId || String(r.id || '').includes(vidId)
+      );
+
+      res.json({
+        mode: 'sqlite',
+        videoId: vidId,
+        eventCount: events.length,
+        scene3d: scenes[0] ?? null,
+        roadDefectsCount: roadDefects.length,
+        trafficAnalytics: trafficAnalytics[0] ?? null,
+        riskAssessment: riskAssessments[0] ?? null,
+        reports,
+      });
+    }
+  );
+
   // --- ROADSHOW 3.0: 3D Conflict Scenes & Validation Lab Missed Events ---
   router.get(
     '/api/workspace/3d-scenes',

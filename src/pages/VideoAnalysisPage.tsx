@@ -2,13 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  Box,
   CheckCircle2,
   Clock,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
+  Fingerprint,
+  FlaskConical,
+  Footprints,
   GitBranch,
+  HelpCircle,
   Info,
   Loader2,
   Maximize2,
@@ -21,14 +26,30 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  XCircle,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { withMediaToken } from '../lib/apiClient';
 import { ConfirmDialog } from '../components/ToastContainer';
 import { AiVideoIntelligencePanel } from '../components/AiVideoIntelligencePanel';
+import { Road3DViewport } from '../components/Road3DViewport';
 import { RiskIndicator } from '../components/RiskBadge';
 import { buildSpatialHeatmapGrid } from '../engine/spatialHeatmap';
 import { buildRoadshadowAiVideoSummary } from '../engine/videoIntelligenceSummary';
+import {
+  buildConflict3DPoints,
+  CONFLICT_PRIORITY_META,
+  interpolateRoadUsersAtTime,
+} from '../engine/road3dScene';
+import { extractDigitalTwinTrajectories } from '../engine/digitalTwinSimulator';
+import {
+  buildAutoSafetyReportPayload,
+  buildAutoVideoSceneSpec,
+  derivePipelineModuleStatuses,
+} from '../engine/pipelineOrchestrator';
+import { analyzeVruIntelligence } from '../engine/vruIntelligence';
+import { computeValidationMetrics, exportValidationReportCsv } from '../engine/validationLab';
+import { generateSmartSafetyRecommendations } from '../engine/actionEngine';
 import { canPerformAction } from '../engine/validation';
 import type { AnalysisQualityMode, DetectedObjectClass, GeminiRiskLevel } from '../types/roadshadow';
 
@@ -69,11 +90,19 @@ export function VideoAnalysisPage() {
     retryVideoAnalysis,
     deleteVideo,
     reports,
+    road3dScenes,
+    missedEvents,
+    conflictFingerprints,
+    reviewConflictEvent,
     hydrateFullVideoAnalysis,
   } = useRoadshadow();
 
   const canRetry = currentUser ? canPerformAction(currentUser.role, 'upload_video') : false;
+  const canReview = currentUser ? canPerformAction(currentUser.role, 'review_events') : false;
   const [confirmDeleteVideoId, setConfirmDeleteVideoId] = useState<string | null>(null);
+  const [unifiedTab, setUnifiedTab] = useState<
+    'overview' | 'fingerprints' | '3d' | 'vru_risk' | 'validation_reports'
+  >('overview');
 
   const availableVideos = useMemo(
     () =>
@@ -578,6 +607,87 @@ export function VideoAnalysisPage() {
     });
   }, [selectedVideo, cameras, relatedJob, relatedEvents]);
 
+  const activeSceneSpec = useMemo(() => {
+    if (!selectedVideo) return null;
+    const saved = road3dScenes.find((s) => s.videoId === selectedVideo.id);
+    if (saved) return saved;
+    return buildAutoVideoSceneSpec({
+      projectId: selectedVideo.projectId,
+      ownerId: selectedVideo.ownerId,
+      locationId: selectedVideo.locationId,
+      video: selectedVideo,
+    });
+  }, [selectedVideo, road3dScenes]);
+
+  const video3DPoints = useMemo(() => {
+    if (!selectedVideo || !activeSceneSpec) return [];
+    return buildConflict3DPoints(relatedEvents, videos, activeSceneSpec, conflictFingerprints);
+  }, [selectedVideo, activeSceneSpec, relatedEvents, videos, conflictFingerprints]);
+
+  const videoTrajectories3D = useMemo(
+    () => extractDigitalTwinTrajectories(selectedVideo?.tracks || [], relatedEvents, 26),
+    [selectedVideo?.tracks, relatedEvents]
+  );
+
+  const liveActors3D = useMemo(() => {
+    if (!selectedVideo || !activeSceneSpec) return [];
+    return interpolateRoadUsersAtTime(
+      selectedVideo.tracks || [],
+      relatedEvents,
+      currentTime,
+      activeSceneSpec
+    );
+  }, [selectedVideo, activeSceneSpec, relatedEvents, currentTime]);
+
+  const vruSummary = useMemo(() => {
+    if (!selectedVideo) return null;
+    return analyzeVruIntelligence(relatedEvents, [selectedVideo], {
+      videoId: selectedVideo.id,
+    });
+  }, [selectedVideo, relatedEvents]);
+
+  const videoRecs = useMemo(() => {
+    if (!selectedVideo) return [];
+    return generateSmartSafetyRecommendations({
+      events: relatedEvents,
+      fingerprints: conflictFingerprints,
+      locations,
+    });
+  }, [selectedVideo, relatedEvents, conflictFingerprints, locations]);
+
+  const videoValidationSummary = useMemo(() => {
+    if (!selectedVideo) return null;
+    return computeValidationMetrics(
+      relatedEvents,
+      missedEvents,
+      selectedVideo.tracks || [],
+      [selectedVideo],
+      { videoId: selectedVideo.id }
+    );
+  }, [selectedVideo, relatedEvents, missedEvents]);
+
+  const pipelineModules = useMemo(() => {
+    if (!selectedVideo) return [];
+    const autoRep = reports.find((r) => r.id.includes(selectedVideo.id));
+    return derivePipelineModuleStatuses({
+      workflowStatus: selectedVideo.status,
+      job: relatedJob,
+      calibrated: Boolean(
+        selectedVideo.calibration?.valid && selectedVideo.calibration?.mode === 'calibrated'
+      ),
+      hasAnnotatedVideo: Boolean(selectedVideo.annotatedVideoUrl),
+      has3DScene: Boolean(activeSceneSpec),
+      hasAutoReport: Boolean(autoRep || selectedVideo.status === 'Completed'),
+      partialCoverage: selectedVideo.coverage ? !selectedVideo.coverage.complete_coverage : false,
+    });
+  }, [selectedVideo, relatedJob, activeSceneSpec, reports]);
+
+  const jumpToConflictFingerprint = (eventId: string, timestampSec: number, trackIds: string[]) => {
+    setActiveEventId(eventId);
+    if (trackIds.length > 0) setSelectedTrackFilter(trackIds);
+    seekToTime(timestampSec);
+  };
+
   if (!selectedVideo) {
     return (
       <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-10 text-center max-w-xl mx-auto">
@@ -759,6 +869,468 @@ export function VideoAnalysisPage() {
           <span>
             <strong className="text-[#398B78]">Gemini AI Analysis Running:</strong> {liveRetryStage}
           </span>
+        </div>
+      )}
+
+      {/* ROADSHOW 3.0 Unified Intelligence Navigation Strip */}
+      <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[18px] p-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: 'overview', label: 'Unified Video & Overview', icon: Eye },
+              { id: '3d', label: `3D Conflict Map (${video3DPoints.length})`, icon: Box },
+              { id: 'fingerprints', label: `Conflict Fingerprints (${relatedEvents.length})`, icon: Fingerprint },
+              { id: 'vru_risk', label: `VRU, Risk & Interventions`, icon: Footprints },
+              { id: 'validation_reports', label: `Validation & Auto-Report`, icon: FlaskConical },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = unifiedTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setUnifiedTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#344B45] text-[#FFFFFF]'
+                    : 'bg-[#F5F8F2] text-[#344B45] hover:bg-[#EDF4EC]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        {relatedJob?.id && (
+          <span className="text-[11px] font-mono text-[#52645C] px-2.5">
+            Analysis ID: <strong className="text-[#398B78]">{relatedJob.id}</strong>
+          </span>
+        )}
+      </div>
+
+      {/* Synchronised 3D Conflict Scene Panel (Visible on 3D tab or Fingerprints tab) */}
+      {(unifiedTab === '3d' || unifiedTab === 'fingerprints') && activeSceneSpec && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5">
+          <div className="lg:col-span-8 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-[#344B45] flex items-center gap-2">
+                  <Box className="w-4 h-4 text-[#398B78]" />
+                  Synchronised 3D Conflict Mapping — {selectedVideo.title}
+                </h2>
+                <p className="text-xs text-[#52645C] mt-0.5">
+                  {activeSceneSpec.uncertaintyNote}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/3d-conflicts?videoId=${encodeURIComponent(selectedVideo.id)}`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-xs font-semibold text-[#344B45] hover:border-[#398B78]"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#398B78]" />
+                Full Photo-to-3D Studio
+              </button>
+            </div>
+            <Road3DViewport
+              sceneSpec={activeSceneSpec}
+              conflictPoints={video3DPoints}
+              trajectories={videoTrajectories3D}
+              activeActors={liveActors3D}
+              selectedEventId={activeEventId}
+              onSelectConflict={(pt) => {
+                jumpToConflictFingerprint(pt.eventId, pt.timestampSec, pt.involvedTrackIds);
+              }}
+              showTrajectories
+              showRoadUsers
+              showHeatmap
+              showLabels
+              heightClassName="h-[400px]"
+            />
+          </div>
+
+          <div className="lg:col-span-4 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#344B45] flex items-center gap-1.5">
+              <Fingerprint className="w-3.5 h-3.5 text-[#398B78]" />
+              Click Fingerprint &rarr; Sync Video &amp; 3D
+            </h3>
+            {video3DPoints.length === 0 ? (
+              <p className="text-xs text-[#52645C] p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                No candidate conflict fingerprints flagged in this video.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-[385px] overflow-y-auto pr-1">
+                {video3DPoints.map((pt) => {
+                  const isActive = activeEventId === pt.eventId;
+                  return (
+                    <button
+                      key={pt.eventId}
+                      type="button"
+                      onClick={() =>
+                        jumpToConflictFingerprint(pt.eventId, pt.timestampSec, pt.involvedTrackIds)
+                      }
+                      className={`w-full text-left p-3 rounded-xl border text-xs transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#EDF4EC] border-[#398B78]'
+                          : 'bg-[#F5F8F2] border-[#DCE5DC] hover:border-[#398B78]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#344B45]">
+                          {pt.conflictCode} · {pt.timestampSec.toFixed(1)}s
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold text-white"
+                          style={{
+                            backgroundColor:
+                              CONFLICT_PRIORITY_META[pt.priorityTier].colorHex,
+                          }}
+                        >
+                          {CONFLICT_PRIORITY_META[pt.priorityTier].badgeText}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-[#344B45] mt-1">
+                        {pt.roadUsers.map((u) => u.replace('_', ' ')).join(' × ')} · {pt.conflictType}
+                      </p>
+                      <p className="text-[11px] text-[#52645C] mt-0.5 line-clamp-2">
+                        {pt.evidenceSummary}
+                      </p>
+                      <p className="text-[10px] font-mono text-[#52645C] mt-1">
+                        TTC: {pt.ttcSec !== null ? `${pt.ttcSec}s` : 'N/A'} · PET:{' '}
+                        {pt.petSec !== null ? `${pt.petSec}s` : 'N/A'} · Tracks:{' '}
+                        {pt.involvedTrackIds.join(', ') || '—'}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* VRU, Risk & Intervention Engine Tab */}
+      {unifiedTab === 'vru_risk' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-6 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#344B45] flex items-center gap-2">
+                <Footprints className="w-4 h-4 text-[#398B78]" />
+                Vulnerable Road User (VRU) Observations
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/vru-intelligence')}
+                className="text-xs font-semibold text-[#398B78] hover:underline"
+              >
+                Open Full VRU Workbench →
+              </button>
+            </div>
+            {vruSummary ? (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                    <p className="text-[#52645C]">VRU Events</p>
+                    <p className="text-lg font-bold font-mono text-[#344B45]">
+                      {vruSummary.totalVruEvents}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                    <p className="text-[#52645C]">Pedestrian / 2W</p>
+                    <p className="text-lg font-bold font-mono text-[#398B78]">
+                      {vruSummary.pedestrianCrossingEvents} / {vruSummary.twoWheelerTurningConflicts}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                    <p className="text-[#52645C]">Uncertain Class</p>
+                    <p className="text-lg font-bold font-mono text-[#D97868]">
+                      {vruSummary.uncertainClassificationCount}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#52645C] bg-[#EDF4EC] rounded-lg p-2.5">
+                  {vruSummary.limitationNote}
+                </p>
+                {vruSummary.interactions.slice(0, 5).map((item) => (
+                  <div
+                    key={item.eventId}
+                    className="p-2.5 rounded-lg border border-[#DCE5DC] bg-[#F5F8F2] flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-semibold text-[#344B45]">
+                        {item.vruClasses.join(' + ')} · {item.conflictType}
+                      </span>
+                      <p className="text-[11px] text-[#52645C]">{item.evidenceSummary}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        jumpToConflictFingerprint(item.eventId, item.timestampSec, [])
+                      }
+                      className="px-2.5 py-1 rounded bg-white border border-[#DCE5DC] font-mono text-[11px] text-[#398B78]"
+                    >
+                      {item.timestampSec.toFixed(1)}s
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="lg:col-span-6 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#344B45] flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-[#E9B94D]" />
+                Evidence-Linked Safety Interventions
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/improvement-lab')}
+                className="text-xs font-semibold text-[#398B78] hover:underline"
+              >
+                Test in 3D Simulator →
+              </button>
+            </div>
+            {videoRecs.length === 0 ? (
+              <p className="text-xs text-[#52645C] p-3 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                No automated infrastructure investigation prompts triggered for this video&apos;s observed interactions.
+              </p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {videoRecs.slice(0, 4).map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="p-3 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#344B45]">{rec.identifiedIssue}</span>
+                      <RiskIndicator category={rec.priorityLevel} score={rec.priorityScore} compact />
+                    </div>
+                    <p className="text-[#344B45]">{rec.suggestedIntervention}</p>
+                    <p className="text-[11px] text-[#52645C]">
+                      <strong>Evidence:</strong> {rec.supportingEvidence}
+                    </p>
+                    <p className="text-[10px] font-mono text-[#7A5810]">
+                      Requires certified engineering review · No unvalidated crash reduction claim
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Validation & Automated Unified Report Tab */}
+      {unifiedTab === 'validation_reports' && videoValidationSummary && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#344B45] flex items-center gap-2">
+                <FlaskConical className="w-4 h-4 text-[#398B78]" />
+                Human Validation &amp; Ground-Truth Accuracy ({relatedEvents.length} candidates)
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/validation-lab')}
+                className="text-xs font-semibold text-[#398B78] hover:underline"
+              >
+                Open Full Validation Lab →
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                <p className="text-[#52645C]">Precision</p>
+                <p className="text-base font-bold font-mono text-[#344B45]">
+                  {videoValidationSummary.precisionPct !== null
+                    ? `${videoValidationSummary.precisionPct}%`
+                    : 'Insufficient GT'}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                <p className="text-[#52645C]">Recall</p>
+                <p className="text-base font-bold font-mono text-[#344B45]">
+                  {videoValidationSummary.recallPct !== null
+                    ? `${videoValidationSummary.recallPct}%`
+                    : 'Insufficient GT'}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                <p className="text-[#52645C]">Verified / FP</p>
+                <p className="text-base font-bold font-mono text-[#398B78]">
+                  {videoValidationSummary.confirmedRelevantTp} /{' '}
+                  {videoValidationSummary.falsePositivesFp}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F5F8F2] border border-[#DCE5DC]">
+                <p className="text-[#52645C]">Pending Review</p>
+                <p className="text-base font-bold font-mono text-[#E9B94D]">
+                  {videoValidationSummary.pendingReviewCount}
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-[#52645C] bg-[#EDF4EC] rounded-lg p-2.5">
+              {videoValidationSummary.methodologyNote}
+            </p>
+
+            {relatedEvents.length > 0 && (
+              <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                {relatedEvents.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-2.5 rounded-lg border border-[#DCE5DC] bg-[#F5F8F2] flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-semibold text-[#344B45]">
+                        {ev.conflictType} · {ev.timestampSec.toFixed(1)}s
+                      </span>
+                      <span className="ml-2 font-mono text-[11px] text-[#52645C]">
+                        [{ev.validationStatus}]
+                      </span>
+                    </div>
+                    {canReview && (
+                      <div className="inline-flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void reviewConflictEvent(ev.id, {
+                              validationStatus: 'Verified',
+                              conflictType: ev.conflictType,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EDF4EC] text-[#398B78] font-semibold hover:bg-[#398B78] hover:text-white"
+                        >
+                          <CheckCircle2 className="w-3 h-3" /> Verify
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void reviewConflictEvent(ev.id, {
+                              validationStatus: 'Uncertain',
+                              conflictType: ev.conflictType,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#FDF6E3] text-[#B87D20] font-semibold"
+                        >
+                          <HelpCircle className="w-3 h-3" /> Uncertain
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void reviewConflictEvent(ev.id, {
+                              validationStatus: 'False positive',
+                              conflictType: ev.conflictType,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#FDECEB] text-[#C65346] font-semibold"
+                        >
+                          <XCircle className="w-3 h-3" /> False +
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#DCE5DC] rounded-[22px] p-5 space-y-3 text-xs">
+            <h2 className="text-base font-semibold text-[#344B45]">
+              Automated Module Status &amp; Exports
+            </h2>
+            <div className="max-h-56 overflow-y-auto border border-[#DCE5DC] rounded-lg divide-y divide-[#DCE5DC] bg-[#F5F8F2]">
+              {pipelineModules.map((mod) => (
+                <div key={mod.key} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[#344B45]">{mod.label}</span>
+                  <span className="font-mono text-[10px] text-[#398B78]">{mod.status}</span>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedVideo || !relatedJob) return;
+                  const { artifactJson } = buildAutoSafetyReportPayload({
+                    reportId: `rep_auto_${selectedVideo.id}`,
+                    projectId: selectedVideo.projectId,
+                    ownerId: selectedVideo.ownerId,
+                    video: selectedVideo,
+                    job: relatedJob,
+                    events: relatedEvents,
+                    locations,
+                    tracks: selectedVideo.tracks || [],
+                    detectionsSummary: selectedVideo.detectionsSummary,
+                    calibration: selectedVideo.calibration,
+                    roadDamage: selectedVideo.roadDamage,
+                    trafficIntelligence: selectedVideo.trafficIntelligence,
+                    experimentalRisk: selectedVideo.experimentalRisk,
+                    aiSummary: aiSummary ?? undefined,
+                    sceneSpec: activeSceneSpec,
+                  });
+                  const blob = new Blob([JSON.stringify(artifactJson, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `roadshow_3_0_report_${selectedVideo.id}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#398B78] text-white font-semibold hover:bg-[#2F7565]"
+              >
+                <Download className="w-3.5 h-3.5" /> Unified JSON Report
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const csv = exportValidationReportCsv(
+                    videoValidationSummary,
+                    relatedEvents,
+                    missedEvents.filter((m) => m.videoId === selectedVideo.id)
+                  );
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `roadshow_3_0_validation_${selectedVideo.id}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#EDF4EC] border border-[#DCE5DC] text-[#344B45] font-semibold"
+              >
+                <Download className="w-3.5 h-3.5 text-[#398B78]" /> Conflict Register CSV
+              </button>
+              {activeSceneSpec && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob(
+                      [
+                        JSON.stringify(
+                          { sceneSpec: activeSceneSpec, conflictPoints: video3DPoints },
+                          null,
+                          2
+                        ),
+                      ],
+                      { type: 'application/json' }
+                    );
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `roadshow_3_0_3d_scene_${selectedVideo.id}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#F5F8F2] border border-[#DCE5DC] text-[#344B45] font-semibold"
+                >
+                  <Box className="w-3.5 h-3.5 text-[#398B78]" /> Export 3D Scene &amp; Markers JSON
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
