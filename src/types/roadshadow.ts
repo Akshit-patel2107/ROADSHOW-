@@ -1601,3 +1601,221 @@ export interface OperationalReportRecord {
   generatedByName: string;
   createdAt: string;
 }
+
+// =========================================================================
+// ROADSHOW 3.0 — 3D Conflict Fingerprint, Image-to-3D, VRU & Validation Lab
+// =========================================================================
+
+export type Road3DReconstructionInputType =
+  | 'traffic_video'
+  | 'single_photo'
+  | 'multi_photo'
+  | 'trajectory_output'
+  | 'manual_layout';
+
+export type Road3DReconstructionReliability =
+  | 'calibrated_metric'
+  | 'approximate_visual_uncalibrated'
+  | 'manual_assisted';
+
+export type RoadJunctionTopology =
+  | '4_arm_intersection'
+  | '3_arm_t'
+  | '2_way_corridor'
+  | 'merge_ramp';
+
+export type RoadLayoutElementKind =
+  | 'crosswalk'
+  | 'lane_divider'
+  | 'turning_channelizer'
+  | 'speed_calming'
+  | 'road_boundary'
+  | 'lane_line';
+
+export interface RoadLayoutElement {
+  id: string;
+  kind: RoadLayoutElementKind;
+  label: string;
+  /** Normalized 0..1 endpoints on road plane */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  widthNorm?: number;
+  isProposed?: boolean;
+}
+
+export interface Road3DPhotoReference {
+  id: string;
+  label: string;
+  dataUrl: string;
+  extractedMetrics?: {
+    meanBrightness: number;
+    edgeDensity: number;
+    horizontalBandScore: number;
+    verticalBandScore: number;
+    asphaltCoveragePct: number;
+    detectedTopologyHint: RoadJunctionTopology;
+    estimatedOrientationDeg: number;
+  };
+}
+
+export interface Road3DSceneSpec {
+  id: string;
+  projectId: string;
+  locationId?: string;
+  videoId?: string;
+  ownerId: string;
+  title: string;
+  inputType: Road3DReconstructionInputType;
+  reliability: Road3DReconstructionReliability;
+  topology: RoadJunctionTopology;
+  orientationDeg: number;
+  laneCountPrimary: number;
+  laneCountCross: number;
+  /** Approximate visual dimensions in scene metres (labelled approximate unless calibrated) */
+  sceneWidthM: number;
+  sceneLengthM: number;
+  hasSidewalks: boolean;
+  hasPedestrianCrossings: boolean;
+  /** Structural photo references preserved alongside the 3D scene for side-by-side comparison */
+  referencePhotos: Road3DPhotoReference[];
+  /** Custom / manually edited road layout overlays (boundaries, lanes, crosswalks, dividers) */
+  elements: RoadLayoutElement[];
+  /** Human-readable uncertainty disclosure */
+  uncertaintyNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type Conflict3DPriorityTier =
+  | 'high'
+  | 'medium'
+  | 'informational'
+  | 'uncertain';
+
+export interface Conflict3DPoint {
+  conflictCode: string; // e.g. "#CF-001"
+  eventId: string;
+  videoId: string;
+  locationId: string;
+  fingerprintId?: string;
+  timestampSec: number;
+  occurredAt: string;
+  conflictType: ConflictType;
+  roadUsers: DetectedObjectClass[];
+  movementPattern: string;
+  /** Scene metres centered at (0, 0, 0) */
+  position3D: [number, number, number];
+  /** Normalized 0..1 image/road coordinates */
+  positionNorm: [number, number];
+  priorityTier: Conflict3DPriorityTier;
+  priorityLabel:
+    | 'High-priority candidate requiring review'
+    | 'Medium-priority candidate requiring review'
+    | 'Informational interaction'
+    | 'Uncertain or insufficient evidence';
+  ttcSec: number | null;
+  petSec: number | null;
+  durationSec: number;
+  detectionConfidence: number;
+  involvedTrackIds: string[];
+  validationStatus: ValidationStatus;
+  riskScore: number;
+  evidenceSummary: string;
+  evidenceScreenshotUrl?: string;
+  isApproximateSpatial: boolean;
+}
+
+export type LightingConditionTag =
+  | 'daylight'
+  | 'dusk_low_light'
+  | 'night'
+  | 'rain_wet'
+  | 'fog_haze'
+  | 'unspecified';
+
+export interface MissedEventRecord {
+  id: string;
+  projectId: string;
+  videoId: string;
+  locationId: string;
+  timestampSec: number;
+  roadUsers: DetectedObjectClass[];
+  conflictType: ConflictType;
+  lightingCondition: LightingConditionTag;
+  description: string;
+  loggedByUid: string;
+  loggedByName: string;
+  createdAt: string;
+}
+
+export interface ValidationMetricsBreakdown {
+  key: string;
+  label: string;
+  sampleCount: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  uncertain: number;
+  precisionPct: number | null;
+  recallPct: number | null;
+  f1Pct: number | null;
+  falsePositiveRatePct: number | null;
+}
+
+export interface ValidationMetricsSummary {
+  totalCandidateEvents: number;
+  reviewedEventsCount: number;
+  pendingReviewCount: number;
+  confirmedRelevantTp: number;
+  falsePositivesFp: number;
+  uncertainCount: number;
+  missedEventsFn: number;
+  /** Total labelled sample size = TP + FP + FN */
+  labelledDatasetSize: number;
+  precisionPct: number | null;
+  recallPct: number | null;
+  f1Pct: number | null;
+  falsePositiveRatePct: number | null;
+  meanTrackingContinuityPct: number | null;
+  meanConfidenceReviewedPct: number | null;
+  methodologyNote: string;
+  byClass: ValidationMetricsBreakdown[];
+  byLighting: ValidationMetricsBreakdown[];
+}
+
+export interface VruInteractionRecord {
+  eventId: string;
+  videoId: string;
+  locationId: string;
+  timestampSec: number;
+  vruClasses: DetectedObjectClass[];
+  conflictType: ConflictType;
+  riskScore: number;
+  ttcSec: number | null;
+  petSec: number | null;
+  detectionConfidence: number;
+  validationStatus: ValidationStatus;
+  trackContinuityScore: number | null;
+  occlusionSuspected: boolean;
+  uncertaintyReason: string | null;
+  evidenceSummary: string;
+}
+
+export interface VruIntelligenceSummary {
+  totalVruEvents: number;
+  pedestrianCrossingEvents: number;
+  twoWheelerTurningConflicts: number;
+  cyclistInteractions: number;
+  autoRickshawInteractions: number;
+  highPriorityVruEvents: number;
+  occlusionAffectedCount: number;
+  uncertainClassificationCount: number;
+  meanConfidencePct: number | null;
+  meanTrackingContinuityPct: number | null;
+  classDistribution: Record<string, number>;
+  interactions: VruInteractionRecord[];
+  limitationNote: string;
+}
+

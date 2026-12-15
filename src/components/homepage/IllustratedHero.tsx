@@ -220,14 +220,14 @@ export const IllustratedHero: React.FC<IllustratedHeroProps> = ({
         <div className="max-w-2xl">
           <div className="hero-copy-reveal inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#E5D4B9]/90 border border-[#C68E72]/35 text-xs font-semibold text-[#263B52] shadow-xs">
             <span className="h-2 w-2 rounded-full bg-[#789B83]" />
-            Every road has a story. Every journey deserves safety.
+            SEE THE RISK BEFORE THE CRASH. · Akshit Patel &amp; Shrey Patel
           </div>
 
           <div
             style={{ fontFamily: ILLUSTRATED_FONTS.heading }}
             className="hero-copy-reveal mt-6 text-sm font-bold tracking-[0.16em] uppercase text-[#648EBA]"
           >
-            ROADSHOW
+            ROADSHOW 3.0
           </div>
 
           <h1

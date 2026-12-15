@@ -275,3 +275,21 @@ export function buildConflictFingerprints(
     return scoreB - scoreA;
   });
 }
+
+/**
+ * Human-readable explainable clustering rationale showing the exact attributes
+ * that grouped constituent conflict events into this fingerprint.
+ */
+export function buildFingerprintExplainabilityNote(
+  fp: ConflictFingerprint,
+  linkedEvents: ConflictEvent[]
+): string {
+  const verifiedCount = linkedEvents.filter((e) => e.validationStatus === 'Verified').length;
+  const pendingCount = linkedEvents.filter((e) => e.validationStatus === 'Pending review').length;
+  const zoneMode =
+    fp.spatialClusterMode === 'calibrated_meters'
+      ? 'calibrated ground-plane radius'
+      : '3x3 image-space spatial zone (uncalibrated)';
+  return `Grouped ${fp.observedCount} deduplicated events (${verifiedCount} verified, ${pendingCount} awaiting review) sharing location "${fp.locationName}", conflict type "${fp.conflictType}", road-user pair "${fp.roadUserCombo}", time window "${fp.timeWindow}", and ${zoneMode} "${fp.conflictZone || 'unspecified'}".`;
+}
+

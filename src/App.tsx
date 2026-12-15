@@ -17,6 +17,9 @@ import { VideoAnalysisPage } from './pages/VideoAnalysisPage';
 import { LiveAnalysisPage } from './pages/LiveAnalysisPage';
 import { ConflictEventsPage } from './pages/ConflictEventsPage';
 import { ConflictFingerprintsPage } from './pages/ConflictFingerprintsPage';
+import { Conflict3DPage } from './pages/Conflict3DPage';
+import { VruIntelligencePage } from './pages/VruIntelligencePage';
+import { ValidationLabPage } from './pages/ValidationLabPage';
 import { JunctionImprovementLabPage } from './pages/JunctionImprovementLabPage';
 import { RiskMapPage } from './pages/RiskMapPage';
 import { RoadDamagePage } from './pages/RoadDamagePage';
@@ -175,6 +178,9 @@ function RoadshadowAppContent() {
           <Route path="/events" element={<ConflictEventsPage />} />
           <Route path="/timeline" element={<ConflictEventsPage />} />
           <Route path="/fingerprints" element={<ConflictFingerprintsPage />} />
+          <Route path="/3d-conflicts" element={<Conflict3DPage />} />
+          <Route path="/vru-intelligence" element={<VruIntelligencePage />} />
+          <Route path="/validation-lab" element={<ValidationLabPage />} />
           <Route path="/improvement-lab" element={<JunctionImprovementLabPage />} />
           <Route path="/digital-twin" element={<JunctionImprovementLabPage />} />
           <Route path="/risk-map" element={<RiskMapPage />} />

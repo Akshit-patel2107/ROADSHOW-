@@ -664,6 +664,51 @@ export class SqliteDatabaseService implements DatabaseProvider {
           .run(5, 'phase6_operations_command_centre', new Date().toISOString());
       });
     }
+
+    if (!applied.has(6)) {
+      this.runInTransaction(() => {
+        this.db.exec(`
+          CREATE TABLE IF NOT EXISTS road_3d_scenes (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            location_id TEXT,
+            video_id TEXT,
+            owner_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            input_type TEXT NOT NULL,
+            reliability TEXT NOT NULL,
+            topology TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_road_3d_scenes_owner ON road_3d_scenes(owner_id);
+          CREATE INDEX IF NOT EXISTS idx_road_3d_scenes_project ON road_3d_scenes(project_id);
+
+          CREATE TABLE IF NOT EXISTS missed_events (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            video_id TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            timestamp_sec REAL NOT NULL,
+            road_users_json TEXT NOT NULL,
+            conflict_type TEXT NOT NULL,
+            lighting_condition TEXT NOT NULL,
+            description TEXT NOT NULL,
+            logged_by_uid TEXT NOT NULL,
+            logged_by_name TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_missed_events_project ON missed_events(project_id);
+          CREATE INDEX IF NOT EXISTS idx_missed_events_owner ON missed_events(owner_id);
+        `);
+
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(6, 'roadshow_3_0_3d_scenes_and_validation_lab', new Date().toISOString());
+      });
+    }
   }
 
   public getHealth() {
@@ -1294,6 +1339,8 @@ export class SqliteDatabaseService implements DatabaseProvider {
       notifications,
       users,
       auditLogs,
+      road3dScenes: this.listRoad3DScenesForUser(uid, isAdmin),
+      missedEvents: this.listMissedEventsForUser(uid, isAdmin),
       settings: settingsRow
         ? {
             riskBands: {
@@ -2662,5 +2709,158 @@ export class SqliteDatabaseService implements DatabaseProvider {
     return rows
       .map((r) => safeJsonParse<Record<string, unknown> | null>(r.payload_json, null))
       .filter((x): x is Record<string, unknown> => x !== null);
+  }
+
+  // --- ROADSHOW 3.0 — 3D Scenes & Validation Lab Missed Events ---
+  public listRoad3DScenesForUser(callerUid: string, isAdmin: boolean): Array<Record<string, unknown>> {
+    const rows = isAdmin
+      ? (this.db.prepare('SELECT * FROM road_3d_scenes ORDER BY updated_at DESC LIMIT 120').all() as Array<Record<string, unknown>>)
+      : (this.db.prepare('SELECT * FROM road_3d_scenes WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 120').all(callerUid) as Array<Record<string, unknown>>);
+    return rows
+      .map((r) => safeJsonParse<Record<string, unknown> | null>(r.payload_json, null))
+      .filter((x): x is Record<string, unknown> => x !== null);
+  }
+
+  public upsertRoad3DScene(scene: {
+    id: string;
+    projectId: string;
+    locationId?: string;
+    videoId?: string;
+    ownerId: string;
+    title: string;
+    inputType: string;
+    reliability: string;
+    topology: string;
+    createdAt?: string;
+    updatedAt?: string;
+    [key: string]: unknown;
+  }) {
+    const now = new Date().toISOString();
+    const record = {
+      ...scene,
+      createdAt: scene.createdAt || now,
+      updatedAt: now,
+    };
+    this.db
+      .prepare(
+        `INSERT INTO road_3d_scenes (
+          id, project_id, location_id, video_id, owner_id, title,
+          input_type, reliability, topology, payload_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          project_id = excluded.project_id,
+          location_id = excluded.location_id,
+          video_id = excluded.video_id,
+          title = excluded.title,
+          input_type = excluded.input_type,
+          reliability = excluded.reliability,
+          topology = excluded.topology,
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        record.id,
+        record.projectId,
+        record.locationId ?? null,
+        record.videoId ?? null,
+        record.ownerId,
+        record.title,
+        record.inputType,
+        record.reliability,
+        record.topology,
+        JSON.stringify(record),
+        record.createdAt,
+        record.updatedAt
+      );
+    return record;
+  }
+
+  public deleteRoad3DScene(sceneId: string, callerUid: string, isAdmin: boolean): boolean {
+    const row = this.db.prepare('SELECT owner_id FROM road_3d_scenes WHERE id = ?').get(sceneId) as
+      | { owner_id?: string }
+      | undefined;
+    if (!row) return false;
+    if (!isAdmin && row.owner_id !== callerUid) throw new Error('FORBIDDEN');
+    this.db.prepare('DELETE FROM road_3d_scenes WHERE id = ?').run(sceneId);
+    return true;
+  }
+
+  public listMissedEventsForUser(callerUid: string, isAdmin: boolean): Array<Record<string, unknown>> {
+    const rows = isAdmin
+      ? (this.db.prepare('SELECT * FROM missed_events ORDER BY created_at DESC LIMIT 300').all() as Array<Record<string, unknown>>)
+      : (this.db.prepare('SELECT * FROM missed_events WHERE owner_id = ? ORDER BY created_at DESC LIMIT 300').all(callerUid) as Array<Record<string, unknown>>);
+    return rows.map((r) => ({
+      id: String(r.id),
+      projectId: String(r.project_id),
+      videoId: String(r.video_id),
+      locationId: String(r.location_id),
+      ownerId: String(r.owner_id),
+      timestampSec: Number(r.timestamp_sec || 0),
+      roadUsers: safeJsonParse<string[]>(r.road_users_json, []),
+      conflictType: String(r.conflict_type),
+      lightingCondition: String(r.lighting_condition || 'unspecified'),
+      description: String(r.description || ''),
+      loggedByUid: String(r.logged_by_uid),
+      loggedByName: String(r.logged_by_name),
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  public upsertMissedEvent(m: {
+    id: string;
+    projectId: string;
+    videoId: string;
+    locationId: string;
+    ownerId: string;
+    timestampSec: number;
+    roadUsers: string[];
+    conflictType: string;
+    lightingCondition: string;
+    description: string;
+    loggedByUid: string;
+    loggedByName: string;
+    createdAt?: string;
+  }) {
+    const createdAt = m.createdAt || new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO missed_events (
+          id, project_id, video_id, location_id, owner_id, timestamp_sec,
+          road_users_json, conflict_type, lighting_condition, description,
+          logged_by_uid, logged_by_name, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          timestamp_sec = excluded.timestamp_sec,
+          road_users_json = excluded.road_users_json,
+          conflict_type = excluded.conflict_type,
+          lighting_condition = excluded.lighting_condition,
+          description = excluded.description`
+      )
+      .run(
+        m.id,
+        m.projectId,
+        m.videoId,
+        m.locationId,
+        m.ownerId,
+        Number(m.timestampSec || 0),
+        JSON.stringify(m.roadUsers || []),
+        m.conflictType,
+        m.lightingCondition || 'unspecified',
+        m.description || '',
+        m.loggedByUid,
+        m.loggedByName,
+        createdAt
+      );
+    return { ...m, createdAt };
+  }
+
+  public deleteMissedEvent(missedId: string, callerUid: string, isAdmin: boolean): boolean {
+    const row = this.db.prepare('SELECT owner_id FROM missed_events WHERE id = ?').get(missedId) as
+      | { owner_id?: string }
+      | undefined;
+    if (!row) return false;
+    if (!isAdmin && row.owner_id !== callerUid) throw new Error('FORBIDDEN');
+    this.db.prepare('DELETE FROM missed_events WHERE id = ?').run(missedId);
+    return true;
   }
 }

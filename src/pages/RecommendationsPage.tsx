@@ -237,9 +237,12 @@ export function RecommendationsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-[#344B45] flex items-center gap-2">
+            <h2 className="text-base font-bold text-[#344B45] flex items-center gap-2 flex-wrap">
               <ShieldCheck className="w-4 h-4 text-[#398B78]" />
-              <span>Automated Action Engine Proposals ({smartActionRecs.length})</span>
+              <span>Road Safety Intervention Engine Proposals ({smartActionRecs.length})</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#EDF4EC] border border-[#B9D9CC] text-[#344B45]">
+                Expert Engineering Review Required · Decision Support Only
+              </span>
             </h2>
             <p className="text-xs text-[#52645C]">
               Every recommendation cites exact conflict counts, video timestamps, mechanism, complexity, and measurement limitations.

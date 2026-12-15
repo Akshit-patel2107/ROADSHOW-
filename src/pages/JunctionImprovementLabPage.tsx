@@ -11,14 +11,17 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  Box,
   Download,
   FlaskConical,
   Info,
   Layers,
+  Plus,
   RotateCcw,
   Save,
   Sliders,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useRoadshadow } from '../context/RoadshadowContext';
 import {
@@ -27,11 +30,20 @@ import {
   extractDigitalTwinTrajectories,
   runDigitalTwinScenario,
 } from '../engine/digitalTwinSimulator';
+import { Road3DViewport } from '../components/Road3DViewport';
+import {
+  buildConflict3DPoints,
+  buildDefaultRoadElements,
+  buildSimulatedProposedTrajectories,
+  createDefaultRoad3DSceneSpec,
+} from '../engine/road3dScene';
 import { canPerformAction } from '../engine/validation';
 import { RiskIndicator } from '../components/RiskBadge';
 import type {
   DigitalTwinInterventionId,
   DigitalTwinScenarioAssumptions,
+  RoadLayoutElement,
+  RoadLayoutElementKind,
 } from '../types/roadshadow';
 
 export function JunctionImprovementLabPage() {
@@ -64,6 +76,8 @@ export function JunctionImprovementLabPage() {
     DEFAULT_DIGITAL_TWIN_ASSUMPTIONS
   );
   const [twinView, setTwinView] = useState<'proposed' | 'baseline'>('proposed');
+  const [renderMode, setRenderMode] = useState<'3d' | '2d'>('3d');
+  const [customElements, setCustomElements] = useState<RoadLayoutElement[]>([]);
   const [savingProposals, setSavingProposals] = useState(false);
 
   useEffect(() => {
@@ -99,6 +113,83 @@ export function JunctionImprovementLabPage() {
     () => extractDigitalTwinTrajectories(locationTracks, locationEvents, 24),
     [locationTracks, locationEvents]
   );
+
+  const simulated3DTrajectories = useMemo(
+    () =>
+      twinView === 'proposed'
+        ? buildSimulatedProposedTrajectories(twinTrajectories, customElements, selectedInterventions)
+        : twinTrajectories,
+    [twinView, twinTrajectories, customElements, selectedInterventions]
+  );
+
+  const simSceneSpec = useMemo(() => {
+    const base = createDefaultRoad3DSceneSpec({
+      projectId: activeLocation?.projectId || 'default',
+      ownerId: currentUser?.uid || 'local-user',
+      locationId: activeLocation?.id,
+      video: primaryVideo ?? undefined,
+    });
+    const baseEls = buildDefaultRoadElements(base.topology, true);
+    const interventionEls: RoadLayoutElement[] = [];
+    if (twinView === 'proposed') {
+      if (selectedInterventions.includes('lane_separation')) {
+        interventionEls.push({
+          id: 'sim_el_divider',
+          kind: 'lane_divider',
+          label: 'Proposed Lane Divider',
+          x1: 0.5,
+          y1: 0.14,
+          x2: 0.5,
+          y2: 0.42,
+          isProposed: true,
+        });
+      }
+      if (selectedInterventions.includes('speed_calming')) {
+        interventionEls.push({
+          id: 'sim_el_calming',
+          kind: 'speed_calming',
+          label: 'Proposed Speed Table',
+          x1: 0.34,
+          y1: 0.22,
+          x2: 0.66,
+          y2: 0.22,
+          isProposed: true,
+        });
+      }
+    }
+    return {
+      ...base,
+      elements:
+        twinView === 'proposed'
+          ? [...baseEls, ...interventionEls, ...customElements]
+          : baseEls,
+    };
+  }, [activeLocation, currentUser?.uid, primaryVideo, twinView, selectedInterventions, customElements]);
+
+  const simConflictPoints = useMemo(
+    () => buildConflict3DPoints(locationEvents, locationVideos, simSceneSpec),
+    [locationEvents, locationVideos, simSceneSpec]
+  );
+
+  const addCustomSimulatorElement = (kind: RoadLayoutElementKind, label: string) => {
+    const n = customElements.length;
+    const shift = (n % 4) * 0.08 - 0.1;
+    setCustomElements((prev) => [
+      ...prev,
+      {
+        id: `sim_custom_${Date.now()}_${n}`,
+        kind,
+        label,
+        x1: Math.max(0.15, Math.min(0.85, 0.35 + shift)),
+        y1: Math.max(0.15, Math.min(0.85, 0.32 + shift)),
+        x2: Math.max(0.15, Math.min(0.85, 0.65 + shift)),
+        y2: Math.max(0.15, Math.min(0.85, 0.32 + shift)),
+        widthNorm: 0.06,
+        isProposed: true,
+      },
+    ]);
+    setTwinView('proposed');
+  };
 
   const comparison = useMemo(() => {
     if (!activeLocation) return null;
@@ -306,33 +397,117 @@ export function JunctionImprovementLabPage() {
               </p>
             </div>
 
-            <div className="inline-flex rounded-lg border border-[#DCE5DC] overflow-hidden text-xs">
-              <button
-                type="button"
-                onClick={() => setTwinView('baseline')}
-                className={`px-3 py-1.5 font-medium ${
-                  twinView === 'baseline'
-                    ? 'bg-[#2F7565] text-white'
-                    : 'bg-[#F5F8F2] text-[#52645C]'
-                }`}
-              >
-                Baseline Layout
-              </button>
-              <button
-                type="button"
-                onClick={() => setTwinView('proposed')}
-                className={`px-3 py-1.5 font-medium ${
-                  twinView === 'proposed'
-                    ? 'bg-[#2F7565] text-white'
-                    : 'bg-[#F5F8F2] text-[#52645C]'
-                }`}
-              >
-                Proposed Layout ({selectedInterventions.length})
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-[#DCE5DC] overflow-hidden text-xs">
+                <button
+                  type="button"
+                  onClick={() => setRenderMode('3d')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 font-medium ${
+                    renderMode === '3d'
+                      ? 'bg-[#344B45] text-white'
+                      : 'bg-[#F5F8F2] text-[#52645C]'
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5" /> 3D View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenderMode('2d')}
+                  className={`px-2.5 py-1.5 font-medium ${
+                    renderMode === '2d'
+                      ? 'bg-[#344B45] text-white'
+                      : 'bg-[#F5F8F2] text-[#52645C]'
+                  }`}
+                >
+                  2D Schematic
+                </button>
+              </div>
+              <div className="inline-flex rounded-lg border border-[#DCE5DC] overflow-hidden text-xs">
+                <button
+                  type="button"
+                  onClick={() => setTwinView('baseline')}
+                  className={`px-3 py-1.5 font-medium ${
+                    twinView === 'baseline'
+                      ? 'bg-[#2F7565] text-white'
+                      : 'bg-[#F5F8F2] text-[#52645C]'
+                  }`}
+                >
+                  Baseline Layout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTwinView('proposed')}
+                  className={`px-3 py-1.5 font-medium ${
+                    twinView === 'proposed'
+                      ? 'bg-[#2F7565] text-white'
+                      : 'bg-[#F5F8F2] text-[#52645C]'
+                  }`}
+                >
+                  Proposed ({selectedInterventions.length + customElements.length})
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[#DCE5DC] bg-[#EDF4EC]">
+          {renderMode === '3d' ? (
+            <div className="space-y-2.5">
+              <Road3DViewport
+                sceneSpec={simSceneSpec}
+                conflictPoints={simConflictPoints}
+                trajectories={simulated3DTrajectories}
+                showTrajectories
+                showHeatmap
+                showLabels
+                isSimulation
+                heightClassName="h-[360px]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F8F2] border border-[#DCEBDD] rounded-lg p-2.5 text-[11px]">
+                <span className="font-semibold text-[#344B45]">
+                  SIMULATED Layout Elements (Analytical Model Only):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => addCustomSimulatorElement('crosswalk', 'Proposed Crosswalk')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#DCEBDD] hover:border-[#398B78] text-[#344B45]"
+                  >
+                    <Plus className="w-3 h-3 text-[#398B78]" /> Crosswalk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addCustomSimulatorElement('lane_divider', 'Proposed Lane Divider')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#DCEBDD] hover:border-[#398B78] text-[#344B45]"
+                  >
+                    <Plus className="w-3 h-3 text-[#398B78]" /> Lane Divider
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addCustomSimulatorElement('turning_channelizer', 'Turning Curb')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#DCEBDD] hover:border-[#398B78] text-[#344B45]"
+                  >
+                    <Plus className="w-3 h-3 text-[#398B78]" /> Turning Curb
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addCustomSimulatorElement('speed_calming', 'Speed Table')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#DCEBDD] hover:border-[#398B78] text-[#344B45]"
+                  >
+                    <Plus className="w-3 h-3 text-[#398B78]" /> Speed Table
+                  </button>
+                  {customElements.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomElements([])}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#DCEBDD] text-[#C65346]"
+                    >
+                      <Trash2 className="w-3 h-3" /> Clear ({customElements.length})
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[#DCE5DC] bg-[#EDF4EC]">
             {primaryVideo?.posterUrl && (
               <img
                 src={primaryVideo.posterUrl}
@@ -506,6 +681,7 @@ export function JunctionImprovementLabPage() {
               </span>
             </div>
           </div>
+          )}
 
           {/* Parametric Assumptions Sliders */}
           <div className="p-4 rounded-xl bg-[#F5F8F2] border border-[#DCE5DC] space-y-3">

@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import {
   AlertCircle,
+  Box,
   Download,
   Fingerprint,
   Flag,
@@ -21,7 +22,10 @@ import {
 import { useRoadshadow } from '../context/RoadshadowContext';
 import { RiskIndicator } from '../components/RiskBadge';
 import { SpatialConflictHeatmap } from '../components/SpatialConflictHeatmap';
-import { buildConflictFingerprints } from '../engine/conflictFingerprint';
+import {
+  buildConflictFingerprints,
+  buildFingerprintExplainabilityNote,
+} from '../engine/conflictFingerprint';
 import { canPerformAction } from '../engine/validation';
 import { roadshadowFetch } from '../lib/apiClient';
 import type { ConflictFingerprint } from '../types/roadshadow';
@@ -44,18 +48,61 @@ export function ConflictFingerprintsPage() {
 
   const canModify = currentUser ? canPerformAction(currentUser.role, 'review_events') : false;
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [filterLocation, setFilterLocation] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterRoadUser, setFilterRoadUser] = useState('all');
+  const [filterTimeWindow, setFilterTimeWindow] = useState('all');
+  const [filterReviewStatus, setFilterReviewStatus] = useState('all');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
 
   const scopedFingerprints = useMemo(() => {
-    if (verifiedOnly) {
-      const scopedEvents = conflictEvents.filter((e) =>
-        selectedProjectId === 'ALL' ? true : e.projectId === selectedProjectId
-      );
-      return buildConflictFingerprints(scopedEvents, locations, undefined, { verifiedOnly: true });
-    }
-    return conflictFingerprints.filter((fp) =>
-      selectedProjectId === 'ALL' ? true : fp.projectId === selectedProjectId
-    );
-  }, [verifiedOnly, conflictEvents, locations, conflictFingerprints, selectedProjectId]);
+    const base = verifiedOnly
+      ? buildConflictFingerprints(
+          conflictEvents.filter((e) =>
+            selectedProjectId === 'ALL' ? true : e.projectId === selectedProjectId
+          ),
+          locations,
+          undefined,
+          { verifiedOnly: true }
+        )
+      : conflictFingerprints.filter((fp) =>
+          selectedProjectId === 'ALL' ? true : fp.projectId === selectedProjectId
+        );
+
+    return base.filter((fp) => {
+      if (filterLocation !== 'all' && fp.locationId !== filterLocation) return false;
+      if (filterCategory !== 'all' && fp.conflictType !== filterCategory) return false;
+      if (
+        filterRoadUser !== 'all' &&
+        !fp.roadUserCombo.toLowerCase().includes(filterRoadUser.replace('_', ' '))
+      ) {
+        return false;
+      }
+      if (filterTimeWindow !== 'all' && fp.timeWindow !== filterTimeWindow) return false;
+      if (filterReviewStatus !== 'all' && fp.investigationStatus !== filterReviewStatus) {
+        return false;
+      }
+      if (
+        filterDateFrom &&
+        (fp.lastObservedAt || fp.updatedAt).slice(0, 10) < filterDateFrom
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    verifiedOnly,
+    conflictEvents,
+    locations,
+    conflictFingerprints,
+    selectedProjectId,
+    filterLocation,
+    filterCategory,
+    filterRoadUser,
+    filterTimeWindow,
+    filterReviewStatus,
+    filterDateFrom,
+  ]);
 
   const [selectedId, setSelectedId] = useState<string | null>(
     scopedFingerprints[0]?.id ?? null
@@ -187,6 +234,84 @@ export function ConflictFingerprintsPage() {
           />
           Verified Events Only
         </label>
+      </div>
+
+      {/* Multi-Attribute Conflict Fingerprint Filters */}
+      <div className="bg-[#FFFFFF] border border-[#DCE5DC] rounded-[18px] p-3.5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+        <select
+          aria-label="Filter by location"
+          value={filterLocation}
+          onChange={(e) => setFilterLocation(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        >
+          <option value="all">All Locations</option>
+          {locations
+            .filter((l) => selectedProjectId === 'ALL' || l.projectId === selectedProjectId)
+            .map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Filter by conflict category"
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        >
+          <option value="all">All Categories</option>
+          {Array.from(new Set(conflictFingerprints.map((f) => f.conflictType))).map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by road user"
+          value={filterRoadUser}
+          onChange={(e) => setFilterRoadUser(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        >
+          <option value="all">All Road Users</option>
+          <option value="person">Pedestrian</option>
+          <option value="motorcycle">Motorcycle</option>
+          <option value="car">Car</option>
+          <option value="bus">Bus</option>
+          <option value="truck">Truck</option>
+          <option value="bicycle">Bicycle</option>
+        </select>
+        <select
+          aria-label="Filter by time window"
+          value={filterTimeWindow}
+          onChange={(e) => setFilterTimeWindow(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        >
+          <option value="all">All Time Windows</option>
+          {Array.from(new Set(conflictFingerprints.map((f) => f.timeWindow))).map((tw) => (
+            <option key={tw} value={tw}>
+              {tw}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by review status"
+          value={filterReviewStatus}
+          onChange={(e) => setFilterReviewStatus(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        >
+          <option value="all">All Review Statuses</option>
+          <option value="Monitoring">Monitoring</option>
+          <option value="Marked for investigation">Marked for investigation</option>
+          <option value="Mitigation planned">Mitigation planned</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <input
+          type="date"
+          aria-label="Observed since date"
+          value={filterDateFrom}
+          onChange={(e) => setFilterDateFrom(e.target.value)}
+          className="bg-[#F5F8F2] border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-[#344B45]"
+        />
       </div>
 
       {/* Feature 2: Predictive Spatial Conflict Heatmap & Observed Hotspots */}
@@ -328,9 +453,25 @@ export function ConflictFingerprintsPage() {
                       Spatial clustering uses uncalibrated image-space zones (configure 4-point camera homography for metric ground-plane clustering).
                     </p>
                   )}
+                  <p className="text-[11px] bg-[#F5F8F2] border border-[#DCEBDD] rounded-md px-2.5 py-1.5 text-[#344B45] mt-2">
+                    <strong className="text-[#398B78]">Explainable Clustering:</strong>{' '}
+                    {buildFingerprintExplainabilityNote(selectedFp, linkedEvents)}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/3d-conflicts${selectedFp.supportingVideoIds?.[0] ? `?videoId=${encodeURIComponent(selectedFp.supportingVideoIds[0])}` : ''}`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#398B78] hover:bg-[#2F7565] text-xs font-semibold text-white rounded-md"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    Inspect in 3D
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleExportFingerprint(selectedFp)}

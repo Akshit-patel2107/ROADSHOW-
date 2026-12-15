@@ -25,9 +25,11 @@ import type {
   ConflictEvent,
   ConflictFingerprint,
   ConflictType,
+  MissedEventRecord,
   ProcessingJob,
   Project,
   RiskBandConfig,
+  Road3DSceneSpec,
   RoadLocation,
   SafetyRecommendation,
   SafetyReport,
@@ -153,6 +155,8 @@ interface RoadshadowContextValue {
   users: UserProfile[];
   auditLogs: AuditLogEntry[];
   settings: WorkspaceSettings;
+  road3dScenes: Road3DSceneSpec[];
+  missedEvents: MissedEventRecord[];
 
   // Mutations
   createProject: (input: Omit<Project, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<Project>;
@@ -219,6 +223,14 @@ interface RoadshadowContextValue {
   markAllNotificationsRead: () => Promise<void>;
   updateUserRole: (uid: string, role: UserRole) => Promise<void>;
   updateWorkspaceSettings: (next: { riskBands: RiskBandConfig; maxUploadMb: number }) => Promise<void>;
+
+  // ROADSHOW 3.0: 3D Scenes & Validation Lab Missed Events
+  saveRoad3DScene: (scene: Road3DSceneSpec) => Promise<Road3DSceneSpec>;
+  deleteRoad3DScene: (sceneId: string) => Promise<void>;
+  addMissedEvent: (
+    input: Omit<MissedEventRecord, 'id' | 'loggedByUid' | 'loggedByName' | 'createdAt'>
+  ) => Promise<MissedEventRecord>;
+  deleteMissedEvent: (missedId: string) => Promise<void>;
 
   // Toasts
   toasts: ToastMessage[];
@@ -327,6 +339,8 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     riskBands: DEFAULT_RISK_BANDS,
     maxUploadMb: 250,
   });
+  const [road3dScenes, setRoad3dScenes] = useState<Road3DSceneSpec[]>([]);
+  const [missedEvents, setMissedEvents] = useState<MissedEventRecord[]>([]);
   const [demoHydrated, setDemoHydrated] = useState(false);
 
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
@@ -677,6 +691,8 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
         notifications?: AppNotification[];
         users?: UserProfile[];
         auditLogs?: AuditLogEntry[];
+        road3dScenes?: Road3DSceneSpec[];
+        missedEvents?: MissedEventRecord[];
         settings?: WorkspaceSettings | null;
       };
       if (data.mediaToken) setMediaToken(data.mediaToken);
@@ -691,6 +707,8 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
       if (Array.isArray(data.notifications)) setNotifications(data.notifications);
       if (Array.isArray(data.users)) setUsers(data.users);
       if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
+      if (Array.isArray(data.road3dScenes)) setRoad3dScenes(data.road3dScenes);
+      if (Array.isArray(data.missedEvents)) setMissedEvents(data.missedEvents);
       if (data.settings) setSettings(data.settings);
       return true;
     } catch {
@@ -2000,6 +2018,93 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     [isDemoMode, currentUser, recordAudit, pushToast]
   );
 
+  // --- ROADSHOW 3.0: 3D Scenes & Validation Lab Missed Events ---
+  const saveRoad3DScene = useCallback(
+    async (scene: Road3DSceneSpec): Promise<Road3DSceneSpec> => {
+      const now = new Date().toISOString();
+      const record: Road3DSceneSpec = {
+        ...scene,
+        ownerId: scene.ownerId || currentUser?.uid || 'local-user',
+        createdAt: scene.createdAt || now,
+        updatedAt: now,
+      };
+      setRoad3dScenes((prev) => {
+        const exists = prev.some((s) => s.id === record.id);
+        return exists ? prev.map((s) => (s.id === record.id ? record : s)) : [record, ...prev];
+      });
+      if (!isDemoMode && currentUser) {
+        await roadshadowFetch('/api/workspace/3d-scenes', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+      }
+      await recordAudit('3D_SCENE_SAVED', 'Road3DScene', record.id, `Saved 3D reconstruction "${record.title}".`);
+      pushToast({ type: 'success', title: '3D Scene Saved', description: record.title });
+      return record;
+    },
+    [currentUser, isDemoMode, recordAudit, pushToast]
+  );
+
+  const deleteRoad3DScene = useCallback(
+    async (sceneId: string) => {
+      setRoad3dScenes((prev) => prev.filter((s) => s.id !== sceneId));
+      if (!isDemoMode && currentUser) {
+        await roadshadowFetch(`/api/workspace/3d-scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'DELETE',
+          isDemoMode: false,
+        });
+      }
+      pushToast({ type: 'info', title: '3D Scene Removed' });
+    },
+    [currentUser, isDemoMode, pushToast]
+  );
+
+  const addMissedEvent = useCallback(
+    async (
+      input: Omit<MissedEventRecord, 'id' | 'loggedByUid' | 'loggedByName' | 'createdAt'>
+    ): Promise<MissedEventRecord> => {
+      const record: MissedEventRecord = {
+        ...input,
+        id: `missed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        loggedByUid: currentUser?.uid || 'local-user',
+        loggedByName: currentUser?.displayName || currentUser?.email || 'Analyst',
+        createdAt: new Date().toISOString(),
+      };
+      setMissedEvents((prev) => [record, ...prev]);
+      if (!isDemoMode && currentUser) {
+        await roadshadowFetch('/api/workspace/missed-events', {
+          method: 'POST',
+          isDemoMode: false,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+      }
+      pushToast({
+        type: 'info',
+        title: 'Missed Event Logged',
+        description: `${record.conflictType} at ${record.timestampSec.toFixed(1)}s added to Validation Lab.`,
+      });
+      return record;
+    },
+    [currentUser, isDemoMode, pushToast]
+  );
+
+  const deleteMissedEvent = useCallback(
+    async (missedId: string) => {
+      setMissedEvents((prev) => prev.filter((m) => m.id !== missedId));
+      if (!isDemoMode && currentUser) {
+        await roadshadowFetch(`/api/workspace/missed-events/${encodeURIComponent(missedId)}`, {
+          method: 'DELETE',
+          isDemoMode: false,
+        });
+      }
+      pushToast({ type: 'info', title: 'Missed Event Removed' });
+    },
+    [currentUser, isDemoMode, pushToast]
+  );
+
   const value: RoadshadowContextValue = {
     authLoading,
     firebaseUser,
@@ -2041,6 +2146,8 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     users,
     auditLogs,
     settings,
+    road3dScenes,
+    missedEvents,
     createProject,
     updateProject,
     deleteProject,
@@ -2064,6 +2171,10 @@ export function RoadshadowProvider({ children }: { children: React.ReactNode }) 
     markAllNotificationsRead,
     updateUserRole,
     updateWorkspaceSettings,
+    saveRoad3DScene,
+    deleteRoad3DScene,
+    addMissedEvent,
+    deleteMissedEvent,
     toasts,
     pushToast,
     dismissToast,

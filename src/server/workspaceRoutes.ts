@@ -708,6 +708,134 @@ export function createWorkspaceRouter(deps: WorkspaceRouterDeps) {
     }
   );
 
+  // --- ROADSHOW 3.0: 3D Conflict Scenes & Validation Lab Missed Events ---
+  router.get(
+    '/api/workspace/3d-scenes',
+    requireAuth(),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      if (ctx.isDemoSession) {
+        res.json({ scenes: [] });
+        return;
+      }
+      res.json({ scenes: sqliteDb.listRoad3DScenesForUser(ctx.uid, ctx.isAdmin) });
+    }
+  );
+
+  router.post(
+    '/api/workspace/3d-scenes',
+    requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      if (ctx.isDemoSession) {
+        res.status(201).json({ saved: true, scene: req.body });
+        return;
+      }
+      const b = req.body || {};
+      if (!b.id || !b.projectId || !b.title) {
+        res.status(400).json({ error: '3D scene id, projectId, and title are required.' });
+        return;
+      }
+      const scene = sqliteDb.upsertRoad3DScene({
+        ...b,
+        ownerId: ctx.uid,
+      });
+      res.status(201).json({ saved: true, scene });
+    }
+  );
+
+  router.delete(
+    '/api/workspace/3d-scenes/:sceneId',
+    requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      if (ctx.isDemoSession) {
+        res.json({ deleted: true });
+        return;
+      }
+      try {
+        const deleted = sqliteDb.deleteRoad3DScene(req.params.sceneId, ctx.uid, ctx.isAdmin);
+        res.json({ deleted });
+      } catch {
+        res.status(403).json({ error: 'Forbidden' });
+      }
+    }
+  );
+
+  router.get(
+    '/api/workspace/missed-events',
+    requireAuth(),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      if (ctx.isDemoSession) {
+        res.json({ missedEvents: [] });
+        return;
+      }
+      res.json({ missedEvents: sqliteDb.listMissedEventsForUser(ctx.uid, ctx.isAdmin) });
+    }
+  );
+
+  router.post(
+    '/api/workspace/missed-events',
+    requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      const b = req.body || {};
+      if (!b.id || !b.projectId || !b.videoId) {
+        res.status(400).json({ error: 'Missed event id, projectId, and videoId are required.' });
+        return;
+      }
+      if (ctx.isDemoSession) {
+        res.status(201).json({ saved: true, missedEvent: b });
+        return;
+      }
+      const saved = sqliteDb.upsertMissedEvent({
+        id: String(b.id),
+        projectId: String(b.projectId),
+        videoId: String(b.videoId),
+        locationId: String(b.locationId || ''),
+        ownerId: ctx.uid,
+        timestampSec: Number(b.timestampSec || 0),
+        roadUsers: Array.isArray(b.roadUsers) ? b.roadUsers.map(String) : ['person'],
+        conflictType: String(b.conflictType || 'Other potential conflict'),
+        lightingCondition: String(b.lightingCondition || 'unspecified'),
+        description: String(b.description || ''),
+        loggedByUid: ctx.uid,
+        loggedByName: String(b.loggedByName || ctx.email || 'Analyst'),
+        createdAt: b.createdAt ? String(b.createdAt) : undefined,
+      });
+      sqliteDb.appendAuditLog({
+        id: `aud_missed_${Date.now()}`,
+        actorId: ctx.uid,
+        actorName: String(ctx.email || ctx.uid),
+        actorRole: ctx.role,
+        action: 'Missed event logged (Validation Lab)',
+        targetType: 'video',
+        targetId: String(b.videoId),
+        details: `${saved.conflictType} at ${saved.timestampSec.toFixed(1)}s`,
+      });
+      res.status(201).json({ saved: true, missedEvent: saved });
+    }
+  );
+
+  router.delete(
+    '/api/workspace/missed-events/:missedId',
+    requireAuth(['ADMINISTRATOR', 'ANALYST']),
+    (req: Request & { authContext?: RouteAuthContext }, res) => {
+      const ctx = req.authContext!;
+      if (ctx.isDemoSession) {
+        res.json({ deleted: true });
+        return;
+      }
+      try {
+        const deleted = sqliteDb.deleteMissedEvent(req.params.missedId, ctx.uid, ctx.isAdmin);
+        res.json({ deleted });
+      } catch {
+        res.status(403).json({ error: 'Forbidden' });
+      }
+    }
+  );
+
   router.post(
     '/api/workspace/notifications',
     requireAuth(),

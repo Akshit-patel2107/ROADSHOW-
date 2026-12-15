@@ -26,11 +26,11 @@ export const IllustratedFooter: React.FC<IllustratedFooterProps> = ({
               style={{ fontFamily: ILLUSTRATED_FONTS.heading }}
               className="text-lg font-bold tracking-tight text-[#F1E9DC]"
             >
-              ROADSHOW
+              ROADSHOW 3.0
             </span>
           </div>
           <p className="text-sm leading-relaxed text-[#9DBDDD] max-w-sm">
-            Every road has a story. Every journey deserves safety. Built for transparent surveillance analysis and civic road intelligence.
+            SEE THE RISK BEFORE THE CRASH. Evidence-based AI road safety intelligence platform by Akshit Patel &amp; Shrey Patel.
           </p>
         </div>
 
