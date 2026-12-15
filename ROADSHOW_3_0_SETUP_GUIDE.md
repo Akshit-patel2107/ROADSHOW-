@@ -43,7 +43,7 @@ python -m venv .venv
 # Windows:
 .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app:app --host 127.0.0.1 --port 8000
+uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 Configure `CV_SERVICE_URL=http://127.0.0.1:8000` in `.env` (optional; never commit `.env`).
