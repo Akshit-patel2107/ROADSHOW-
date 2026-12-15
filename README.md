@@ -3,7 +3,7 @@
 **AI-Powered Road Safety Intelligence, 3D Conflict Fingerprints & Evidence Operations Platform**  
 *SEE THE RISK BEFORE THE CRASH.*
 
-Developed by **Akshit Patel & Shrey Patel** for the **IIT Madras Hackathon | National-Level Competition Build**.
+Developed by **Akshit Patel** for the **IIT Madras Hackathon | National-Level Competition Build**.
 
 See also: [Architecture](./ROADSHOW_3_0_ARCHITECTURE.md) · [Features](./ROADSHOW_3_0_FEATURE_DOCUMENTATION.md) · [Test Report](./ROADSHOW_3_0_TEST_REPORT.md) · [Known Limitations](./ROADSHOW_3_0_KNOWN_LIMITATIONS.md) · [Demo Guide](./ROADSHOW_3_0_DEMO_GUIDE.md) · [Setup Guide](./ROADSHOW_3_0_SETUP_GUIDE.md)
 
